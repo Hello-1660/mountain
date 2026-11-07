@@ -10,8 +10,8 @@
 
 | ID | 标题 | 状态 | 依赖 | 验收口径 | 完成于 | commit | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| W0-1 | 启动耗时插桩基线（timing.rs + 前后端打点） | done | - | cargo test --lib 2 用例通过；npm run build 通过；dev 控制台可打印基线表 | 2026-10-24 | - | 已实现，尚未提交 |
-| W1-1 | Rust plugins 骨架：dirs / manifest / registry / mod | done | W0-1 | cargo check 通过；空插件目录启动零回归；耗时对比 W0 基线无劣化 | 2026-11-07 | - | 命令层 IPC 属 W1-2；启动基线对比由 W1-4 承担，本轮未跑桌面端 |
+| W0-1 | 启动耗时插桩基线（timing.rs + 前后端打点） | done | - | cargo test --lib 2 用例通过；npm run build 通过；dev 控制台可打印基线表 | 2026-10-24 | 0ae118b | 已实现，尚未提交 |
+| W1-1 | Rust plugins 骨架：dirs / manifest / registry / mod | done | W0-1 | cargo check 通过；空插件目录启动零回归；耗时对比 W0 基线无劣化 | 2026-11-07 | 5c9d0f2 | 命令层 IPC 属 W1-2；启动基线对比由 W1-4 承担，本轮未跑桌面端 |
 | W1-2 | plugins 命令层 + IPC 注册 + 前端 api 扩展 | pending | W1-1 | list_plugins / set_plugin_enabled / scan_now / list_skins / read_skin_css 可用 | - | - | - |
 | W1-3 | 前端 src/plugins：types / registry / loader / usePlugins | pending | W1-1 | tsc 通过；loader 对坏 manifest 失败隔离不崩主流程 | - | - | - |
 | W1-4 | W1 回归验证：空插件目录 + 启动基线对比 | pending | W1-2,W1-3 | 四项验证全绿；基线表与 W0 对比无劣化 | - | - | - |
