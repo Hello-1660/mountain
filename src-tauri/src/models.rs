@@ -169,6 +169,9 @@ pub struct PluginDto {
     pub permissions: Vec<String>,
     /// 插件所在目录（绝对路径）
     pub dir: String,
+    /// L1 前端模块入口的绝对路径；未声明时为 None（前端据此决定能否懒加载）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frontend_entry: Option<String>,
 }
 
 /// 装坏了 / 校验不通过的插件目录

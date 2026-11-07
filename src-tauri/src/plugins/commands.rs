@@ -28,6 +28,12 @@ fn to_dto(reg: &PluginRegistry, ready: bool) -> PluginListDto {
                 needs_authorization: e.needs_process(),
                 permissions: e.manifest.permissions.clone(),
                 dir: e.dir.to_string_lossy().to_string(),
+                frontend_entry: e
+                    .manifest
+                    .entry
+                    .as_ref()
+                    .and_then(|x| x.frontend.as_ref())
+                    .map(|rel| e.dir.join(rel).to_string_lossy().to_string()),
             })
             .collect(),
         broken: reg

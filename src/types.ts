@@ -117,6 +117,8 @@ export interface PluginDto {
   permissions: string[];
   /** 插件所在目录（绝对路径） */
   dir: string;
+  /** L1 前端模块入口的绝对路径；缺省表示该插件没有前端模块 */
+  frontendEntry?: string;
 }
 
 /** 装坏了 / 校验不通过的插件目录 */
