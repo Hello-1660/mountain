@@ -16,6 +16,7 @@ import {
   fitDockSize,
   launchApp,
   loadStore,
+  markTiming,
   saveStore,
   showLibraryWindow,
 } from "../../lib/api";
@@ -144,7 +145,14 @@ export default function DockBar() {
   }, []);
 
   useEffect(() => {
-    void loadStore().then(setStore);
+    const t0 = performance.now();
+    void loadStore()
+      .then(setStore)
+      .finally(() => {
+        // 便捷栏是用户第一眼看到的窗口，这里就是「感知启动」的终点
+        const at = performance.now();
+        void markTiming("fe.dock.ready", at, at - t0).catch(() => {});
+      });
   }, []);
 
   /* ---------------- 窗口宽度自适应 ----------------

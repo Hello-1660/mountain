@@ -68,6 +68,7 @@ export function useLibraryData() {
   }, []);
 
   useEffect(() => {
+    const t0 = performance.now();
     let alive = true;
     (async () => {
       try {
@@ -86,6 +87,10 @@ export function useLibraryData() {
         if (alive) {
           setScanning(false);
           setCatalogBootstrapping(false);
+          const at = performance.now();
+          void api
+            .markTiming("fe.catalog.ready", at, at - t0)
+            .catch(() => {});
         }
       }
     })();

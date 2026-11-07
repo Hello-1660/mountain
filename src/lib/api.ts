@@ -12,6 +12,7 @@ import type {
   AppStore,
   DockItem,
   FileDetail,
+  StartupPhase,
   UpdateCheckDto,
   UsageSnapshot,
 } from "../types";
@@ -114,4 +115,22 @@ export function showLibraryWindow(): Promise<void> {
 
 export function fitDockSize(contentWidth: number): Promise<void> {
   return invoke("fit_dock_size", { contentWidth });
+}
+
+/** 前端把自测阶段并进启动耗时报告（原点为 WebView 导航起点） */
+export function markTiming(
+  label: string,
+  atMs: number,
+  durMs?: number,
+): Promise<void> {
+  return invoke("mark_timing", {
+    label,
+    atMs,
+    ...(durMs === undefined ? {} : { durMs }),
+  });
+}
+
+/** 读取完整启动耗时报告 */
+export function startupReport(): Promise<StartupPhase[]> {
+  return invoke<StartupPhase[]>("startup_report");
 }

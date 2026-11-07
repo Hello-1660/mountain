@@ -26,6 +26,7 @@ pub fn save(app: &tauri::AppHandle, store: &AppStore) -> Result<(), String> {
 
 #[tauri::command]
 pub fn load_store(app: tauri::AppHandle) -> Result<AppStore, String> {
+    let _span = crate::timing::span("store.load");
     load(&app)
 }
 

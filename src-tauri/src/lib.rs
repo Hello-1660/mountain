@@ -19,6 +19,7 @@
 //! | [`updater`] | GitHub Release 检查 / 下载 / 静默安装 |
 //! | [`windows`] | 窗口控制（便捷栏自适应、库窗口显示） |
 //! | [`tray`] | 系统托盘图标与菜单 |
+//! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
 
 mod catalog;
 mod files;
@@ -29,6 +30,7 @@ mod paths;
 mod picker;
 mod platform;
 mod store;
+mod timing;
 mod tray;
 mod updater;
 mod usage;
@@ -57,6 +59,8 @@ const LIBRARY_SHORTCUT: &str = "Alt+Shift+M";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    timing::init();
+    timing::mark("process.start");
     let context = tauri::generate_context!();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -106,6 +110,8 @@ pub fn run() {
             updater::download_update,
             updater::apply_update_and_restart,
             windows::fit_dock_size,
+            timing::startup_report,
+            timing::mark_timing,
         ])
         .build(context)
         .expect("error while building tauri application");
@@ -114,6 +120,13 @@ pub fn run() {
         match event {
             tauri::RunEvent::Ready => {
                 PROCESS_START.get_or_init(Instant::now);
+                timing::attach(app.clone());
+                timing::mark("app.ready");
+                // 启动基本稳定后打一份完整基线表（独立线程，不阻塞主循环）
+                std::thread::spawn(|| {
+                    std::thread::sleep(Duration::from_secs(8));
+                    timing::dump();
+                });
                 if let Some(lib) = app.get_webview_window("library") {
                     let _ = lib.hide();
                 }

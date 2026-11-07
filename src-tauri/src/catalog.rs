@@ -13,6 +13,7 @@ use crate::usage;
 use crate::util::{now_unix_ms, read_json_file, write_json_file};
 
 pub fn load(app: &tauri::AppHandle) -> Result<AppCatalogDto, String> {
+    let _span = crate::timing::span("catalog.load");
     let p = paths::catalog_path(app)?;
     if !p.exists() {
         return Ok(AppCatalogDto::empty());
@@ -280,7 +281,10 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
     let prev = load(&app).unwrap_or_else(|_| AppCatalogDto::empty());
     // 移除黑名单：用户手动移除过的应用，重新扫描不再拉回
     let removed: HashSet<String> = prev.removed.iter().cloned().collect();
-    let mut apps = scan_start_menu_collect()?;
+    let mut apps = {
+        let _span = crate::timing::span("catalog.scan");
+        scan_start_menu_collect()?
+    };
     // key = 目标 exe：快捷方式条目与旧 exe 条目/manual 条目同目标视为同一应用
     apps.retain(|a| !removed.contains(&key_of(a)));
     let mut paths: HashSet<String> = apps.iter().map(key_of).collect();
@@ -297,8 +301,13 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
             apps.push(m);
         }
     }
-    for a in &mut apps {
-        a.icon_path = icons::ensure_icon_for_exe(&app, &a.path).unwrap_or(None);
+    {
+        // 现状是「每个应用各起一个 PowerShell」，首次安装时这是启动最大头。
+        // W2 插件化扫描源时会改成批量单次进程，这里先把它单独计时以便对比。
+        let _span = crate::timing::span("catalog.icons");
+        for a in &mut apps {
+            a.icon_path = icons::ensure_icon_for_exe(&app, &a.path).unwrap_or(None);
+        }
     }
     sort_by_name(&mut apps);
     let dto = AppCatalogDto {

@@ -100,6 +100,19 @@ export interface UsageSnapshot {
   frequentPaths: FrequentEntry[];
 }
 
+/**
+ * 启动耗时分段（与 Rust `timing.rs` 的 Phase 对应）。
+ *
+ * 注意：`atMs` 的原点不同 —— Rust 阶段以**进程起点**为原点，
+ * 前端阶段以 **WebView 导航起点**为原点，两者不可直接相减；
+ * 跨端对比只看 `durMs`。
+ */
+export interface StartupPhase {
+  label: string;
+  atMs: number;
+  durMs?: number;
+}
+
 export interface UpdateCheckDto {
   currentVersion: string;
   latestVersion: string | null;
