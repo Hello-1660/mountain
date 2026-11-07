@@ -24,6 +24,8 @@ impl PluginEntry {
         &self.manifest.id
     }
 
+    /// W2 扫描 / W3 搜索 / W4 皮肤按能力取插件时使用
+    #[allow(dead_code)]
     pub fn has_kind(&self, kind: PluginKind) -> bool {
         self.manifest.kinds.contains(&kind)
     }
@@ -134,16 +136,6 @@ impl PluginRegistry {
         }
     }
 
-    pub fn set_enabled(&mut self, id: &str, enabled: bool) -> bool {
-        match self.plugins.iter_mut().find(|e| e.id() == id) {
-            Some(e) => {
-                e.enabled = enabled;
-                true
-            }
-            None => false,
-        }
-    }
-
     pub fn plugins(&self) -> &[PluginEntry] {
         &self.plugins
     }
@@ -156,7 +148,8 @@ impl PluginRegistry {
         self.plugins.iter().find(|e| e.id() == id)
     }
 
-    /// 某类能力下所有**已启用**的插件
+    /// 某类能力下所有**已启用**的插件（W2/W3/W4 的能力分发入口）
+    #[allow(dead_code)]
     pub fn enabled_of(&self, kind: PluginKind) -> Vec<&PluginEntry> {
         self.plugins
             .iter()
@@ -166,10 +159,6 @@ impl PluginRegistry {
 
     pub fn len(&self) -> usize {
         self.plugins.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.plugins.is_empty()
     }
 }
 
@@ -246,12 +235,12 @@ mod tests {
         assert_eq!(reg.plugins()[0].id(), "com.example.aurora");
         assert_eq!(reg.enabled_of(PluginKind::Skin).len(), 1, "默认启用");
 
-        // 显式停用后不再出现在启用列表里
-        assert!(reg.set_enabled("com.example.aurora", false));
-        assert!(reg.enabled_of(PluginKind::Skin).is_empty());
+        // 停用后不再出现在启用列表里，但仍留在注册表中
+        reg.apply_enabled(|_| false);
+        assert!(reg.enabled_of(PluginKind::Skin).is_empty(), "停用后不进入启用列表");
         assert_eq!(reg.len(), 1, "停用不等于移除");
 
-        // apply_enabled 可批量按外部状态覆盖
+        // 再启用回到列表
         reg.apply_enabled(|_| true);
         assert_eq!(reg.enabled_of(PluginKind::Skin).len(), 1);
         fs::remove_dir_all(&root).ok();

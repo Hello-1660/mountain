@@ -9,8 +9,7 @@
 //! （命令层在 W1-2 接入）。启动时由 [`init_async`] 在独立线程里跑，遵循
 //! 「plugins discover 绝不进 setup() 同步路径」的性能红线。
 
-#![allow(dead_code)] // W1 骨架：命令层（W1-2）接入前，部分 API 暂未被调用
-
+pub mod commands;
 pub mod dirs;
 pub mod manifest;
 pub mod registry;
@@ -38,7 +37,8 @@ pub struct PluginState {
     /// 显式启停：id → enabled。缺省时按默认规则判定
     #[serde(default)]
     pub enabled: HashMap<String, bool>,
-    /// 已授权的权限（L2 首次启用时写入）
+    /// 已授权的权限（L2 首次启用时写入；授权校验在 W2 执行插件时生效）
+    #[allow(dead_code)]
     #[serde(default)]
     pub authorized: HashMap<String, Vec<String>>,
 }

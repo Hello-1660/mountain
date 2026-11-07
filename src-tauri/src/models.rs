@@ -149,3 +149,42 @@ pub struct UpdateCheckDto {
     /// 安装包直链（release assets 里的 x64 setup.exe），供应用内下载
     pub download_url: Option<String>,
 }
+
+/* ---------------- 插件 ---------------- */
+
+/// 设置面板展示用的插件条目
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginDto {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// `skin` / `search` / `scan`
+    pub kinds: Vec<String>,
+    pub enabled: bool,
+    /// 声明的能力超出默认授权范围（L2 外部进程），启用前需用户确认
+    pub needs_authorization: bool,
+    pub permissions: Vec<String>,
+    /// 插件所在目录（绝对路径）
+    pub dir: String,
+}
+
+/// 装坏了 / 校验不通过的插件目录
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrokenPluginDto {
+    pub name: String,
+    pub dir: String,
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginListDto {
+    /// 首次发现是否已完成；为 false 时前端应稍后重试
+    pub ready: bool,
+    pub plugins: Vec<PluginDto>,
+    pub broken: Vec<BrokenPluginDto>,
+}

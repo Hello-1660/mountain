@@ -30,6 +30,17 @@ pub enum PluginKind {
     Scan,
 }
 
+impl PluginKind {
+    /// 供 DTO 输出的稳定字符串（与 manifest 中的写法一致）
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PluginKind::Skin => "skin",
+            PluginKind::Search => "search",
+            PluginKind::Scan => "scan",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginManifest {

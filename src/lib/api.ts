@@ -12,6 +12,7 @@ import type {
   AppStore,
   DockItem,
   FileDetail,
+  PluginListDto,
   StartupPhase,
   UpdateCheckDto,
   UsageSnapshot,
@@ -115,6 +116,26 @@ export function showLibraryWindow(): Promise<void> {
 
 export function fitDockSize(contentWidth: number): Promise<void> {
   return invoke("fit_dock_size", { contentWidth });
+}
+
+/* ---------------- 插件 ---------------- */
+
+/** 列出插件（读内存注册表，不触发扫描） */
+export function listPlugins(): Promise<PluginListDto> {
+  return invoke<PluginListDto>("list_plugins");
+}
+
+/** 重新发现插件目录（用户刚拷入 / 删除插件时调用） */
+export function reloadPlugins(): Promise<PluginListDto> {
+  return invoke<PluginListDto>("reload_plugins");
+}
+
+/** 启用 / 停用插件，返回刷新后的列表 */
+export function setPluginEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<PluginListDto> {
+  return invoke<PluginListDto>("set_plugin_enabled", { id, enabled });
 }
 
 /** 前端把自测阶段并进启动耗时报告（原点为 WebView 导航起点） */

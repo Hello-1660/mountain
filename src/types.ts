@@ -100,6 +100,39 @@ export interface UsageSnapshot {
   frequentPaths: FrequentEntry[];
 }
 
+/* ---------------- 插件 ---------------- */
+
+export type PluginKindName = "skin" | "search" | "scan";
+
+/** 设置面板展示用的插件条目 */
+export interface PluginDto {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  kinds: PluginKindName[];
+  enabled: boolean;
+  /** 声明的能力超出默认授权范围（L2 外部进程），启用前需用户确认 */
+  needsAuthorization: boolean;
+  permissions: string[];
+  /** 插件所在目录（绝对路径） */
+  dir: string;
+}
+
+/** 装坏了 / 校验不通过的插件目录 */
+export interface BrokenPluginDto {
+  name: string;
+  dir: string;
+  problems: string[];
+}
+
+export interface PluginListDto {
+  /** 首次发现是否已完成；false 时稍后重试 */
+  ready: boolean;
+  plugins: PluginDto[];
+  broken: BrokenPluginDto[];
+}
+
 /**
  * 启动耗时分段（与 Rust `timing.rs` 的 Phase 对应）。
  *

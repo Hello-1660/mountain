@@ -114,6 +114,9 @@ pub fn run() {
             windows::fit_dock_size,
             timing::startup_report,
             timing::mark_timing,
+            plugins::commands::list_plugins,
+            plugins::commands::reload_plugins,
+            plugins::commands::set_plugin_enabled,
         ])
         .build(context)
         .expect("error while building tauri application");
