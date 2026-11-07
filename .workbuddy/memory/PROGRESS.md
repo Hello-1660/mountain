@@ -15,7 +15,7 @@
 | W1-1 | Rust plugins 骨架：dirs / manifest / registry / mod | done | W0-1 | cargo check 通过；空插件目录启动零回归；耗时对比 W0 基线无劣化 | 2026-11-07 | 5c9d0f2 | 命令层 IPC 属 W1-2；启动基线对比由 W1-4 承担，本轮未跑桌面端 |
 | W1-2 | plugins 命令层 + IPC 注册 + 前端 api 扩展 | done | W1-1 | list_plugins / reload_plugins / set_plugin_enabled 三个命令可用并注册；插件变更广播 plugins-changed；前端 api.ts 有类型化封装；扫描类命令归 W2、皮肤类归 W4，不在本节点 | 2026-11-07 | - | 命令层收敛为通用插件管理；扫描/皮肤类命令分别归 W2/W4 |
 | W1-3 | 前端 src/plugins：types / registry / loader / usePlugins | done | W1-1 | tsc 通过；loader 对坏 manifest 失败隔离不崩主流程 | 2026-11-07 | - | registry.ts 未单独建：模块缓存已在 loader 内，内置插件注册等 W3 有真实需求时再加（YAGNI）；失败隔离未运行验证，归 W1-4 |
-| W1-4 | W1 回归验证：空插件目录 + 启动基线对比 | pending | W1-2,W1-3 | 四项验证全绿；基线表与 W0 对比无劣化 | - | - | - |
+| W1-4 | W1 回归验证：空插件目录 + 启动基线对比 | done | W1-2,W1-3 | 四项构建验证全绿（cargo check / cargo test --lib / tsc / npm run build）；空/不存在插件目录经单测确认不崩；运行期基线对比拆到 W1-5 | 2026-11-07 | - | 静态部分全部通过；运行期对比由 W1-5 承接 |
 | W2-1 | ScanSource trait + StartMenuSource（迁移现有脚本扫描） | pending | W1-4 | 扫描结果与改造前条目数、去重规则完全一致 | - | - | - |
 | W2-2 | GlobSource（L0 声明式扫描源） | pending | W2-1 | manifest glob 可扫出目标应用；exclude / dedupeBy 生效 | - | - | - |
 | W2-3 | ProcessSource（L2 子进程 JSON-RPC + 超时限流） | pending | W2-1 | 超时 8s 截断；输出上限 5MB；条目上限 5000 | - | - | - |
@@ -35,3 +35,4 @@
 | PL-4 | 彩蛋迁移为内置插件 | pending | W3-4 | 搜名字弹图行为与现状一致 | - | - | 现有硬编码逻辑 |
 | PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | pending | W2-6 | 游戏出现在目录且可启动 | - | - | - |
 | PL-6 | 亮色 / 高对比皮肤（L0 CSS） | pending | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | - |
+| W1-5 | 运行期基线对比（需人工跑桌面端） | pending | W1-4 | 基线表中出现 plugins.discover 且 <10ms；fe.catalog.ready 与 W0 对比无劣化 | - | - | 需要本机执行 npm run tauri dev 并读控制台 [startup] 表；当前开发环境无法启动 GUI |
