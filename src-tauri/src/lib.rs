@@ -20,6 +20,7 @@
 //! | [`windows`] | 窗口控制（便捷栏自适应、库窗口显示） |
 //! | [`tray`] | 系统托盘图标与菜单 |
 //! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
+//! | [`plugins`] | 运行期插件系统：目录发现 + 清单校验 + 注册表（W1 骨架） |
 
 mod catalog;
 mod files;
@@ -29,6 +30,7 @@ mod models;
 mod paths;
 mod picker;
 mod platform;
+mod plugins;
 mod store;
 mod timing;
 mod tray;
@@ -122,6 +124,8 @@ pub fn run() {
                 PROCESS_START.get_or_init(Instant::now);
                 timing::attach(app.clone());
                 timing::mark("app.ready");
+                // 插件发现：独立线程，读目录 + 解析 manifest，不阻塞主循环
+                plugins::init_async(app.clone());
                 // 启动基本稳定后打一份完整基线表（独立线程，不阻塞主循环）
                 std::thread::spawn(|| {
                     std::thread::sleep(Duration::from_secs(8));
