@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .workbuddy/*
+# 但项目技能与记忆需要随仓库共享：Skill 是继续开发的入口，
+# PROGRESS.md 是节点台账（进度的唯一事实来源）
+!.workbuddy/skills/
+!.workbuddy/memory/

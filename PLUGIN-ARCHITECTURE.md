@@ -1,0 +1,228 @@
+# Mountain 插件式架构
+
+> 状态：**方案已确认，实施中**。当前进度：W0 ✅ · W1-1 ✅（Rust plugins 骨架）→ 下一步 W1-2（命令层 IPC）。
+> 本文档是插件改造的唯一权威说明，实施以本文为准。
+
+---
+
+## 0. 前提：两类插件不要混淆
+
+| | Tauri 构建期插件 | 应用运行期插件（本文目标） |
+|---|---|---|
+| 形态 | Rust crate，实现 `tauri::plugin::Plugin` | 目录 + `manifest.json` |
+| 分发 | 编译进二进制 | 拷贝到 plugins 目录即用 |
+| 典型 | `opener` / `dialog` / `autostart`（现有依赖） | 皮肤 / 搜索 / 扫描 |
+
+**明确不做**：Rust 原生 dylib 插件。Windows ABI 不稳定、与 rustc 版本强耦合、
+加载未签名 DLL 与 `CODE-SIGNING-POLICY.md` 冲突，收益不抵成本。
+
+## 1. 能力分层
+
+| 层 | 能做 | 加载方式 | 归属 |
+|---|---|---|---|
+| **L0 声明式** | 皮肤变量覆盖、glob 扫描源 | Rust 读文件，零代码执行 | 皮肤 / 扫描 |
+| **L1 前端模块** | 自定义匹配、排序、渲染、动作 | 动态 `import()` | 搜索 / 皮肤动态 UI |
+| **L2 外部进程** | 注册表、COM、Everything 等专用索引 | spawn + stdin/stdout JSON-RPC | 扫描 / 搜索 |
+
+L2 必须声明 `permissions` 并**首次启用弹窗授权**。皮肤**永远走 L0**，不接受进程、不给 JS 执行权限。
+
+## 2. 插件包格式
+
+```
+{app_data_dir}/plugins/
+  mountain-skin-aurora/
+    manifest.json
+    skin.css          # L0
+    preview.png
+  everything-search/
+    manifest.json
+    index.mjs         # L1
+    provider.ps1      # L2（可选）
+```
+
+### manifest.json（schemaVersion 1，三类共用）
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "id": "com.example.everything-search",
+  "name": "Everything 全局搜索",
+  "version": "1.0.0",
+  "author": "...",
+  "kinds": ["search"],                  // skin | search | scan，可多选
+
+  "contributes": {
+    "skin":   { "css": "skin.css", "preview": "preview.png", "scopes": ["library", "dock"] },
+    "search": { "id": "everything", "title": "Everything", "minLength": 2, "debounceMs": 120 },
+    "scan":   { "sources": [
+      { "id": "steam", "title": "Steam 游戏", "mode": "glob",
+        "roots": ["%ProgramFiles(x86)%/Steam/steamapps/common/*"],
+        "match": ["*.exe"], "exclude": ["*unins*"], "dedupeBy": "target" }
+    ] }
+  },
+
+  "entry":   { "frontend": "index.mjs" },
+  "process": { "command": "powershell", "args": ["-NoProfile", "-File", "provider.ps1"],
+               "protocol": "jsonrpc-stdio", "timeoutMs": 8000 },
+
+  "permissions": ["fs:read", "process:spawn"],
+  "engines": { "mountain": ">=1.4.0" }
+}
+```
+
+## 3. 三类扩展点契约
+
+### 3.1 皮肤 —— `src-tauri/src/plugins/skin.rs`
+
+```rust
+struct SkinDto { id: String, name: String, css_text: String, preview_url: Option<String>, scopes: Vec<String> }
+```
+
+- Rust 读 CSS → 静态校验 → IPC `list_skins` / `read_skin_css` 下发
+- 前端注入 `<style data-skin="id">`；优先级：**内置 Soft Aurora < 插件皮肤**，同名变量后者覆盖
+- 校验红线：禁止远程 `@import`、`javascript:`、`expression()`；其余放行
+  （CSS 不做运行时沙箱，靠静态校验 + 用户手动安装兜底）
+- **公开契约面** = `src/styles/tokens.css` 的 ~60 个 `:root` 变量
+  （`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` …），插件只能覆写这些
+
+### 3.2 搜索 —— `src/plugins/types.ts`
+
+```ts
+interface SearchPlugin {
+  id: string;
+  title: string;
+  /** 返回空数组 = 本次不接管 */
+  search(q: string, ctx: SearchContext): Promise<SearchResult[]>;
+  render?(r: SearchResult): ReactNode;
+  activate?(r: SearchResult): void;
+}
+
+interface SearchResult {
+  id: string; title: string; subtitle?: string;
+  iconPath?: string; kind: string; score?: number;
+  /** 携带动作 —— "搜索即命令"，计算器/网页/系统命令都落在这个扩展点上 */
+  action?: { type: "launch" | "openUrl" | "run"; payload: unknown };
+}
+```
+
+- 内置 `builtin-app-search` 迁移自 `useLibraryDerived.filtered`
+  （现逻辑：name / alias / path 三段 `includes`）
+- 合并：并行 `Promise.allSettled`，单插件 **3s 熔断**；插件结果**独立分区 + 插件名标签**
+- 插件抛错只禁用本次；连续失败 N 次自动停用并提示
+
+### 3.3 扫描 —— `src-tauri/src/plugins/scan.rs`
+
+```rust
+pub trait ScanSource: Send + Sync {
+    fn id(&self) -> &str;
+    fn scan(&self, ctx: &ScanContext) -> Result<Vec<ScannedApp>, String>;
+}
+```
+
+三种实现：
+
+| 实现 | 来源 |
+|---|---|
+| `StartMenuSource` | 迁移现有 `catalog.rs::scan_start_menu_collect` 的 PowerShell |
+| `GlobSource` | L0，读 manifest 的 `roots` / `match` / `exclude` |
+| `ProcessSource` | L2，stdin `{"method":"scan"}` → stdout `{"apps":[...]}` |
+
+`ScanOrchestrator`：并发跑启用源 → 合并 → 去重（path + target）→ 应用 `removed` 黑名单
+→ 图标提取 → 写 `catalog.json`。现有 `refresh_catalog_blocking` 改为调用它。
+
+## 4. 文件级改动清单
+
+**Rust 新增** `src-tauri/src/plugins/`
+`mod`（装配 + 生命周期）· `manifest`（校验）· `dirs` · `registry` ·
+`scan` · `skin` · `process`（子进程客户端）· `commands`（IPC）
+
+**Rust 修改**
+- `catalog.rs`：去掉硬编码 PowerShell，改调 `ScanOrchestrator`
+- `models.rs`：新增 `PluginDto` / `ScanSourceDto` / `SkinDto`
+- `lib.rs`：注册 `list_plugins` / `set_plugin_enabled` / `scan_now` / `list_skins` / `read_skin_css`（IPC 面 23 → 28）
+
+**前端新增** `src/plugins/`
+`types.ts` · `registry.ts` · `loader.ts`（manifest 拉取 + 动态 import + 失败隔离）·
+`usePlugins.ts` · `builtin/appSearch.ts` · `builtin/auroraSkin.ts`
+**前端新增** `features/library/hooks/useSearch.ts`（聚合内置 + 插件结果）
+
+**前端修改**
+`useLibraryDerived`（改消费 useSearch）· `AppStage`（插件结果分区）·
+`SettingsPopover`（新增「插件 / 皮肤」页签）
+
+**新增数据** `plugins.json`（启用状态 + 授权记录），与 `store.json` 同目录
+
+## 5. 生命周期与安全
+
+- `discover`（扫目录 → 解析 → 校验 engines/permissions）→ `load` → `activate`
+- 文件监听 → 变更发 `plugins-changed` 事件，前端热刷新
+- **安全红线**：不做在线市场 / 远程安装；L2 参数用数组传参禁用 `cmd /c` 拼接；
+  进程超时 8s、输出上限 5MB、条目上限 5000；单插件崩溃隔离，不拖垮主流程
+
+## 6. 性能红线（必须守住）
+
+1. plugins discover 放 `tauri::async_runtime::spawn`，**绝不进 `setup()` 同步路径**
+2. 扫描源**并发**执行 + 单源 `timeoutMs` 超时即跳过；
+   **L2 进程类扫描源默认不在启动时自动跑**，只在用户点「立即扫描」时触发
+3. 前端插件模块**懒加载**（首次输入 / 首次渲染），启动只加载 manifest 元数据
+4. 图标提取不进启动关键路径；W2 顺带把「N 次 PowerShell」改成**批量单次进程**
+
+> 现状瓶颈（与插件无关）：`library` 窗口虽 `visible=false` 但 React 已挂载，
+> catalog 为空时会跑全量 PowerShell 扫描 + **每个应用各起 1 个 PowerShell 提图标**。
+> 这是当前启动的真正大头，W2 的批处理改造能把它从几十秒压到秒级。
+
+## 7. 实施 Wave
+
+| Wave | 内容 | 验收口径 |
+|---|---|---|
+| **W0** | 启动耗时插桩：`timing.rs` 分段打点 + `startup_report` / `mark_timing` IPC + `startup-timing` 事件 | `cargo check` + `build` 通过；能拿到真实基线数字；零业务改动 |
+| **W1** | 契约与骨架：Rust `plugins/` 全套 + 前端 types/registry/loader；**不迁内置能力** | 空 plugins 目录启动零回归；耗时对比 W0 基线无劣化 |
+| **W2** | 扫描插件化：三实现 + orchestrator；`catalog.rs` 改造；设置面板扫描源开关 | 开始菜单扫描结果**条目数、去重规则完全一致**；图标批处理优化生效 |
+| **W3** | 搜索插件化：内置 appSearch 迁移 + useSearch 聚合 + AppStage 分区 | 现有搜索（name/alias/path）行为 100% 一致 |
+| **W4** | 皮肤插件化：CSS 读取/校验/注入 + 皮肤选择与预览 | 内置皮肤还原度一致；示例皮肤插件可切换并持久化 |
+
+每 Wave 结束跑 `cargo check` + `npm run build` + 启动耗时对比，单独一个 commit 便于回滚。
+
+## 8. 插件路线图
+
+> 核心洞察：现有「彩蛋」（搜名字弹图）与 `aliasOf` 别名本质就是插件，
+> 改造成本近乎为零，是最合适的**样板插件**。
+> 把 `SearchPlugin` 契约设计成能携带 `action`（**搜索即命令**），
+> 计算器 / 网页 / 系统命令就能全落在同一个扩展点上。
+
+### P0 —— 纯 L1、零新 IPC、立刻见效
+
+| 插件 | 触发示例 |
+|---|---|
+| 网页 / URL 直达 | `g rust tauri`、直接输 `bilibili.com` |
+| 计算器 + 单位换算 | `= 12*3+8`、`100USD`、`37C` |
+| 系统命令 | 锁屏 / 休眠 / 关机 / 重启 / 清回收站 / 打开设置页 |
+| 彩蛋（内置迁移） | 搜名字弹图 —— 零成本验证契约 |
+
+### P1 —— 声明式 L0
+
+| 插件 | 说明 |
+|---|---|
+| Steam / Epic / Xbox 游戏扫描 | 游戏几乎不在开始菜单，真实缺口；几行 glob 即可 |
+| 亮色 / 高对比皮肤 | 现为 `color-scheme: dark` 单主题，亮色是高频诉求 |
+
+### P2 —— 需 L2 或新 IPC
+
+| 插件 | 说明 |
+|---|---|
+| UWP / Microsoft Store 应用扫描 | 现代应用目前扫不到，是真缺口；需 `Get-AppxPackage` |
+| Everything 全盘文件搜索 | 让启动台搜文件而不只是应用 |
+| 浏览器 PWA 扫描 | 已安装 PWA 也是"应用" |
+
+### P3 —— 重，缓做
+剪贴板历史、进程管理、工作流脚本。
+
+### 明确不做
+- 皮肤插件给 JS 执行权限（会让"换个皮肤"也要授权，权限模型崩塌）
+- 在线插件市场（供应链风险 + 签名体系成本）
+- 需要 UAC / 杀进程的高危插件（与 `CODE-SIGNING-POLICY.md` 冲突）
+
+### 落地顺序
+W1 骨架完成后**先写「计算器」这一个插件**：纯 L1、逻辑简单，
+能最快暴露契约问题（结果合并、分区渲染、超时熔断、错误处理）。
+它跑通了，P0 其余三个就是复制粘贴。

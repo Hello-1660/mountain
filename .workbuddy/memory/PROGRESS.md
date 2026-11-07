@@ -1,0 +1,36 @@
+# Mountain 节点台账
+
+> **项目进度的唯一权威清单。** 状态取值：`pending` / `in_progress` / `done` / `blocked`。
+> 维护方式：优先用 `python .workbuddy/skills/mountain-dev/scripts/node.py <子命令>`，
+> 手工编辑也可以，但必须保持表格列数一致（8 列）。
+> 架构与 Wave 划分见根目录 `PLUGIN-ARCHITECTURE.md`；每日工作记录见同目录 `YYYY-MM-DD.md`。
+
+节点 ID 规则：`W{n}-{seq}` 为架构改造节点，`PL-{seq}` 为插件实现节点。
+依赖列用逗号分隔；标记完成前脚本会校验依赖是否已全部 `done`。
+
+| ID | 标题 | 状态 | 依赖 | 验收口径 | 完成于 | commit | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| W0-1 | 启动耗时插桩基线（timing.rs + 前后端打点） | done | - | cargo test --lib 2 用例通过；npm run build 通过；dev 控制台可打印基线表 | 2026-10-24 | - | 已实现，尚未提交 |
+| W1-1 | Rust plugins 骨架：dirs / manifest / registry / mod | done | W0-1 | cargo check 通过；空插件目录启动零回归；耗时对比 W0 基线无劣化 | 2026-11-07 | - | 命令层 IPC 属 W1-2；启动基线对比由 W1-4 承担，本轮未跑桌面端 |
+| W1-2 | plugins 命令层 + IPC 注册 + 前端 api 扩展 | pending | W1-1 | list_plugins / set_plugin_enabled / scan_now / list_skins / read_skin_css 可用 | - | - | - |
+| W1-3 | 前端 src/plugins：types / registry / loader / usePlugins | pending | W1-1 | tsc 通过；loader 对坏 manifest 失败隔离不崩主流程 | - | - | - |
+| W1-4 | W1 回归验证：空插件目录 + 启动基线对比 | pending | W1-2,W1-3 | 四项验证全绿；基线表与 W0 对比无劣化 | - | - | - |
+| W2-1 | ScanSource trait + StartMenuSource（迁移现有脚本扫描） | pending | W1-4 | 扫描结果与改造前条目数、去重规则完全一致 | - | - | - |
+| W2-2 | GlobSource（L0 声明式扫描源） | pending | W2-1 | manifest glob 可扫出目标应用；exclude / dedupeBy 生效 | - | - | - |
+| W2-3 | ProcessSource（L2 子进程 JSON-RPC + 超时限流） | pending | W2-1 | 超时 8s 截断；输出上限 5MB；条目上限 5000 | - | - | - |
+| W2-4 | ScanOrchestrator + catalog.rs 改造 | pending | W2-2,W2-3 | 多源并发合并去重；removed 黑名单仍生效 | - | - | - |
+| W2-5 | 图标提取批处理：N 次子进程 → 1 次 | pending | W2-4 | catalog.icons 基线耗时显著下降 | - | - | 当前启动最大头 |
+| W2-6 | 设置面板：扫描源开关 + 立即扫描 | pending | W2-4 | 可单独启停扫描源并持久化到 plugins.json | - | - | - |
+| W3-1 | SearchPlugin 契约（含 action，搜索即命令） | pending | W1-4 | 契约类型落地，文档与实现一致 | - | - | - |
+| W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | pending | W3-1 | 现有搜索行为 100% 一致 | - | - | - |
+| W3-3 | useSearch 聚合 + 单插件 3s 熔断 | pending | W3-2 | 插件抛错只禁用本次，主流程不崩 | - | - | - |
+| W3-4 | AppStage 插件结果分区渲染 | pending | W3-3 | 插件结果独立分区并带插件名标签 | - | - | - |
+| W4-1 | SkinDto + CSS 读取与静态校验 | pending | W1-4 | 禁止远程 @import / javascript: / expression() | - | - | - |
+| W4-2 | 皮肤注入 + 设置面板选择与预览 | pending | W4-1 | 切换后持久化；内置皮肤还原度一致 | - | - | - |
+| W4-3 | 示例皮肤插件（端到端验证） | pending | W4-2 | 装一个样例皮肤即可切换并持久化 | - | - | - |
+| PL-1 | 样板插件：计算器 + 单位换算 | pending | W3-4 | `= 12*3+8` / `100USD` / `37C` 均正确 | - | - | 首个插件，用来验证契约 |
+| PL-2 | 网页 / URL 直达 | pending | PL-1 | `g <关键词>` 与裸域名均可打开 | - | - | - |
+| PL-3 | 系统命令（锁屏 / 休眠 / 关机 / 重启 / 清回收站） | pending | PL-1 | 各项执行结果与系统原生一致 | - | - | - |
+| PL-4 | 彩蛋迁移为内置插件 | pending | W3-4 | 搜名字弹图行为与现状一致 | - | - | 现有硬编码逻辑 |
+| PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | pending | W2-6 | 游戏出现在目录且可启动 | - | - | - |
+| PL-6 | 亮色 / 高对比皮肤（L0 CSS） | pending | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | - |
