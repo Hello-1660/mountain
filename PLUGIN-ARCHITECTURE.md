@@ -133,6 +133,9 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
   "连窗口背后的桌面一起模糊"时才显式写 `acrylic`。
   Windows 11 22H2 以下不支持时静默降级，CSS 磨砂仍然有效。
 
+  **首帧**：皮肤 CSS 缓存进 localStorage，由 `index.html` 的内联同步脚本
+  在首次 paint 前预注入，避免启动时闪一下默认外观（详见示例 README）。
+
   **颜色混合**：`--window-frost` 接受完整滤镜链（`saturate` / `hue-rotate` /
   `sepia` / `brightness` / `contrast` / `grayscale`），这是唯一能与窗口背后
   像素发生色彩运算的 CSS 机制；另有 `--window-frost-tint` +

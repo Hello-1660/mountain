@@ -22,6 +22,22 @@ import {
 import type { AppStore } from "../types";
 
 const STYLE_ATTR = "data-plugin-skin";
+/** 与 index.html 内联脚本共用的首帧缓存 key */
+const SKIN_CACHE_KEY = "mt.skin.cache.v1";
+
+type SkinCache = { id: string; css: string; scopes: string[] };
+
+function writeSkinCache(value: SkinCache | null): void {
+  try {
+    if (value) {
+      localStorage.setItem(SKIN_CACHE_KEY, JSON.stringify(value));
+    } else {
+      localStorage.removeItem(SKIN_CACHE_KEY);
+    }
+  } catch {
+    // localStorage 不可用（隐私模式等）时退化为纯异步加载，仅是可能闪一下
+  }
+}
 
 function currentWindowLabel(): string {
   try {
@@ -62,14 +78,19 @@ function clearInjected(): void {
 }
 
 export function useActiveSkin(): void {
-  const [skinId, setSkinId] = useState<string | null>(null);
+  /**
+   * undefined = 还没从 store 读到设置（此时必须保留 index.html 预注入的样式）；
+   * null      = 已确认使用内置外观；string = 选中的插件皮肤。
+   * 三者不能混，否则启动时第一次 effect 会把预注入样式清掉，闪烁照旧。
+   */
+  const [skinId, setSkinId] = useState<string | null | undefined>(undefined);
 
   /* 1) 读当前皮肤设置，并跟随 store 变更 */
   useEffect(() => {
     if (!isTauri()) return;
     void loadStore()
       .then((s) => setSkinId(s.ui?.activeSkin ?? null))
-      .catch(() => {});
+      .catch(() => setSkinId(null)); // 读不到设置就回退内置，别让预注入的旧皮肤一直挂着
 
     let unlisten: (() => void) | undefined;
     void listen<AppStore>("store-updated", (e) => {
@@ -86,8 +107,12 @@ export function useActiveSkin(): void {
   useEffect(() => {
     let cancelled = false;
 
-    if (!skinId) {
+    // 还没读到设置：什么都别动，让首帧预注入的 CSS 继续生效
+    if (skinId === undefined) return;
+
+    if (skinId === null) {
       clearInjected();
+      writeSkinCache(null); // 切回内置：必须清掉，否则下次启动反而会闪旧皮肤
       void applyBackdrop(null);
       return;
     }
@@ -97,13 +122,17 @@ export function useActiveSkin(): void {
         // 作用窗口筛选：皮肤可能只声明了 dock 或只声明 library
         const skins = await listSkins();
         const meta = skins.find((s) => s.id === skinId);
-        if (cancelled || !meta) return;
-        if (meta.error) {
-          console.warn(`[skin] ${meta.name} 不可用：${meta.error}`);
+        if (cancelled) return;
+        if (!meta || meta.error) {
+          // 插件被卸载 / 皮肤校验不通过：清掉预注入的旧样式和缓存
+          clearInjected();
+          writeSkinCache(null);
+          if (meta?.error) console.warn(`[skin] ${meta.name} 不可用：${meta.error}`);
           return;
         }
         if (!meta.scopes.includes(currentWindowLabel())) {
-          // 本窗口不在作用域内：保持内置外观
+          // 本窗口不在作用域内：保持内置外观。不动缓存，
+          // 因为另一个窗口可能仍需要它（两个 WebView 共享 localStorage）。
           clearInjected();
           void applyBackdrop(null);
           return;
@@ -111,15 +140,23 @@ export function useActiveSkin(): void {
 
         const css = await readSkinCss(skinId);
         if (cancelled) return;
+        if (!css.trim()) {
+          clearInjected();
+          writeSkinCache(null);
+          return;
+        }
+        // 先写缓存再换样式：即便本次进程立刻退出，下次启动也有首帧样式。
+        writeSkinCache({ id: skinId, css, scopes: meta.scopes });
+        // clear + append 之间不能有 await，否则中间会 paint 出默认外观
         clearInjected();
-        // 把 CSS 里的磨砂意图翻译成 DWM 亚克力（仅库窗口）
         void applyBackdrop(css);
-        if (!css.trim()) return;
         const el = document.createElement("style");
         el.setAttribute(STYLE_ATTR, skinId);
         el.textContent = css;
         document.head.appendChild(el);
       } catch (e) {
+        clearInjected();
+        writeSkinCache(null);
         console.warn("[skin] 加载皮肤失败：", String(e));
       }
     })();
@@ -129,6 +166,8 @@ export function useActiveSkin(): void {
     };
   }, [skinId]);
 
-  /* 3) 组件卸载时清掉注入的样式，避免热更新残留 */
-  useEffect(() => clearInjected, []);
+  /* 注意：这里刻意不做「卸载时 clearInjected」。
+   * React StrictMode 在 dev 下会模拟一次卸载，那个 cleanup 会把
+   * index.html 预注入的 <style> 清掉，反而制造出一帧默认外观。
+   * 每次注入前本来就会 clearInjected，无需卸载时再清。 */
 }

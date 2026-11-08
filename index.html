@@ -5,6 +5,40 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mountain 启动器</title>
+    <script>
+      /* 皮肤首帧同步预注入，消除 FOUC。
+       *
+       * 正常的 useActiveSkin 要等 loadStore → listSkins → readSkinCss 两三次
+       * IPC 才能注入样式，中间那几帧会露出默认外观（用户看到的"闪一下"）。
+       * 这里在文档解析阶段就同步读上次缓存的 CSS 写进 <style>，
+       * 发生在任何 module 执行和首次 paint 之前。
+       *
+       * React 挂载后 useActiveSkin 仍会做完整校验并换成最新 CSS，
+       * 同时刷新缓存；缓存损坏或插件被卸载时异步路径会清掉它。
+       */
+      (function () {
+        try {
+          var raw = localStorage.getItem("mt.skin.cache.v1");
+          if (!raw) return;
+          var cache = JSON.parse(raw);
+          if (!cache || typeof cache.css !== "string" || !cache.css) return;
+          var meta = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.metadata;
+          var label = meta && meta.currentWindow && meta.currentWindow.label;
+          var scopes = Array.isArray(cache.scopes) ? cache.scopes : [];
+          // 精确匹配窗口；拿不到 label 时只对"声明了全部窗口"的皮肤放行
+          var applies = label
+            ? scopes.indexOf(label) !== -1
+            : scopes.indexOf("library") !== -1 && scopes.indexOf("dock") !== -1;
+          if (!applies) return;
+          var style = document.createElement("style");
+          style.setAttribute("data-plugin-skin", cache.id || "cached");
+          style.textContent = cache.css; /* 用 textContent，不解析 HTML */
+          document.head.appendChild(style);
+        } catch (e) {
+          /* 缓存损坏：忽略，回退到异步加载，不影响功能 */
+        }
+      })();
+    </script>
   </head>
 
   <body>

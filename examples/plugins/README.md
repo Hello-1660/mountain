@@ -35,6 +35,24 @@
 | `games/` | scan（L0） | 声明式 glob 扫描 Steam / Epic 游戏库，不含脚本 |
 | `web-note/` | search（L1） | 最短的外部 JS 插件，同时演示 `settings` 自定义设置 |
 
+## 启动首帧不会闪默认皮肤
+
+皮肤 CSS 正常要走 `loadStore → listSkins → readSkinCss` 两三次 IPC，
+中间那几帧会露出默认外观。为避免 FOUC：
+
+- `useActiveSkin` 成功注入后把 `{id, css, scopes}` 缓存进 localStorage
+- `index.html` 的 `<head>` 里有一段**内联同步脚本**，在文档解析阶段就读出
+  缓存并写进 `<style data-plugin-skin>`，发生在任何 module 执行和首次 paint 之前
+- 脚本用 Tauri 注入的 `__TAURI_INTERNALS__.metadata.currentWindow.label`
+  核对 `scopes`；拿不到 label 时只对声明了全部窗口的皮肤放行
+- React 挂载后 hook 仍做完整校验并换成最新 CSS，同时刷新缓存；
+  切回内置 / 插件卸载 / 校验失败都会清缓存
+- 用 `textContent` 而非 `innerHTML` 写入，缓存损坏时静默回退到异步加载
+
+> 缓存是在**首次成功加载皮肤后**建立的，所以全新安装的第一次启动
+> 若已带 activeSkin 而无缓存，仍可能闪一次；此后不再闪。
+> OS 级 DWM 材质必须走 IPC，无法同步预置（当前内置皮肤都用 `none`，不受影响）。
+
 ## 内置插件
 
 以下 5 个插件**随应用发布**，启动时自动播撒到 `%APPDATA%\com.mountain.launcher\plugins\`：
