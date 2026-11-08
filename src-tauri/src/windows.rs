@@ -222,8 +222,15 @@ pub fn window_action(app: tauri::AppHandle, action: String) -> Result<(), String
                 w.maximize().map_err(|e| format!("最大化失败: {e}"))
             }
         }
-        // 关闭后窗口被销毁，show_library_window 会按配置重建，热键唤醒不受影响
-        "close" => w.close().map_err(|e| format!("关闭失败: {e}")),
+        // 「关闭」只隐藏，不销毁窗口。
+        //
+        // 之前用 close() 销毁 WebView，重开时要重新加载整个页面：
+        // 皮肤 CSS 得重新走一遍 loadStore → listSkins → readSkinCss，
+        // 于是露出没样式的那一帧（用户看到「销毁后重开会闪」）。
+        // 隐藏则 WebView 一直存活、样式始终在 DOM 里，重开就是纯 show()，
+        // 真正的 0 延迟且不可能闪；顺带保留窗口状态。
+        // 托盘退出时 Tauri 会清理全部窗口，无需在这里销毁。
+        "close" => w.hide().map_err(|e| format!("关闭失败: {e}")),
         other => Err(format!("未知的窗口动作：{other}")),
     }
 }
