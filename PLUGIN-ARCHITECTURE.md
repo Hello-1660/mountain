@@ -12,7 +12,11 @@
 | `easter-egg` | 彩蛋图 | 完全匹配名单中的名字 |
 | `system-commands` | 锁屏/睡眠/关机/重启/清空回收站 | 精确输入「锁屏」「关机」等 |
 
-示例皮肤（`examples/plugins/`）：`aurora-skin`（极光配色）、`liquid-glass`（液态玻璃材质）
+示例皮肤（`examples/plugins/`）：`aurora-skin`（极光配色）、
+`liquid-glass`（液态玻璃：透明清透 + 镜面高光）、
+`frosted-glass`（毛玻璃：均匀雾面、无镜面高光）。
+后两者是两个独立皮肤插件，在设置面板一键切换 —— 纯 CSS 皮肤不自带状态开关，
+皮肤列表本身就是切换 UI，这样契约最干净。
 > 本文档是插件改造的唯一权威说明，实施以本文为准。
 
 ---

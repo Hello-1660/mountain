@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.mountain.frosted-glass",
+  "name": "毛玻璃 · Frosted Glass",
+  "version": "1.0.0",
+  "author": "Mountain",
+  "description": "均匀雾面材质：更强更柔的磨砂、无镜面高光、面板略实。与「液态玻璃」在设置面板里一键切换。",
+  "kinds": ["skin"],
+  "contributes": {
+    "skin": {
+      "css": "skin.css",
+      "preview": "preview.png",
+      "scopes": ["library", "dock"]
+    }
+  }
+}

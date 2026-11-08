@@ -1,0 +1,192 @@
+/* =====================================================================
+ * 毛玻璃 · Frosted Glass
+ *
+ * 与「液态玻璃」是同一套令牌下的两种性格，可在设置面板一键切换：
+ *
+ *              液态玻璃              毛玻璃
+ *   背景        透明、清透            雾面、朦胧
+ *   磨砂        blur(14px) 轻         blur(28px) 柔
+ *   饱和        提饱和 + 偏冷         降饱和 + 中性
+ *   高光        强镜面 inset 高光     无镜面，只有柔和外阴影
+ *   面板        极透 (0.055)          略实 (0.10)
+ *   圆角        更大更"厚"            略收敛
+ *
+ * 毛玻璃刻意不做镜面高光与折射边：那些是 Liquid Glass 的"液体感"来源，
+ * 雾面材质要的是均匀、柔软、无方向性。
+ * ===================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---------- 窗口背景：雾面 ----------
+   * 不引入底色，靠 blur + 一层中性雾白色罩把桌面"打散"。 */
+  --bg-void: transparent;
+  --window-frost: blur(28px) saturate(85%) brightness(0.96);
+  --window-frost-os: none;
+  --window-frost-tint: rgba(228, 236, 250, 0.1);
+  --window-frost-tint-blend: normal;
+  --window-blend-mode: normal;
+
+  /* 环境层全关：雾面不需要彩色光斑 */
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --ambient-3: transparent;
+  --ambient-sheen: transparent;
+  --ambient-sheen-soft: transparent;
+  --ambient-vignette: transparent;
+  --ambient-vignette-top: transparent;
+  --ambient-logo: transparent;
+  --ambient-grain: 0;
+
+  /* ---------- 表面：比液态玻璃实一档，仍是半透明 ---------- */
+  --bg-surface: rgba(255, 255, 255, 0.1);
+  --bg-panel: rgba(255, 255, 255, 0.085);
+  --bg-raise: rgba(255, 255, 255, 0.13);
+  --bg-inset: rgba(255, 255, 255, 0.05);
+  --bg-hover: rgba(255, 255, 255, 0.14);
+  --bg-active: rgba(255, 255, 255, 0.19);
+
+  /* ---------- 描边：柔、低对比 ---------- */
+  --line-hair: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.13);
+  --line-strong: rgba(255, 255, 255, 0.22);
+
+  /* ---------- 文字 ---------- */
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.68);
+  --text-4: rgba(255, 255, 255, 0.48);
+
+  /* ---------- 强调：中性冷灰蓝，不抢眼 ---------- */
+  --accent: #cddcf2;
+  --accent-strong: #9fb6da;
+  --accent-deep: #7f97bd;
+  --accent-soft: rgba(205, 220, 242, 0.13);
+  --accent-soft-2: rgba(205, 220, 242, 0.2);
+  --accent-line: rgba(205, 220, 242, 0.3);
+  --accent-glow: rgba(205, 220, 242, 0.32);
+  --mint: #b8ddd6;
+  --danger: #f2a29b;
+  --danger-soft: rgba(242, 162, 155, 0.15);
+  --warn: #ecd0a0;
+
+  --r-xl: 28px;
+  --r-lg: 22px;
+  --r-md: 16px;
+  --r-sm: 12px;
+  --r-xs: 9px;
+
+  /* 无 inset 高光：这是与液态玻璃最直观的区别 */
+  --sh-1: 0 3px 10px rgba(0, 0, 0, 0.22);
+  --sh-2: 0 8px 22px rgba(0, 0, 0, 0.3);
+  --sh-3: 0 14px 34px rgba(0, 0, 0, 0.36);
+  --sh-pop: 0 20px 48px rgba(0, 0, 0, 0.46);
+
+  --titlebar-bg: transparent;
+  --titlebar-border: transparent;
+  --titlebar-fg: rgba(255, 255, 255, 0.55);
+  --titlebar-hover-bg: rgba(255, 255, 255, 0.12);
+}
+
+/* 面板：均匀磨砂，无方向性渐变、无镜面高光 */
+.lib-top,
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  backdrop-filter: blur(20px) saturate(110%);
+  -webkit-backdrop-filter: blur(20px) saturate(110%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-lg);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+}
+
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.lib-top {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* 交互：柔和提亮，不做内缩、不做镜面 */
+.lib-card:hover,
+.lib-row:hover,
+.lib-recent-item:hover,
+.lib-plugin-item:hover,
+.lib-nav-item:hover {
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+}
+
+.lib-nav-item.is-focused,
+.lib-group-row.is-focused,
+.lib-row-wrap.is-focused .lib-card,
+.lib-row-wrap.is-focused .lib-row {
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+/* 浮层：雾面略实，保证文字可读 */
+.lib-popover,
+.lib-menu,
+.lib-modal {
+  backdrop-filter: blur(30px) saturate(110%);
+  -webkit-backdrop-filter: blur(30px) saturate(110%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(228, 234, 246, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
+}
+
+.lib-modal {
+  border-radius: var(--r-xl);
+}
+
+/* 输入控件：浅凹陷，不强调立体 */
+.lib-search-field,
+.lib-input,
+.lib-select,
+.lib-group-rename-input,
+.lib-new-group input {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* 标题栏：与面板同材质，纯透明底 */
+.lib-titlebar {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* dock：纯透明、无阴影（两个皮肤一致） */
+.dock-strip {
+  padding: 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+.dock-tile,
+.dock-tile:hover,
+.dock-tile:focus-visible,
+.dock-tile.drag-over::before {
+  box-shadow: none;
+}
+
+/* 光圈与液态玻璃保持同样的收敛值 */
+@keyframes pulse-ring {
+  0% { opacity: 0.9; transform: scale(0.94); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+
+.dock-tile.launching::before {
+  inset: 0;
+  border-width: 1px;
+}
