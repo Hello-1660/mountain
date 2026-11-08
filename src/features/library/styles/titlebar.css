@@ -1,0 +1,83 @@
+/* =====================================================================
+ * 自绘标题栏（窗口 decorations: false）
+ *
+ * 全部通过 --titlebar-* 令牌驱动，皮肤可以：
+ *   - 做成透明玻璃条：--titlebar-bg: transparent
+ *   - 与面板同材质：  --titlebar-bg: var(--bg-panel) + backdrop-filter
+ *   - 换高度 / 换前景色 / 换关闭按钮的 hover 色
+ * ===================================================================== */
+
+.lib-titlebar {
+  position: relative;
+  z-index: 40; /* 高于 .lib-top(20)，避免被工具栏浮层盖住 */
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--titlebar-h);
+  padding: 0 6px 0 14px;
+  background: var(--titlebar-bg);
+  border-bottom: 1px solid var(--titlebar-border);
+  color: var(--titlebar-fg);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* 左侧小圆点：纯装饰，给标题栏一点"活物"感 */
+.lib-titlebar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  opacity: 0.85;
+}
+
+.lib-titlebar-title {
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  color: var(--titlebar-fg);
+  white-space: nowrap;
+}
+
+.lib-titlebar-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.lib-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.lib-titlebar-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: calc(var(--titlebar-h) - 8px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--titlebar-fg);
+  cursor: pointer;
+  transition:
+    background var(--t2) var(--e-out),
+    color var(--t2) var(--e-out);
+}
+
+.lib-titlebar-btn:hover {
+  background: var(--titlebar-hover-bg);
+  color: var(--titlebar-fg-hover);
+}
+
+.lib-titlebar-btn:active {
+  transform: scale(0.94);
+}
+
+.lib-titlebar-btn.is-close:hover {
+  background: var(--titlebar-close-hover);
+  color: #fff;
+}

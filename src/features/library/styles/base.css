@@ -9,6 +9,8 @@
 
 .lib-root {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   color: var(--text-2);
@@ -25,7 +27,8 @@
 .lib-shell {
   position: relative;
   z-index: 1;
-  height: 100%;
+  /* 父级是 flex 列：标题栏占固定高度，外壳吃掉剩余空间 */
+  flex: 1 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr) 256px;

@@ -21,8 +21,12 @@
 :root {
   color-scheme: dark;
 
-  /* ---------- 背后更深，让玻璃有东西可透 ---------- */
-  --bg-void: #04060c;
+  /* ---------- 窗口底色：半透明 + 磨砂，让桌面壁纸透上来但看不清 ----------
+   * 注意 body 与 .app-bg 会各用一次 --bg-void，两层叠加后约 0.66 不透明度，
+   * 所以这里取 0.42 而不是直接用最终想要的值。 */
+  --bg-void: rgba(6, 10, 20, 0.42);
+  --window-frost: blur(30px) saturate(150%);
+  --window-frost-tint: rgba(180, 210, 255, 0.045);
 
   /* ---------- 表面：以白为主、极低不透明度；靠 blur 与高光成形 ---------- */
   --bg-surface: rgba(255, 255, 255, 0.055);
@@ -62,6 +66,18 @@
   --r-md: 18px;
   --r-sm: 14px;
   --r-xs: 10px;
+
+  /* ---------- 标题栏：透明浮条，让背景透上来 ---------- */
+  --titlebar-bg: transparent;
+  --titlebar-border: transparent;
+  --titlebar-fg: rgba(255, 255, 255, 0.5);
+  --titlebar-hover-bg: rgba(255, 255, 255, 0.1);
+
+  /* ---------- 环境背景：换成冷色极光，玻璃才有东西可折射 ---------- */
+  --ambient-1: rgba(120, 170, 255, 0.5);
+  --ambient-2: rgba(120, 240, 225, 0.4);
+  --ambient-3: rgba(90, 140, 255, 0.34);
+  --ambient-sheen: rgba(200, 230, 255, 0.1);
 
   /* ---------- 阴影：外阴影压深 + 内高光，这是玻璃质感的关键一笔 ---------- */
   --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.28);
@@ -260,4 +276,24 @@
 .lib-divider,
 .dock-divider {
   background: rgba(255, 255, 255, 0.14);
+}
+
+/* =====================================================================
+ * 七、标题栏：无边框窗口下的自绘条
+ * 透明 + 顶部高光，与顶栏连成一片，避免"两条横杠"
+ * ===================================================================== */
+
+.lib-titlebar {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08),
+      rgba(255, 255, 255, 0.02) 60%,
+      transparent
+    );
+  border-bottom-color: transparent;
+}
+
+.lib-titlebar-btn {
+  border-radius: var(--r-pill);
 }

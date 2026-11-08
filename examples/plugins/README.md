@@ -130,6 +130,19 @@ my-skin/
 - 覆写 `src/styles/tokens.css` 里的 `--*` 变量（推荐，最稳）
 - 写限定在 `.lib-*` / `.dock-*` 上的规则（做材质、圆角、阴影这类变量表达不了的效果）
 - **不允许**改裸元素选择器（`html` / `body` / `*`）——一个皮肤不该能把整站排版掀了
+
+能换的东西里，最容易做出差异的三组：
+
+| 想改 | 改这些令牌 |
+|---|---|
+| 整窗底色 | `--bg-void`（设成带 alpha 的 rgba 即可透出桌面） |
+| **磨砂玻璃**（透桌面但看不清） | `--window-frost: blur(30px) saturate(150%)` + `--window-frost-tint` |
+| 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette` |
+| 标题栏 | `--titlebar-h`、`--titlebar-bg`、`--titlebar-fg`、`--titlebar-close-hover` |
+
+> 窗口是无边框的（`decorations: false`），标题栏由应用自绘，
+> 所以它能像面板一样被皮肤改材质；也可以把 `--titlebar-bg` 设成 `transparent`
+> 让它隐进背景。
 - **禁止远程 `@import`**（`http://` / `https://` / `//`），不允许联网领取样式
 - 禁止 `javascript:`、`expression()`、`behavior:`
 - CSS 文件不超过 256KB

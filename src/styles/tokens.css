@@ -56,6 +56,31 @@
   --danger-soft: rgba(242, 120, 127, 0.15);
   --warn: #e8b667;
 
+  /* ---------- 环境背景（皮肤可整组替换，换掉"整窗什么颜色"） ----------
+   * 三团光斑 + 一条扫光 + 颗粒 + 暗角，共同构成本窗口的底色气氛。
+   * 只改 --bg-void 会得到一个纯色底；要换整套气氛请连 --ambient-* 一起改。 */
+  --ambient-1: rgba(94, 122, 255, 0.55);
+  --ambient-2: rgba(56, 190, 201, 0.42);
+  --ambient-3: rgba(158, 92, 255, 0.38);
+  --ambient-sheen: rgba(190, 214, 255, 0.09);
+  --ambient-grain: 0.34;
+  --ambient-vignette: rgba(5, 7, 12, 0.38);
+  --ambient-blob-blur: 54px;
+  /* 磨砂：窗口透明时，这一层负责把桌面/壁纸模糊掉。
+     默认 none —— blur(0px) 仍会创建合成层，白白吃 GPU。
+     皮肤设成 `blur(30px) saturate(150%)` 即得到"透出桌面但看不清"的磨砂。 */
+  --window-frost: none;
+  --window-frost-tint: transparent;
+
+  /* ---------- 自绘标题栏（decorations:false） ---------- */
+  --titlebar-h: 34px;
+  --titlebar-bg: var(--bg-void);
+  --titlebar-fg: var(--text-4);
+  --titlebar-fg-hover: var(--text-1);
+  --titlebar-hover-bg: rgba(255, 255, 255, 0.07);
+  --titlebar-close-hover: #e5484d;
+  --titlebar-border: var(--line-hair);
+
   /* ---------- 圆角（嵌套规则见文件头） ---------- */
   --r-xl: 28px;
   --r-lg: 20px;
@@ -215,13 +240,25 @@ button:disabled {
   overflow: hidden;
   pointer-events: none;
   background: var(--bg-void);
+  /* 透明窗口下模糊桌面；不透明窗口下这层不产生可见差异 */
+  backdrop-filter: var(--window-frost);
+  -webkit-backdrop-filter: var(--window-frost);
+}
+
+/* 磨砂上的一层极淡色罩，避免纯 blur 让文字对比度失控 */
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--window-frost-tint);
+  pointer-events: none;
 }
 
 /* 三团独立游走的光斑：不同周期、不同方向，避免整层同步位移导致看不出动 */
 .app-bg__blob {
   position: absolute;
   border-radius: 50%;
-  filter: blur(54px);
+  filter: blur(var(--ambient-blob-blur));
   will-change: transform, opacity;
 }
 
@@ -232,7 +269,7 @@ button:disabled {
   height: 62%;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(94, 122, 255, 0.55),
+    var(--ambient-1),
     transparent 68%
   );
 }
@@ -244,7 +281,7 @@ button:disabled {
   height: 60%;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(56, 190, 201, 0.42),
+    var(--ambient-2),
     transparent 66%
   );
 }
@@ -256,7 +293,7 @@ button:disabled {
   height: 58%;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(158, 92, 255, 0.38),
+    var(--ambient-3),
     transparent 68%
   );
 }
@@ -272,7 +309,7 @@ button:disabled {
     100deg,
     transparent,
     rgba(255, 255, 255, 0.05) 45%,
-    rgba(190, 214, 255, 0.09) 52%,
+    var(--ambient-sheen) 52%,
     transparent
   );
   filter: blur(16px);
@@ -282,7 +319,7 @@ button:disabled {
 .app-bg__grain {
   position: absolute;
   inset: -10%;
-  opacity: 0.34;
+  opacity: var(--ambient-grain);
   mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
   background-size: 180px 180px;
@@ -295,7 +332,7 @@ button:disabled {
     radial-gradient(
       125% 95% at 50% -10%,
       transparent 24%,
-      rgba(5, 7, 12, 0.38) 80%
+      var(--ambient-vignette) 80%
     ),
     linear-gradient(180deg, rgba(6, 8, 13, 0.22), transparent 34%);
 }

@@ -37,20 +37,26 @@
         "visible": false,
         "center": true,
         "theme": "Dark",
-        "backgroundColor": "#0a0b0e"
+        "backgroundColor": "#0a0b0e",
+        "decorations": false,
+        "transparent": true
       }
     ],
     "security": {
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/**"]
+        "scope": [
+          "$APPDATA/**"
+        ]
       }
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "River Side",
     "icon": [
       "icons/32x32.png",

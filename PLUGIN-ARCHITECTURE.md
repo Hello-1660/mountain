@@ -94,8 +94,21 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
 - 前端注入 `<style data-skin="id">`；优先级：**内置 Soft Aurora < 插件皮肤**，同名变量后者覆盖
 - 校验红线：禁止远程 `@import`、`javascript:`、`expression()`；其余放行
   （CSS 不做运行时沙箱，靠静态校验 + 用户手动安装兜底）
-- **公开契约面** = `src/styles/tokens.css` 的 ~60 个 `:root` 变量
-  （`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` …）
+- **公开契约面** = `src/styles/tokens.css` 的 `:root` 变量，分三组：
+  - 基础：`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` / `--sh-*`
+  - **窗口背景**：`--bg-void`（整窗底色）+ `--ambient-1/2/3`（三团光斑）、
+    `--ambient-sheen`（扫光）、`--ambient-grain`（颗粒强度）、
+    `--ambient-vignette`（暗角）、`--ambient-blob-blur`
+  - **自绘标题栏**：`--titlebar-h` / `--titlebar-bg` / `--titlebar-fg` /
+    `--titlebar-fg-hover` / `--titlebar-hover-bg` / `--titlebar-close-hover` /
+    `--titlebar-border`
+
+  只改 `--bg-void` 得到的是纯色底；要换"整套气氛"就把它和 `--ambient-*` 一起改。
+
+  窗口本身设了 `transparent: true`（与 dock 一致）。因此把 `--bg-void` 设成
+  **带 alpha 的 rgba** 就能透出桌面壁纸；再配 `--window-frost`（默认 `none`）
+  与 `--window-frost-tint` 即可得到"透出桌面但看不清"的磨砂玻璃。
+  默认皮肤仍用不透明 `--bg-void`，所以不开磨砂时观感与改造前一致。
 - 变量表达不了的材质（`backdrop-filter` / `inset` 高光 / 圆角阴影）允许写成
   限定在 `.lib-*` / `.dock-*` 的规则；**裸元素选择器（html / body / *）一律拒绝**
 - 性能纪律：皮肤**不得新增玻璃层数**。应用本身已在四个面板各有一层

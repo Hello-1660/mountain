@@ -32,6 +32,7 @@ import LibraryHeader from "./components/LibraryHeader";
 import { UpdatePromptModal } from "./components/LibraryModals";
 import RecentStrip from "./components/RecentStrip";
 import RowContextMenu from "./components/RowContextMenu";
+import TitleBar from "./components/TitleBar";
 import { useFileDetail } from "./hooks/useFileDetail";
 import { useLibraryActions } from "./hooks/useLibraryActions";
 import { useLibraryData } from "./hooks/useLibraryData";
@@ -229,6 +230,7 @@ export default function LibraryView() {
       >
         <AmbientBackground logoSize={420} />
         <div className="lib-root">
+          <TitleBar />
           <div className="lib-shell">
             <LibraryHeader
               scannedCount={data.scanned.length}
