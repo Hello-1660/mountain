@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { registerBuiltinPlugins } from "../../../plugins/builtin";
+import { builtinSearchPlugins } from "../../../plugins/registry";
 import { matchesApp } from "../../../plugins/builtin/appSearch";
 import { loadSearchPlugins } from "../../../plugins/loader";
 import type {
@@ -28,6 +29,11 @@ export const PLUGIN_TIMEOUT_MS = 3000;
 const EXTERNAL_DEBOUNCE_MS = 150;
 /** 单插件最多返回条数 */
 const PLUGIN_RESULT_LIMIT = 20;
+/**
+ * 内置「应用搜索」的产出就是主列表本身，不再单独作为分区展示；
+ * 若把它也塞进分区，搜索时会出现"应用结果"与主列表重复两份。
+ */
+const BUILTIN_APP_SEARCH_ID = "builtin.app-search";
 
 export interface PluginResultGroup {
   pluginId: string;
@@ -96,7 +102,7 @@ export function useSearch(params: {
 
   useEffect(() => {
     const needle = query.trim();
-    if (!needle || plugins.length === 0) {
+    if (!needle) {
       setGroups([]);
       setFailures([]);
       return;
@@ -104,11 +110,77 @@ export function useSearch(params: {
 
     // 内置插件只注册一次（外部插件由 loader 负责）
     registerBuiltinPlugins();
+    // 内置插件随程序打包，无需 import，直接参与聚合
+    const builtin = builtinSearchPlugins().filter(
+      (p) => p.id !== BUILTIN_APP_SEARCH_ID,
+    );
     const metas = plugins;
+
+    // 既没有内置可跑的、也没有外部插件时，没必要进入管道
+    if (builtin.length === 0 && metas.length === 0) {
+      setGroups([]);
+      setFailures([]);
+      return;
+    }
+
     const ctrl = new AbortController();
 
     const timer = setTimeout(() => {
       void (async () => {
+        const ctx: SearchContext = {
+          signal: ctrl.signal,
+          limit: PLUGIN_RESULT_LIMIT,
+          host: hostRef.current,
+        };
+
+        /** 统一跑一批插件，失败只记录不抛出 */
+        const runBatch = async (list: SearchPlugin[]) => {
+          const settled = await Promise.allSettled(
+            list.map(async (plugin) => {
+              const min = plugin.minLength ?? 1;
+              if (needle.length < min) return [] as SearchResult[];
+              return withTimeout(
+                plugin.search(needle, ctx),
+                PLUGIN_TIMEOUT_MS,
+                `插件「${plugin.title}」超时（>${PLUGIN_TIMEOUT_MS}ms）`,
+              );
+            }),
+          );
+          const groups: PluginResultGroup[] = [];
+          const fails: SearchOutcome["failures"] = [];
+          settled.forEach((r, i) => {
+            const plugin = list[i];
+            if (r.status === "fulfilled") {
+              if (r.value.length > 0) {
+                groups.push({
+                  pluginId: plugin.id,
+                  pluginTitle: plugin.title,
+                  results: r.value,
+                  render: plugin.render,
+                  activate: plugin.activate,
+                });
+              }
+            } else {
+              fails.push({
+                pluginId: plugin.id,
+                error:
+                  r.reason instanceof Error
+                    ? r.reason.message
+                    : String(r.reason),
+              });
+            }
+          });
+          return { groups, fails };
+        };
+
+        // 1) 内置插件先出结果：无 import 开销，用户几乎立刻能看到
+        const fromBuiltin = await runBatch(builtin);
+        if (ctrl.signal.aborted) return;
+        setGroups(fromBuiltin.groups);
+        setFailures(fromBuiltin.fails);
+
+        // 2) 外部插件再补：需要 import + 可能超时，慢一步到达
+        if (metas.length === 0) return;
         let loaded: Array<{ meta: PluginDto; plugin: SearchPlugin }> = [];
         try {
           // loader 内部对每个插件做失败隔离，不会抛到这里
@@ -118,51 +190,11 @@ export function useSearch(params: {
         }
         if (ctrl.signal.aborted) return;
 
-        const ctx: SearchContext = {
-          signal: ctrl.signal,
-          limit: PLUGIN_RESULT_LIMIT,
-          host: hostRef.current,
-        };
-
-        const settled = await Promise.allSettled(
-          loaded.map(async ({ plugin }) => {
-            const min = plugin.minLength ?? 1;
-            if (needle.length < min) return [] as SearchResult[];
-            return withTimeout(
-              plugin.search(needle, ctx),
-              PLUGIN_TIMEOUT_MS,
-              `插件「${plugin.title}」超时（>${PLUGIN_TIMEOUT_MS}ms）`,
-            );
-          }),
-        );
-
+        const fromExternal = await runBatch(loaded.map((x) => x.plugin));
         if (ctrl.signal.aborted) return;
 
-        const nextGroups: PluginResultGroup[] = [];
-        const nextFailures: SearchOutcome["failures"] = [];
-        settled.forEach((r, i) => {
-          const plugin = loaded[i].plugin;
-          if (r.status === "fulfilled") {
-            if (r.value.length > 0) {
-              nextGroups.push({
-                pluginId: plugin.id,
-                pluginTitle: plugin.title,
-                results: r.value,
-                render: plugin.render,
-                activate: plugin.activate,
-              });
-            }
-          } else {
-            nextFailures.push({
-              pluginId: plugin.id,
-              error:
-                r.reason instanceof Error ? r.reason.message : String(r.reason),
-            });
-          }
-        });
-
-        setGroups(nextGroups);
-        setFailures(nextFailures);
+        setGroups([...fromBuiltin.groups, ...fromExternal.groups]);
+        setFailures([...fromBuiltin.fails, ...fromExternal.fails]);
       })();
     }, EXTERNAL_DEBOUNCE_MS);
 
