@@ -14,6 +14,7 @@ pub mod dirs;
 pub mod manifest;
 pub mod registry;
 pub mod scan;
+pub mod skin;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

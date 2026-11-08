@@ -13,6 +13,9 @@ pub struct LibUiSettings {
     pub show_recent: bool,
     /// 显示「启动最多」（侧栏 + 搜索域）；关闭仅隐藏 UI，记录继续保存
     pub show_frequent: bool,
+    /// 当前生效的皮肤插件 id；`None` 表示使用内置外观
+    #[serde(default)]
+    pub active_skin: Option<String>,
 }
 
 impl Default for LibUiSettings {
@@ -20,6 +23,7 @@ impl Default for LibUiSettings {
         Self {
             show_recent: true,
             show_frequent: true,
+            active_skin: None,
         }
     }
 }
@@ -201,4 +205,20 @@ pub struct ScanSourceDto {
     /// 内置源：只能停用，不能删除
     pub builtin: bool,
     pub enabled: bool,
+}
+
+/// 设置面板里的一个皮肤
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkinDto {
+    pub id: String,
+    pub name: String,
+    /// 生效窗口：`library` / `dock`
+    pub scopes: Vec<String>,
+    /// 预览图绝对路径（无则为 None，前端用纯色块占位）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview_path: Option<String>,
+    /// 静态校验失败原因；非空表示该皮肤不可用
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }

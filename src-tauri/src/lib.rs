@@ -119,6 +119,8 @@ pub fn run() {
             plugins::commands::set_plugin_enabled,
             plugins::commands::list_scan_sources,
             plugins::commands::set_scan_source_enabled,
+            plugins::commands::list_skins,
+            plugins::commands::read_skin_css,
         ])
         .build(context)
         .expect("error while building tauri application");

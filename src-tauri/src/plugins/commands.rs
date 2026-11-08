@@ -6,10 +6,11 @@
 
 use tauri::Emitter;
 
-use crate::models::{BrokenPluginDto, PluginDto, PluginListDto, ScanSourceDto};
+use crate::models::{BrokenPluginDto, PluginDto, PluginListDto, ScanSourceDto, SkinDto};
 
 use super::registry::PluginRegistry;
 use super::scan::orchestrator;
+use super::skin;
 use super::{load_state, reload, save_state, with_registry};
 
 /// 注册表快照 → DTO
@@ -137,4 +138,18 @@ pub fn set_scan_source_enabled(
     }
     save_state(&app, &state)?;
     Ok(scan_sources_dto(&app))
+}
+
+/* ---------------- 皮肤 ---------------- */
+
+/// 列出全部可用皮肤（内置 + 插件），坏皮肤带 error 字段
+#[tauri::command]
+pub fn list_skins() -> Vec<SkinDto> {
+    skin::list_skins()
+}
+
+/// 读取皮肤 CSS 文本；内置皮肤返回空串（前端据此清空插件样式）
+#[tauri::command]
+pub fn read_skin_css(id: String) -> Result<String, String> {
+    skin::read_skin_css(id.trim())
 }

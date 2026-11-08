@@ -26,7 +26,7 @@
 | W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | done | W3-1 | builtin/appSearch 与改造前三段匹配逐条对应（名称/别名/路径，保持域内顺序）；作为插件注册；UI 行为等价性在 W3-3 接线后验证 | 2026-11-08 | - | matchesApp 抽为可复用纯函数，插件与宿主共用一份实现；顺序不打乱；限流 limit 与 abort 支持 |
 | W3-3 | useSearch 聚合 + 单插件 3s 熔断 | done | W3-2 | 插件抛错只禁用本次，主流程不崩 | 2026-11-08 | - | useSearch：主列表同步走 matchesApp（不闪烁），插件分区 150ms 防抖 + 3s 熔断 + Promise.allSettled 隔离；filtered 接入后 UI 行为与旧实现等价（逻辑逐条对照） |
 | W3-4 | AppStage 插件结果分区渲染 | done | W3-3 | 插件结果独立分区并带插件名标签 | 2026-11-08 | - | PluginResults 分区组件：插件结果独立分区 + 插件名标签 + 点击按 activate/action 执行；有插件结果时不再显示空状态 |
-| W4-1 | SkinDto + CSS 读取与静态校验 | pending | W1-4 | 禁止远程 @import / javascript: / expression() | - | - | - |
+| W4-1 | SkinDto + CSS 读取与静态校验 | done | W1-4 | 禁止远程 @import / javascript: / expression() | 2026-11-08 | - | plugins/skin.rs：list_skins（内置 + 插件，坏皮肤带 error 不上架）+ read_skin_css + 静态校验（远程 @import / javascript: / expression / behavior / 256KB）；6 个单测 |
 | W4-2 | 皮肤注入 + 设置面板选择与预览 | pending | W4-1 | 切换后持久化；内置皮肤还原度一致 | - | - | - |
 | W4-3 | 示例皮肤插件（端到端验证） | pending | W4-2 | 装一个样例皮肤即可切换并持久化 | - | - | - |
 | PL-1 | 样板插件：计算器 + 单位换算 | pending | W3-4 | `= 12*3+8` / `100USD` / `37C` 均正确 | - | - | 首个插件，用来验证契约 |

@@ -1,0 +1,192 @@
+//! 皮肤插件（L0）：**只读 CSS 文本，不执行任何插件代码**。
+//!
+//! 皮肤的公开契约面就是 `src/styles/tokens.css` 里那批 `:root` 自定义属性；
+//! 插件写一个 CSS 文件覆写同名变量即可换肤，不需要 JS 权限。
+//!
+//! 静态校验只挡"远程加载"与"可执行 CSS"这几类危险写法：
+//! CSS 本身无法做运行时沙箱，能守住的边界是"不联网、不执行脚本"。
+
+#![allow(dead_code)] // 部分辅助函数供后续 Wave 使用
+
+use std::fs;
+use std::path::Path;
+
+use crate::models::SkinDto;
+use crate::plugins::manifest::PluginKind;
+
+/// 内置皮肤的标识；选中它等于"不使用任何插件皮肤"
+pub const BUILTIN_SKIN_ID: &str = "builtin.aurora";
+pub const BUILTIN_SKIN_NAME: &str = "Soft Aurora（内置）";
+
+/// 单个皮肤 CSS 的大小上限
+const MAX_CSS_BYTES: usize = 256 * 1024;
+
+/// 静态校验：返回全部问题（空 = 通过）
+pub fn validate_css(css: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+
+    if css.len() > MAX_CSS_BYTES {
+        problems.push(format!(
+            "CSS 过大（{} 字节，上限 {MAX_CSS_BYTES}）",
+            css.len()
+        ));
+    }
+
+    let lower = css.to_lowercase();
+    for (idx, line) in lower.lines().enumerate() {
+        let l = line.trim();
+        // 远程样式表：既可能是隐私问题（外发请求），也可能是供应链入口
+        if l.starts_with("@import")
+            && (l.contains("http://") || l.contains("https://") || l.contains("//"))
+        {
+            problems.push(format!("第 {} 行：禁止远程 @import", idx + 1));
+        }
+    }
+    if lower.contains("javascript:") {
+        problems.push("禁止 javascript: URL".into());
+    }
+    if lower.contains("expression(") {
+        problems.push("禁止 IE expression()".into());
+    }
+    if lower.contains("behavior:") {
+        problems.push("禁止 behavior 属性".into());
+    }
+    problems
+}
+
+/// 列出全部皮肤：内置皮肤 + 已启用插件的皮肤
+pub fn list_skins() -> Vec<SkinDto> {
+    let mut out = vec![SkinDto {
+        id: BUILTIN_SKIN_ID.to_string(),
+        name: BUILTIN_SKIN_NAME.to_string(),
+        scopes: vec!["library".into(), "dock".into()],
+        preview_path: None,
+        error: None,
+    }];
+
+    crate::plugins::with_registry(|reg| {
+        for entry in reg.plugins() {
+            if !entry.has_kind(PluginKind::Skin) {
+                continue;
+            }
+            let Some(skin) = &entry.manifest.contributes.skin else {
+                continue;
+            };
+            let css_path = entry.dir.join(&skin.css);
+            // 列表阶段就校验：坏皮肤不上架，避免用户选中后一片空白
+            let error = match fs::read_to_string(&css_path) {
+                Ok(css) => {
+                    let problems = validate_css(&css);
+                    if problems.is_empty() {
+                        None
+                    } else {
+                        Some(problems.join("；"))
+                    }
+                }
+                Err(e) => Some(format!("读取 {} 失败：{e}", skin.css)),
+            };
+            out.push(SkinDto {
+                id: entry.id().to_string(),
+                name: entry.manifest.name.clone(),
+                scopes: if skin.scopes.is_empty() {
+                    vec!["library".into(), "dock".into()]
+                } else {
+                    skin.scopes.clone()
+                },
+                preview_path: skin
+                    .preview
+                    .as_ref()
+                    .map(|p| entry.dir.join(p).to_string_lossy().to_string()),
+                error,
+            });
+        }
+    });
+
+    out
+}
+
+/// 读取某个皮肤的 CSS 文本。内置皮肤返回空串（表示"清空插件样式"）。
+pub fn read_skin_css(id: &str) -> Result<String, String> {
+    if id == BUILTIN_SKIN_ID {
+        return Ok(String::new());
+    }
+
+    let mut result: Result<String, String> = Err(format!("找不到皮肤：{id}"));
+    crate::plugins::with_registry(|reg| {
+        let Some(entry) = reg.get(id) else {
+            return;
+        };
+        let Some(skin) = &entry.manifest.contributes.skin else {
+            result = Err(format!("插件 {id} 未提供皮肤"));
+            return;
+        };
+        let css_path = entry.dir.join(&skin.css);
+        result = match fs::read_to_string(&css_path) {
+            Ok(css) => {
+                let problems = validate_css(&css);
+                if problems.is_empty() {
+                    Ok(css)
+                } else {
+                    Err(problems.join("；"))
+                }
+            }
+            Err(e) => Err(format!("读取皮肤样式失败：{e}")),
+        };
+    });
+    result
+}
+
+/// 预览图路径（供前端走 asset 协议加载）
+pub fn preview_path(dir: &Path, rel: &str) -> String {
+    dir.join(rel).to_string_lossy().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_plain_variable_override() {
+        let css = ":root { --bg-void: #0b0e14; --accent: #7c9cff; }";
+        assert!(validate_css(css).is_empty());
+    }
+
+    #[test]
+    fn rejects_remote_import() {
+        for css in [
+            "@import url(https://evil.example/x.css);",
+            "@import \"http://evil.example/x.css\";",
+            "@import url(//cdn.example/x.css);",
+        ] {
+            let p = validate_css(css);
+            assert!(!p.is_empty(), "应拒绝远程 @import：{css}");
+            assert!(p[0].contains("@import"));
+        }
+    }
+
+    #[test]
+    fn allows_local_import() {
+        assert!(validate_css("@import url(\"theme-base.css\");").is_empty());
+    }
+
+    #[test]
+    fn rejects_scriptish_css() {
+        assert!(!validate_css("a { background: url(javascript:alert(1)); }").is_empty());
+        assert!(!validate_css("a { width: expression(alert(1)); }").is_empty());
+        assert!(!validate_css("a { behavior: url(x.htc); }").is_empty());
+    }
+
+    #[test]
+    fn rejects_oversize_css() {
+        let css = format!(
+            ":root{{--x:{}",
+            "a".repeat(MAX_CSS_BYTES + 10)
+        );
+        assert!(validate_css(&css).iter().any(|p| p.contains("过大")));
+    }
+
+    #[test]
+    fn builtin_skin_has_no_css() {
+        assert_eq!(read_skin_css(BUILTIN_SKIN_ID).unwrap(), "");
+    }
+}
