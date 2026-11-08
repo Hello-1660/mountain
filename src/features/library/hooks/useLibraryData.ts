@@ -10,6 +10,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import * as api from "../../../lib/api";
+import { markStartup } from "../../../lib/startupMark";
 import { useDebouncedSave } from "../../../hooks/useDebouncedSave";
 import {
   normalizeLibraryStore,
@@ -88,9 +89,7 @@ export function useLibraryData() {
           setScanning(false);
           setCatalogBootstrapping(false);
           const at = performance.now();
-          void api
-            .markTiming("fe.catalog.ready", at, at - t0)
-            .catch(() => {});
+          markStartup("fe.catalog.ready", at, at - t0);
         }
       }
     })();

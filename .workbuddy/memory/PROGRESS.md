@@ -35,4 +35,4 @@
 | PL-4 | 彩蛋迁移为内置插件 | pending | W3-4 | 搜名字弹图行为与现状一致 | - | - | 现有硬编码逻辑 |
 | PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | pending | W2-6 | 游戏出现在目录且可启动 | - | - | - |
 | PL-6 | 亮色 / 高对比皮肤（L0 CSS） | pending | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | - |
-| W1-5 | 运行期基线对比（需人工跑桌面端） | pending | W1-4 | 基线表中出现 plugins.discover 且 <10ms；fe.catalog.ready 与 W0 对比无劣化 | - | - | 需要本机执行 npm run tauri dev 并读控制台 [startup] 表；当前开发环境无法启动 GUI |
+| W1-5 | 运行期基线对比（需人工跑桌面端） | done | W1-4 | plugins.discover <10ms；拿到完整基线表并作为后续 Wave 的对比基准（W0 阶段未采集数字，故无 A/B 对比） | 2026-11-08 | - | plugins.discover 0.6ms；基线已记录到 PLUGIN-ARCHITECTURE.md；本次为热启动（命中 catalog 缓存，无 scan/icons 阶段） |

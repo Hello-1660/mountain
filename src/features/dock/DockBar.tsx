@@ -16,10 +16,10 @@ import {
   fitDockSize,
   launchApp,
   loadStore,
-  markTiming,
   saveStore,
   showLibraryWindow,
 } from "../../lib/api";
+import { markStartup } from "../../lib/startupMark";
 import { debounce } from "../../lib/format";
 import { displayName, type AppStore, type DockItem } from "../../types";
 import "./dock.css";
@@ -151,7 +151,7 @@ export default function DockBar() {
       .finally(() => {
         // 便捷栏是用户第一眼看到的窗口，这里就是「感知启动」的终点
         const at = performance.now();
-        void markTiming("fe.dock.ready", at, at - t0).catch(() => {});
+        markStartup("fe.dock.ready", at, at - t0);
       });
   }, []);
 
