@@ -14,6 +14,12 @@
   backdrop-filter: blur(20px);
   animation: pop-in var(--t2) var(--e-out) both;
   cursor: default;
+  /* 设置项会随插件增多而变长：必须限高并可滚动，否则底部内容被窗口裁掉。
+     除以 --ui-scale 是因为根元素有 zoom，100vh 会被放大 1.15 倍。 */
+  max-height: calc((100vh - 128px) / var(--ui-scale));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .lib-popover-title {

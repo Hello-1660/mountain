@@ -29,27 +29,64 @@ function imageSrc(name: string): string {
   return `${import.meta.env.BASE_URL}easter/${name}.jpg`;
 }
 
-/** 复用库窗口既有的弹层样式，避免插件自带一套视觉 */
+/**
+ * 弹层**自带全部关键样式**（inline），不依赖库窗口的 CSS。
+ *
+ * 第一版复用 `.lib-modal-mask` / `.lib-easter-img` 但没显示出来：
+ * 插件把节点挂到 `document.body`，而根元素有 `zoom` 且各层 stacking context
+ * 复杂，纯靠 class 的 `position: fixed` + `z-index` 不可靠。
+ * 插件不该假设宿主 CSS 一定生效，所以这里把定位、层级、居中、遮罩全写死。
+ */
 function showOverlay(src: string): void {
   closeOverlay();
+  console.info("[easter] 打开弹层：", src);
 
   const mask = document.createElement("div");
-  mask.className = "lib-modal-mask";
   mask.setAttribute("data-easter-overlay", "");
+  Object.assign(mask.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147483000",
+    display: "grid",
+    placeItems: "center",
+    padding: "24px",
+    background: "rgba(4, 6, 12, 0.62)",
+    backdropFilter: "blur(2px)",
+    cursor: "zoom-out",
+  });
 
   const img = document.createElement("img");
-  img.className = "lib-easter-img";
   img.src = src;
   img.alt = "彩蛋";
+  Object.assign(img.style, {
+    maxWidth: "min(860px, 88vw)",
+    maxHeight: "82vh",
+    borderRadius: "20px",
+    border: "1px solid rgba(255,255,255,0.12)",
+    boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+    cursor: "default",
+  });
   img.addEventListener("click", (e) => e.stopPropagation());
+  // 图片加载失败时不要留一个空遮罩，给出可读提示
+  img.addEventListener("error", () => {
+    const tip = document.createElement("div");
+    Object.assign(tip.style, {
+      color: "#c9cee0",
+      font: "14px/1.6 system-ui, sans-serif",
+      textAlign: "center",
+      maxWidth: "70vw",
+      wordBreak: "break-all",
+    });
+    tip.textContent = `图片加载失败：${src}`;
+    img.replaceWith(tip);
+  });
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") closeOverlay();
   };
-  const close = () => closeOverlay();
-
-  mask.addEventListener("click", close);
+  mask.addEventListener("click", () => closeOverlay());
   document.addEventListener("keydown", onKey);
+  mask.appendChild(img);
   document.body.appendChild(mask);
 }
 

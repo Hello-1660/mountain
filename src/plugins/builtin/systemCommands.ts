@@ -45,10 +45,29 @@ function confirmThen(title: string, body: string, onOk: () => void): void {
   const mask = document.createElement("div");
   mask.className = "lib-modal-mask";
   mask.setAttribute("data-sysconfirm", "");
+  // 关键样式内联：插件挂在 document.body 上，不假设宿主 CSS 的层级一定生效
+  Object.assign(mask.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147483000",
+    display: "grid",
+    placeItems: "center",
+    background: "rgba(4, 6, 12, 0.62)",
+  });
 
   const box = document.createElement("div");
   box.className = "lib-modal";
   box.setAttribute("role", "dialog");
+  Object.assign(box.style, {
+    minWidth: "320px",
+    maxWidth: "min(520px, 86vw)",
+    padding: "20px 22px",
+    borderRadius: "18px",
+    background: "rgba(24, 28, 39, 0.98)",
+    border: "1px solid rgba(255,255,255,0.12)",
+    boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+    color: "#f5f7fc",
+  });
 
   const h = document.createElement("h3");
   h.className = "lib-modal-title";
