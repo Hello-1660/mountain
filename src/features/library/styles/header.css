@@ -184,7 +184,7 @@
   padding: var(--s1);
   border-radius: var(--r-md);
   border: 1px solid var(--line);
-  background: rgba(28, 32, 44, 0.96);
+  background: var(--bg-pop);
   box-shadow: var(--sh-pop);
   animation: pop-in 140ms var(--e-out) both;
 }

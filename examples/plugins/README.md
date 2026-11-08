@@ -184,6 +184,7 @@ CSS 混合**不跨窗口边界**：`mix-blend-mode` 只混合 DOM 内部图层�
 > 把 `--window-frost-os` 设为 `acrylic`，让 DWM 把模糊桌面绘进窗口后再叠滤镜。
 | 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette`、`--ambient-logo`（全设 `transparent` / `0` 即得零背景色） |
 | 标题栏 | `--titlebar-h`、`--titlebar-bg`、`--titlebar-fg`、`--titlebar-close-hover` |
+| 所有下拉/菜单/模态底色 | `--bg-pop`（一处配置，六处生效；浅色皮肤务必设浅色，否则黑字看不清） |
 
 > 窗口是无边框的（`decorations: false`），标题栏由应用自绘，
 > 所以它能像面板一样被皮肤改材质；也可以把 `--titlebar-bg` 设成 `transparent`

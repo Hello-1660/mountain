@@ -42,6 +42,8 @@
   --bg-inset: rgba(255, 255, 255, 0.3);
   --bg-hover: rgba(255, 255, 255, 0.62);
   --bg-active: rgba(255, 255, 255, 0.72);
+  /* 浮层 / 下拉 / 菜单统一浅玻璃底，承载黑字 */
+  --bg-pop: rgba(250, 252, 255, 0.86);
 
   /* ---------- 描边：白色系，比原稿更亮一档，模拟玻璃边缘 ---------- */
   --line-hair: rgba(11, 16, 24, 0.08);
@@ -214,12 +216,8 @@
 .lib-modal {
   backdrop-filter: blur(22px) saturate(125%);
   -webkit-backdrop-filter: blur(22px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(250, 252, 255, 0.72);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 26px 64px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(11, 16, 24, 0.14);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.26);
 }
 
 .lib-modal {
@@ -359,4 +357,10 @@
 .lib-tool-btn.danger:hover {
   background: rgba(190, 45, 55, 0.14);
   color: #96222b;
+}
+
+/* 搜索域下拉的选中项：浅底上不能用浅冰蓝文字 */
+.lib-scope-item.active {
+  color: #1f3f7a;
+  background: rgba(70, 110, 190, 0.14);
 }

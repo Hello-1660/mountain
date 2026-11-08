@@ -99,7 +99,9 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
 - 校验红线：禁止远程 `@import`、`javascript:`、`expression()`；其余放行
   （CSS 不做运行时沙箱，靠静态校验 + 用户手动安装兜底）
 - **公开契约面** = `src/styles/tokens.css` 的 `:root` 变量，分三组：
-  - 基础：`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` / `--sh-*`
+  - 基础：`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` / `--sh-*`；
+    其中 `--bg-pop` 是**所有浮层的统一底色**（搜索域下拉、右键菜单、
+    toast、模态、设置浮层），默认深色；浅色皮肤改这一处即可全部适配
   - **窗口背景**：`--bg-void`（整窗底色）+ `--ambient-1/2/3`（三团光斑）、
     `--ambient-sheen` / `--ambient-sheen-soft`（扫光）、
     `--ambient-grain`（颗粒强度）、`--ambient-vignette` /

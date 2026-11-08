@@ -9,7 +9,7 @@
   padding: var(--s3);
   border-radius: var(--r-lg);
   border: 1px solid var(--line);
-  background: rgba(24, 28, 39, 0.94);
+  background: var(--bg-pop);
   box-shadow: var(--sh-pop);
   backdrop-filter: blur(20px);
   animation: pop-in var(--t2) var(--e-out) both;

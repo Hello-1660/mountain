@@ -5,7 +5,7 @@
   padding: var(--s1);
   border-radius: var(--r-md);
   border: 1px solid var(--line);
-  background: rgba(28, 32, 44, 0.96);
+  background: var(--bg-pop);
   box-shadow: var(--sh-pop);
   backdrop-filter: blur(18px);
   animation: pop-in 140ms var(--e-out) both;
@@ -56,7 +56,7 @@
   padding: var(--s2) var(--s4);
   border-radius: var(--r-pill);
   border: 1px solid var(--line);
-  background: rgba(30, 35, 48, 0.92);
+  background: var(--bg-pop);
   color: var(--text-1);
   font-size: var(--fs-sm);
   box-shadow: var(--sh-pop);
@@ -133,7 +133,7 @@ body.is-dragging-sort .lib-group-row {
   padding: var(--s5);
   border-radius: var(--r-lg);
   border: 1px solid var(--line);
-  background: rgba(28, 32, 44, 0.97);
+  background: var(--bg-pop);
   box-shadow: var(--sh-pop);
   animation: pop-in 160ms var(--e-out) both;
 }
