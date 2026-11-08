@@ -6,11 +6,10 @@ use std::path::Path;
 use crate::icons;
 use crate::models::{AppCatalogDto, ScannedApp};
 use crate::paths;
-#[cfg(target_os = "windows")]
-use crate::platform::hide_console_for_child;
+use crate::plugins::scan::start_menu_scan;
 use crate::store;
 use crate::usage;
-use crate::util::{now_unix_ms, read_json_file, write_json_file};
+use crate::util::{now_unix_ms, read_json_file, sort_by_name, write_json_file};
 
 pub fn load(app: &tauri::AppHandle) -> Result<AppCatalogDto, String> {
     let _span = crate::timing::span("catalog.load");
@@ -95,10 +94,6 @@ fn push_manual_app(
     Ok(true)
 }
 
-fn sort_by_name(apps: &mut [ScannedApp]) {
-    apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-}
-
 #[tauri::command]
 pub fn add_manual_executable(app: tauri::AppHandle, path: String) -> Result<AppCatalogDto, String> {
     let mut dto = load(&app)?;
@@ -157,118 +152,6 @@ pub fn remove_app(app: tauri::AppHandle, path: String) -> Result<AppCatalogDto, 
     Ok(dto)
 }
 
-/// 扫描桌面与开始菜单的 .lnk，解析出目标 exe
-#[cfg(not(target_os = "windows"))]
-fn scan_start_menu_collect() -> Result<Vec<ScannedApp>, String> {
-    Ok(Vec::new())
-}
-
-#[cfg(target_os = "windows")]
-fn scan_start_menu_collect() -> Result<Vec<ScannedApp>, String> {
-    let script = r#"
-$ErrorActionPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$seen = @{}
-$results = New-Object System.Collections.ArrayList
-$roots = @(
-  # 桌面快捷方式优先（用户自建入口，与已有应用重复时保留快捷方式）
-  [Environment]::GetFolderPath('Desktop'),
-  (Join-Path $env:PUBLIC 'Desktop'),
-  (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'),
-  (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs')
-)
-foreach ($root in $roots) {
-  if (-not (Test-Path -LiteralPath $root)) { continue }
-  Get-ChildItem -LiteralPath $root -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
-    try {
-      $w = New-Object -ComObject WScript.Shell
-      $s = $w.CreateShortcut($_.FullName)
-        $t = $s.TargetPath
-      if (-not $t) { }
-      elseif ($t -notmatch '\.(exe|EXE)$') { }
-      elseif (-not (Test-Path -LiteralPath $t -PathType Leaf)) { }
-      else {
-        $key = $t.ToLowerInvariant()
-        if (-not $seen.ContainsKey($key)) {
-          $seen[$key] = $true
-          $item = [ordered]@{
-            name = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
-            path = $_.FullName
-            shortcut = $_.FullName
-            target = $t
-          }
-          $wd = $s.WorkingDirectory
-          if ($wd -and ((Test-Path -LiteralPath $wd -PathType Container))) {
-            $item['workingDirectory'] = $wd
-          }
-          [void]$results.Add($item)
-        }
-      }
-    } catch {}
-  }
-}
-if ($results.Count -eq 0) { '[]' } else { ($results | ConvertTo-Json -Depth 4 -Compress) }
-"#;
-    let mut ps = std::process::Command::new("powershell");
-    hide_console_for_child(&mut ps);
-    let output = ps
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            script,
-        ])
-        .output()
-        .map_err(|e| format!("扫描失败: {e}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).to_string());
-    }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if text.is_empty() || text == "null" {
-        return Ok(Vec::new());
-    }
-    let apps: Vec<ScannedApp> = serde_json::from_str(&text)
-        .or_else(|_| serde_json::from_str::<ScannedApp>(&text).map(|one| vec![one]))
-        .map_err(|e| {
-            format!(
-                "解析扫描结果失败: {e}; 输出: {}",
-                text.chars().take(200).collect::<String>()
-            )
-        })?;
-
-    // 双重去重：path 唯一（同一快捷方式只留一条）+ 目标 exe 唯一
-    // （同一应用的多个快捷方式只留一条，桌面优先先到先得）。
-    // 仅按目标去重会让「manual exe 条目 + 快捷方式条目」因 key 不同
-    // 同时保留（同一路径出现两条），故 path 也必须唯一。
-    let mut seen_key: HashSet<String> = HashSet::new();
-    let mut seen_path: HashSet<String> = HashSet::new();
-    let mut out = Vec::new();
-    for mut a in apps {
-        let key = a
-            .target
-            .as_deref()
-            .unwrap_or(a.path.as_str())
-            .to_lowercase();
-        let path_key = a.path.to_lowercase();
-        if !seen_path.insert(path_key) || !seen_key.insert(key) {
-            continue;
-        }
-        if a.name.trim().is_empty() {
-            a.name = Path::new(&a.path)
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("应用")
-                .to_string();
-        }
-        a.icon_path = None;
-        out.push(a);
-    }
-    sort_by_name(&mut out);
-    Ok(out)
-}
-
 /// 同一应用的去重标识：快捷方式用目标 exe，否则用自身路径
 fn key_of(a: &ScannedApp) -> String {
     a.target
@@ -283,7 +166,7 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
     let removed: HashSet<String> = prev.removed.iter().cloned().collect();
     let mut apps = {
         let _span = crate::timing::span("catalog.scan");
-        scan_start_menu_collect()?
+        start_menu_scan()?
     };
     // key = 目标 exe：快捷方式条目与旧 exe 条目/manual 条目同目标视为同一应用
     apps.retain(|a| !removed.contains(&key_of(a)));

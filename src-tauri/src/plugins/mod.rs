@@ -13,6 +13,7 @@ pub mod commands;
 pub mod dirs;
 pub mod manifest;
 pub mod registry;
+pub mod scan;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
