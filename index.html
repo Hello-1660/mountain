@@ -24,11 +24,16 @@
           // 皮肤资源（每次创建窗口都重新读盘，不依赖 WebView 持久化）。
           // 回退：上次会话写下的 localStorage 缓存（浏览器预览/宿主未注入时）。
           var cache = window.__MT_BOOT_SKIN__;
+          var source = "boot";
           if (!cache || typeof cache.css !== "string" || !cache.css) {
             var raw = localStorage.getItem("mt.skin.cache.v1");
             cache = raw ? JSON.parse(raw) : null;
+            source = "localStorage";
           }
-          if (!cache || typeof cache.css !== "string" || !cache.css) return;
+          if (!cache || typeof cache.css !== "string" || !cache.css) {
+            console.log("[skin-boot:html] 无可用首帧 CSS（boot/localStorage 均为空）");
+            return;
+          }
           var meta = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.metadata;
           var label = meta && meta.currentWindow && meta.currentWindow.label;
           var scopes = Array.isArray(cache.scopes) ? cache.scopes : [];
@@ -41,6 +46,10 @@
           style.setAttribute("data-plugin-skin", cache.id || "cached");
           style.textContent = cache.css; /* 用 textContent，不解析 HTML */
           document.head.appendChild(style);
+          console.log(
+            "[skin-boot:html] source=" + source + " id=" + cache.id +
+            " css_len=" + cache.css.length + " label=" + (label || "?")
+          );
         } catch (e) {
           /* 缓存损坏：忽略，回退到异步加载，不影响功能 */
         }

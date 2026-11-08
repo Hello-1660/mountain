@@ -93,6 +93,7 @@ pub fn frontend_ready(app: tauri::AppHandle, label: String) -> Result<(), String
         .get_webview_window(label)
         .ok_or_else(|| format!("找不到窗口：{label}"))?;
     if should_show {
+        eprintln!("[skin-boot] 显示窗口 label={label}");
         w.show().map_err(|e| e.to_string())?;
         // dock 是常驻最底层、不抢焦点的窗口（platform::disable_dock_activation），
         // 只有 library 才需要主动聚焦

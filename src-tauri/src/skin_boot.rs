@@ -12,19 +12,51 @@
 //! 因为每次创建窗口都重新读文件，**重建窗口拿到的也是最新皮肤**，
 //! 不依赖任何 WebView 侧持久化。前端 `useActiveSkin` 仍负责运行期切换与校验。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use tauri::{plugin::Plugin, Wry};
 
-#[derive(Default)]
+/// 与 tauri.conf.json 的 identifier 一致
+const APP_IDENTIFIER: &str = "com.mountain.launcher";
+
 pub struct SkinBoot {
     app: OnceLock<tauri::AppHandle>,
+    /// 构造时（AppHandle 还不存在）预读的脚本，作为时序兜底
+    bootstrap: String,
+}
+
+/// 不依赖 AppHandle 的数据目录：Windows 上 Tauri 的 app_data_dir 就是它
+fn bootstrap_data_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        Some(PathBuf::from(std::env::var("APPDATA").ok()?).join(APP_IDENTIFIER))
+    }
+    #[cfg(not(windows))]
+    {
+        Some(
+            PathBuf::from(std::env::var("HOME").ok()?)
+                .join(".config")
+                .join(APP_IDENTIFIER),
+        )
+    }
+}
+
+fn empty_boot() -> Value {
+    json!({ "id": "", "css": "", "scopes": [] })
 }
 
 pub fn plugin() -> SkinBoot {
-    SkinBoot::default()
+    // 构造发生在 Builder 阶段，早于任何 initialize / 窗口创建。
+    // 先按平台路径预读一次，即便 initialize 时序不如预期也有 CSS 可用。
+    let boot = bootstrap_data_dir()
+        .and_then(|d| read_active_skin_from(&d))
+        .unwrap_or_else(empty_boot);
+    SkinBoot {
+        app: OnceLock::new(),
+        bootstrap: boot_script(&boot),
+    }
 }
 
 /// 读 store.json → activeSkin → 插件目录里的 skin.css
@@ -103,12 +135,22 @@ impl Plugin<Wry> for SkinBoot {
     }
 
     fn initialization_script(&self) -> Option<String> {
-        let boot = self
-            .app
-            .get()
-            .and_then(read_active_skin)
-            .unwrap_or_else(|| json!({ "id": "", "css": "", "scopes": [] }));
-        Some(boot_script(&boot))
+        let script = match self.app.get() {
+            Some(app) => {
+                let boot = read_active_skin(app).unwrap_or_else(empty_boot);
+                eprintln!(
+                    "[skin-boot] 窗口创建：id={:?} css_len={}",
+                    boot["id"].as_str().unwrap_or(""),
+                    boot["css"].as_str().unwrap_or("").len()
+                );
+                boot_script(&boot)
+            }
+            None => {
+                eprintln!("[skin-boot] 窗口创建：使用构造期预读（AppHandle 尚未就绪）");
+                self.bootstrap.clone()
+            }
+        };
+        Some(script)
     }
 }
 
