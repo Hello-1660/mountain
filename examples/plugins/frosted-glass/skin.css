@@ -306,3 +306,63 @@
     0 18px 44px rgba(0, 0, 0, 0.34),
     0 2px 8px rgba(0, 0, 0, 0.2);
 }
+
+/* =====================================================================
+ * 输入 / 选择类控件：与搜索框同款暗玻璃凹槽
+ * 上一轮改白字时这几个类漏了，还停留在浅白底，导致「加入分组」下拉
+ * 跟皮肤不统一。这里统一收口。
+ * ===================================================================== */
+.lib-input,
+.lib-select,
+.lib-group-rename-input,
+.lib-new-group input {
+  background: rgba(6, 11, 22, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.lib-input:hover,
+.lib-select:hover,
+.lib-group-rename-input:hover,
+.lib-new-group input:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.lib-input:focus,
+.lib-select:focus,
+.lib-group-rename-input:focus,
+.lib-new-group input:focus {
+  background: rgba(6, 11, 22, 0.48);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px rgba(183, 208, 255, 0.14);
+}
+
+.lib-input::placeholder,
+.lib-group-rename-input::placeholder,
+.lib-new-group input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+/* 原生 <select> 展开的选项列表由 OS 渲染，CSS 只能控制到 option 这一层。
+   用与 --bg-pop 白弹窗一致的配色，让它看起来和其它浮层是同一套。 */
+.lib-select option {
+  background: #f3f6fc;
+  color: #0b1018;
+}
+
+.lib-select option:checked {
+  background: #dbe6fb;
+  color: #173a86;
+}
+
+/* 已加入分组的标签：同样回到暗玻璃 + 白字 */
+.lib-chip {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.lib-chip-text {
+  color: #ffffff;
+}
