@@ -106,6 +106,7 @@ pub fn run() {
             picker::pick_executable,
             picker::pick_executables,
             windows::show_library_window,
+            windows::window_action,
             usage::load_usage_snapshot,
             usage::remove_usage_record,
             usage::remove_usage_records,

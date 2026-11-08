@@ -24,6 +24,29 @@
   cursor: default;
 }
 
+/* 独立拖拽层：铺满整条栏、垫在内容下面。
+   按钮不是它的后代，所以 Tauri 的 mousedown 拖拽逻辑绝不会吞掉按钮点击。 */
+.lib-titlebar-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* 装饰与标题让事件穿透到拖拽层，拖整条栏任意空白处都能移动窗口 */
+.lib-titlebar-dot,
+.lib-titlebar-title,
+.lib-titlebar-spacer {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.lib-titlebar-actions {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+
 /* 左侧小圆点：纯装饰，给标题栏一点"活物"感 */
 .lib-titlebar-dot {
   width: 8px;

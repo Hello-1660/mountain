@@ -1,19 +1,26 @@
 /**
- * 自绘标题栏。
+ * 自绘标题栏（窗口 `decorations: false`）。
  *
- * 窗口在 `tauri.conf.json` 里设成 `decorations: false`（无系统边框），
- * 因此标题栏、拖动、窗口按钮都由这里接管：
- * - 拖动：`data-tauri-drag-region`（Tauri 原生支持的拖拽区域）
- * - 双击：切换最大化
- * - 关闭：调用 `close()`。窗口被销毁后，`show_library_window` 会按配置重建，
- *   所以热键唤醒依然可用（这条在 windows.rs 里是有意为之的兜底）
+ * 两个关键结构决定，都是踩过坑之后定的：
  *
- * 样式全部走 `--titlebar-*` 令牌，皮肤可以把它做成透明玻璃条，
- * 也可以做成一条与面板同材质的实心条。
+ * 1. **拖拽区是独立的兄弟层，按钮不是它的后代**。
+ *    第一版把 `data-tauri-drag-region` 挂在整条栏上，Tauri 的 document 级
+ *    mousedown 监听会连按钮一起吞掉（用户实测"自绘的没作用"）。
+ *    现在拖拽层单独占一层底，文字用 pointer-events:none 让事件穿透到它，
+ *    按钮在更高一层且独立，两者互不干扰。
+ *
+ * 2. **拖动显式调 `startDragging()`，不用 `data-tauri-drag-region`**。
+ *    两者底层都是同一个 IPC，但显式调用只有一个触发点，不会被注入脚本
+ *    再触发一次，也不依赖脚本是否注入成功。
+ *
+ * 窗口按钮走项目自己的 `window_action` IPC（后端用 AppHandle 找窗口），
+ * 与其余命令同构；不依赖前端 window API 在"运行时才移除装饰"的窗口上的表现。
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+
+import { windowAction } from "../../../lib/api";
 
 const ICON_STROKE = {
   fill: "none",
@@ -26,39 +33,49 @@ const ICON_STROKE = {
 export default function TitleBar({ title = "全部应用" }: { title?: string }) {
   const win = useMemo(() => getCurrentWindow(), []);
 
-  // 与后端 show_library_window 里的 set_decorations(false) 互为保险：
-  // 即便窗口是从其它路径显示的，也确保系统标题栏不会与自绘栏叠在一起。
+  // 挂载时兜底关闭系统装饰（配置是编译期嵌入的，旧二进制可能仍带原生栏）
   useEffect(() => {
     void win.setDecorations(false).catch((e: unknown) => {
       console.warn("[titlebar] 关闭系统装饰失败：", String(e));
     });
   }, [win]);
 
-  return (
-    <div
-      className="lib-titlebar"
-      data-tauri-drag-region
-      onDoubleClick={() => void win.toggleMaximize()}
-    >
-      <span className="lib-titlebar-dot" aria-hidden />
-      <span className="lib-titlebar-title" data-tauri-drag-region>
-        {title}
-      </span>
-      <span className="lib-titlebar-spacer" data-tauri-drag-region />
+  const act = (action: "minimize" | "toggle-maximize" | "close") => {
+    console.info("[titlebar] action:", action);
+    void windowAction(action).catch((e: unknown) => {
+      console.warn(`[titlebar] ${action} 失败：`, String(e));
+    });
+  };
 
+  const onDragStart = (e: MouseEvent<HTMLDivElement>) => {
+    // 只响应主键首次按下；双击的第二次（detail=2）不触发拖动
+    if (e.button !== 0 || e.detail !== 1) return;
+    e.preventDefault();
+    void win.startDragging().catch((e: unknown) => {
+      console.warn("[titlebar] 拖动失败：", String(e));
+    });
+  };
+
+  return (
+    <div className="lib-titlebar">
       <div
-        className="lib-titlebar-actions"
-        // Tauri 的 drag-region 在 document 上监听 mousedown；
-        // 冒泡上去会让按钮点击被当作"开始拖窗口"吞掉
-        onMouseDown={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
+        className="lib-titlebar-drag"
+        onMouseDown={onDragStart}
+        onDoubleClick={() => act("toggle-maximize")}
+        aria-hidden
+      />
+
+      <span className="lib-titlebar-dot" aria-hidden />
+      <span className="lib-titlebar-title">{title}</span>
+      <span className="lib-titlebar-spacer" aria-hidden />
+
+      <div className="lib-titlebar-actions">
         <button
           type="button"
           className="lib-titlebar-btn"
           aria-label="最小化"
           title="最小化"
-          onClick={() => void win.minimize()}
+          onClick={() => act("minimize")}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <path d="M2 5h6" {...ICON_STROKE} />
@@ -70,7 +87,7 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
           className="lib-titlebar-btn"
           aria-label="最大化"
           title="最大化 / 还原"
-          onClick={() => void win.toggleMaximize()}
+          onClick={() => act("toggle-maximize")}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <rect x="2.5" y="2.5" width="5" height="5" rx="1" {...ICON_STROKE} />
@@ -82,7 +99,7 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
           className="lib-titlebar-btn is-close"
           aria-label="关闭"
           title="关闭"
-          onClick={() => void win.close()}
+          onClick={() => act("close")}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <path d="M3 3l4 4M7 3l-4 4" {...ICON_STROKE} />

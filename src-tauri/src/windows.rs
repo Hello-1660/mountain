@@ -91,3 +91,29 @@ pub async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
     w.set_focus().map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// 自绘标题栏的窗口控制。
+///
+/// 不走前端 `@tauri-apps/api/window`：那条路径在"运行时才关掉系统装饰"的窗口上
+/// 表现不稳定，而这里用的是和 `show_library_window` 同一个 AppHandle 查窗口，
+/// 与其余 33 个 IPC 命令同构，出问题也更容易定位。
+#[tauri::command]
+pub fn window_action(app: tauri::AppHandle, action: String) -> Result<(), String> {
+    let w = app
+        .get_webview_window("library")
+        .ok_or_else(|| "找不到 library 窗口".to_string())?;
+
+    match action.trim() {
+        "minimize" => w.minimize().map_err(|e| format!("最小化失败: {e}")),
+        "toggle-maximize" => {
+            if w.is_maximized().map_err(|e| format!("读取最大化状态失败: {e}"))? {
+                w.unmaximize().map_err(|e| format!("还原失败: {e}"))
+            } else {
+                w.maximize().map_err(|e| format!("最大化失败: {e}"))
+            }
+        }
+        // 关闭后窗口被销毁，show_library_window 会按配置重建，热键唤醒不受影响
+        "close" => w.close().map_err(|e| format!("关闭失败: {e}")),
+        other => Err(format!("未知的窗口动作：{other}")),
+    }
+}

@@ -160,6 +160,13 @@ export function systemAction(kind: string): Promise<void> {
   return invoke("system_action", { kind });
 }
 
+/* ---------------- 自绘标题栏 ---------------- */
+
+/** 最小化 / 切换最大化 / 关闭（后端白名单，未知动作会被拒） */
+export function windowAction(action: string): Promise<void> {
+  return invoke("window_action", { action });
+}
+
 /* ---------------- 皮肤 ---------------- */
 
 /** 列出全部可用皮肤（内置 + 插件） */
