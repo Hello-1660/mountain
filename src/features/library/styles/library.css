@@ -19,5 +19,6 @@
 @import "./rail.css";
 @import "./stage.css";
 @import "./inspector.css";
+@import "./group-select.css";
 @import "./popover.css";
 @import "./overlays.css";

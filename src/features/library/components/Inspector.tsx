@@ -6,8 +6,8 @@ import CachedAppIcon from "../../../components/CachedAppIcon";
 import { MarkLogo } from "../../../components/BrandMark";
 import { IconClose, IconCopy, IconPin, IconPlay, IconTrash } from "../../../components/icons";
 import { formatBytes } from "../../../lib/format";
+import GroupSelect from "./GroupSelect";
 import {
-  DOCK_GROUP_ID,
   aliasOf,
   displayName,
   type AppStore,
@@ -146,28 +146,12 @@ export default function Inspector({
 
             <div className="lib-field">
               <span className="lib-field-label">加入分组</span>
-              <select
-                className="lib-select"
-                value=""
-                onChange={(e) => {
-                  const v = e.currentTarget.value;
-                  if (v) onAddToGroup(v);
-                  e.currentTarget.value = "";
-                }}
-                aria-label="加入分组"
-              >
-                <option value="">选择分组…</option>
-                <option value={DOCK_GROUP_ID}>
-                  {`便捷启动${isInDock(selectedPath) ? " ✓ 已加入" : ""}`}
-                </option>
-                {store.groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {`${g.name}${
-                      joinedGroups.some((x) => x.id === g.id) ? " ✓ 已加入" : ""
-                    }`}
-                  </option>
-                ))}
-              </select>
+              <GroupSelect
+                groups={store.groups}
+                joinedIds={joinedGroups.map((g) => g.id)}
+                isInDock={isInDock(selectedPath)}
+                onSelect={onAddToGroup}
+              />
 
               {joinedGroups.length > 0 && (
                 <div className="lib-chips">

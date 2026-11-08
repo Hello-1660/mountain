@@ -148,6 +148,7 @@
 .lib-search-field,
 .lib-input,
 .lib-select,
+.lib-group-select-trigger,
 .lib-group-rename-input,
 .lib-new-group input {
   background: rgba(255, 255, 255, 0.09);
@@ -314,6 +315,7 @@
  * ===================================================================== */
 .lib-input,
 .lib-select,
+.lib-group-select-trigger,
 .lib-group-rename-input,
 .lib-new-group input {
   background: rgba(6, 11, 22, 0.34);
@@ -324,6 +326,7 @@
 
 .lib-input:hover,
 .lib-select:hover,
+.lib-group-select-trigger:hover,
 .lib-group-rename-input:hover,
 .lib-new-group input:hover {
   border-color: rgba(255, 255, 255, 0.28);
@@ -331,6 +334,7 @@
 
 .lib-input:focus,
 .lib-select:focus,
+.lib-group-select-trigger:focus,
 .lib-group-rename-input:focus,
 .lib-new-group input:focus {
   background: rgba(6, 11, 22, 0.48);
@@ -365,4 +369,14 @@
 
 .lib-chip-text {
   color: #ffffff;
+}
+
+/* 自定义「加入分组」下拉：弹出层复用 .lib-scope-pop，
+   已随浮层反色；这里只收口选项内的细节色 */
+.lib-group-select-item > svg {
+  color: #2c5cc5;
+}
+
+.lib-group-select-tag {
+  color: rgba(11, 16, 24, 0.55);
 }
