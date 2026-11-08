@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.mountain.web-note",
+  "name": "便签示例（外部 L1 插件）",
+  "version": "1.0.0",
+  "author": "Mountain",
+  "description": "演示最短的外部 JS 插件：输入 note 加空格后跟任意文字，会产出一条可复制的便签结果。",
+  "kinds": ["search"],
+  "contributes": {
+    "search": {
+      "id": "web-note",
+      "title": "便签示例",
+      "minLength": 4
+    }
+  },
+  "entry": {
+    "frontend": "index.mjs"
+  }
+}

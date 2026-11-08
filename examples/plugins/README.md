@@ -28,7 +28,46 @@
 
 | 目录 | 类型 | 说明 |
 |---|---|---|
-| `aurora-skin/` | skin（L0） | 只覆写 CSS 变量换配色，不含脚本，作用于 library + dock |
+| `aurora-skin/` | skin（L0） | 只覆写 CSS 变量换配色，不含脚本，作用于 library + dock；带 `preview.png` 缩略图 |
+| `web-note/` | search（L1） | 最短的外部 JS 插件：输入 `note 买菜` 产出一条可复制的便签 |
+
+## 写一个 JS 插件（L1）
+
+搜索类插件需要三个东西：`manifest.json`、`index.mjs`、以及在 manifest 里
+声明 `entry.frontend`。
+
+```jsonc
+// manifest.json
+{
+  "schemaVersion": 1,
+  "id": "com.yourname.my-search",
+  "name": "我的搜索",
+  "version": "1.0.0",
+  "kinds": ["search"],
+  "contributes": {
+    "search": { "id": "my-search", "title": "我的搜索", "minLength": 2 }
+  },
+  "entry": { "frontend": "index.mjs" }
+}
+```
+
+```js
+// index.mjs —— 纯 ESM，不需要打包
+export const search = {
+  id: "com.yourname.my-search",
+  title: "我的搜索",
+  minLength: 2,
+  async search(query) {
+    return [{ id: "1", title: `你输入了 ${query}`, kind: "custom" }];
+  },
+  async activate(result) {
+    // 可选：结果没有 action 时，点击由这里处理
+  },
+};
+```
+
+注意：模块必须导出 `search`（和/或 `skin`），否则会被判定为形状不合法而跳过；
+加载失败或超过 3 秒只会影响这一个插件，不会拖垮主流程。
 
 ## 写一个皮肤插件
 

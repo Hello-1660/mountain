@@ -190,29 +190,61 @@ mod tests {
         assert_eq!(read_skin_css(BUILTIN_SKIN_ID).unwrap(), "");
     }
 
-    /// 端到端校验仓库里的示例插件：清单 + CSS 都要通过同一套检查。
+    /// 端到端校验仓库里的**所有**示例插件：清单 + 皮肤 CSS 都要通过同一套检查。
     /// 这条测试保证"文档里给出的插件格式"真的能用，而不是只写在纸面上。
     #[test]
-    fn example_skin_plugin_passes_validation() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../examples/plugins/aurora-skin");
-        assert!(dir.is_dir(), "示例插件目录缺失：{}", dir.display());
+    fn example_plugins_pass_validation() {
+        use crate::plugins::manifest::PluginManifest;
 
-        let raw = std::fs::read_to_string(dir.join("manifest.json")).expect("读取 manifest 失败");
-        let manifest =
-            crate::plugins::manifest::PluginManifest::parse(&raw).expect("解析示例 manifest 失败");
-        let problems = manifest.validate(&dir);
-        assert!(problems.is_empty(), "示例插件清单校验失败：{problems:?}");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/plugins");
+        assert!(root.is_dir(), "示例插件根目录缺失：{}", root.display());
 
-        let css = std::fs::read_to_string(dir.join("skin.css")).expect("读取 skin.css 失败");
-        let css_problems = validate_css(&css);
-        assert!(
-            css_problems.is_empty(),
-            "示例皮肤 CSS 校验失败：{css_problems:?}"
-        );
+        let mut checked = 0usize;
+        let mut entries: Vec<_> = std::fs::read_dir(&root)
+            .expect("读取示例目录失败")
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| p.join("manifest.json").is_file())
+            .collect();
+        entries.sort();
 
-        // 示例应当确实是一部皮肤插件，而不是只声明了空壳
-        assert!(manifest.contributes.skin.is_some());
-        assert!(manifest.kinds.contains(&PluginKind::Skin));
+        for dir in entries {
+            let name = dir.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let raw = std::fs::read_to_string(dir.join("manifest.json"))
+                .unwrap_or_else(|e| panic!("{name} 读取 manifest 失败：{e}"));
+            let manifest = PluginManifest::parse(&raw)
+                .unwrap_or_else(|e| panic!("{name} 解析 manifest 失败：{e}"));
+
+            let problems = manifest.validate(&dir);
+            assert!(problems.is_empty(), "{name} 清单校验失败：{problems:?}");
+
+            // 皮肤类示例的 CSS 也要过静态校验
+            if let Some(skin) = &manifest.contributes.skin {
+                let css = std::fs::read_to_string(dir.join(&skin.css))
+                    .unwrap_or_else(|e| panic!("{name} 读取 {} 失败：{e}", skin.css));
+                let css_problems = validate_css(&css);
+                assert!(css_problems.is_empty(), "{name} 皮肤 CSS 校验失败：{css_problems:?}");
+                assert!(
+                    manifest.kinds.contains(&PluginKind::Skin),
+                    "{name} 有 contributes.skin 但 kinds 未声明 skin"
+                );
+            }
+
+            // 声明了前端模块的，入口文件必须真实存在（loader 靠它 import）
+            let entry = manifest
+                .entry
+                .as_ref()
+                .and_then(|e| e.frontend.as_ref());
+            if let Some(fe) = entry {
+                assert!(
+                    dir.join(fe).is_file(),
+                    "{name} 的 entry.frontend 不存在：{fe}"
+                );
+            }
+
+            checked += 1;
+        }
+
+        assert!(checked >= 2, "示例插件应至少两个（一个皮肤、一个 L1 搜索）");
     }
 }
