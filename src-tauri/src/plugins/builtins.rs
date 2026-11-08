@@ -85,7 +85,7 @@ static BUILTINS: &[BuiltinPlugin] = &[
 
 /// 内置插件内容版本。manifest 或 CSS 升级时 +1，
 /// 启动会把旧版本目录同步到最新（用户改动会被覆盖，所以自定义请另存新 id）。
-const BUILTIN_VERSION: &str = "2";
+const BUILTIN_VERSION: &str = "3";
 const VERSION_FILE: &str = ".mountain-builtin-version";
 
 /// 该 id 是否为随应用发布的内置插件
