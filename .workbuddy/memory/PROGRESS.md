@@ -17,7 +17,7 @@
 | W1-3 | 前端 src/plugins：types / registry / loader / usePlugins | done | W1-1 | tsc 通过；loader 对坏 manifest 失败隔离不崩主流程 | 2026-11-07 | - | registry.ts 未单独建：模块缓存已在 loader 内，内置插件注册等 W3 有真实需求时再加（YAGNI）；失败隔离未运行验证，归 W1-4 |
 | W1-4 | W1 回归验证：空插件目录 + 启动基线对比 | done | W1-2,W1-3 | 四项构建验证全绿（cargo check / cargo test --lib / tsc / npm run build）；空/不存在插件目录经单测确认不崩；运行期基线对比拆到 W1-5 | 2026-11-07 | - | 静态部分全部通过；运行期对比由 W1-5 承接 |
 | W2-1 | ScanSource trait + StartMenuSource（迁移现有脚本扫描） | done | W1-4 | 扫描结果与改造前条目数、去重规则完全一致 | 2026-11-08 | - | 等价性由本机黄金快照证明（117 条逐条一致）；快照含个人路径已 gitignore |
-| W2-2 | GlobSource（L0 声明式扫描源） | pending | W2-1 | manifest glob 可扫出目标应用；exclude / dedupeBy 生效 | - | - | - |
+| W2-2 | GlobSource（L0 声明式扫描源） | done | W2-1 | manifest glob 可扫出目标应用；exclude / dedupeBy 生效 | 2026-11-08 | - | 新增 scan/glob.rs：GlobSource from_spec + roots 展开(/* · /**)+ %ENV% + 文件名 glob(大小写不敏感) + exclude + 5000 条上限；7 个单测覆盖 |
 | W2-3 | ProcessSource（L2 子进程 JSON-RPC + 超时限流） | pending | W2-1 | 超时 8s 截断；输出上限 5MB；条目上限 5000 | - | - | - |
 | W2-4 | ScanOrchestrator + catalog.rs 改造 | pending | W2-2,W2-3 | 多源并发合并去重；removed 黑名单仍生效 | - | - | - |
 | W2-5 | 图标提取批处理：N 次子进程 → 1 次 | pending | W2-4 | catalog.icons 基线耗时显著下降 | - | - | 当前启动最大头 |
