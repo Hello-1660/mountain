@@ -1,6 +1,6 @@
 # Mountain 插件式架构
 
-> 状态：**方案已确认，实施中**。当前进度：W0 ✅ · W1-1 ✅ · W1-2 ✅ · W1-3 ✅ → 下一步 W1-4（W1 回归验证）。
+> 状态：**方案已确认，实施中**。当前进度：W0 ✅ · W1 全部 ✅ · W2-1 ✅ → 下一步 W2-2（GlobSource）。
 > 本文档是插件改造的唯一权威说明，实施以本文为准。
 
 ---
@@ -123,7 +123,7 @@ pub trait ScanSource: Send + Sync {
 
 | 实现 | 来源 |
 |---|---|
-| `StartMenuSource` | 迁移现有 `catalog.rs::scan_start_menu_collect` 的 PowerShell |
+| `StartMenuSource` | 已迁移（W2-1），原 `catalog.rs` 内的实现已移除 |
 | `GlobSource` | L0，读 manifest 的 `roots` / `match` / `exclude` |
 | `ProcessSource` | L2，stdin `{"method":"scan"}` → stdout `{"apps":[...]}` |
 
