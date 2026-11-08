@@ -6,6 +6,13 @@
 - 架构权威文档：`PLUGIN-ARCHITECTURE.md`（插件架构、契约、红线、Wave）
 - **节点台账：`.workbuddy/memory/PROGRESS.md` —— 项目进度的唯一事实来源**
 
+## 开工纪律（血泪教训，2026-11-08）
+
+- **每次开工第一件事：`git log --oneline -5` + `git status`**，确认 HEAD 与工作区没被
+  别的会话动过。曾因没对齐 HEAD，把另一会话已完成的 W2-1 覆盖重做（已 revert 恢复）。
+- **提交前再确认一次 HEAD 未变**；若出现陌生提交，先 `git show` 读完再决定。
+- **禁止在未读他人提交的情况下 `git add -A` 一把梭。**
+
 ## 节点机制
 
 - 维护脚本：`python .workbuddy/skills/mountain-dev/scripts/node.py list|next|show|add|set|done|block`
