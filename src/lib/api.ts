@@ -14,6 +14,7 @@ import type {
   FileDetail,
   PluginListDto,
   ScanSourceDto,
+  SkinDto,
   StartupPhase,
   UpdateCheckDto,
   UsageSnapshot,
@@ -150,6 +151,18 @@ export function setScanSourceEnabled(
   enabled: boolean,
 ): Promise<ScanSourceDto[]> {
   return invoke<ScanSourceDto[]>("set_scan_source_enabled", { id, enabled });
+}
+
+/* ---------------- 皮肤 ---------------- */
+
+/** 列出全部可用皮肤（内置 + 插件） */
+export function listSkins(): Promise<SkinDto[]> {
+  return invoke<SkinDto[]>("list_skins");
+}
+
+/** 读取皮肤 CSS；内置皮肤返回空串（表示清空插件样式） */
+export function readSkinCss(id: string): Promise<string> {
+  return invoke<string>("read_skin_css", { id });
 }
 
 /** 前端把自测阶段并进启动耗时报告（原点为 WebView 导航起点） */

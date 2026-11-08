@@ -4,9 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+import { convertFileSrc } from "@tauri-apps/api/core";
+
 import { IconCheck, IconDownload } from "../../../components/icons";
-import { listScanSources, setScanSourceEnabled } from "../../../lib/api";
-import type { ScanSourceDto } from "../../../types";
+import {
+  listScanSources,
+  listSkins,
+  setScanSourceEnabled,
+} from "../../../lib/api";
+import type { ScanSourceDto, SkinDto } from "../../../types";
 import type { Settings } from "../hooks/useSettings";
 
 interface Props {
@@ -17,6 +23,9 @@ interface Props {
   /** 立即触发一次全量扫描（复用库窗口的 runScan） */
   onScanNow: () => void;
   scanning: boolean;
+  /** 当前皮肤 id（缺省为内置） */
+  activeSkin: string | null;
+  onSelectSkin: (id: string | null) => void;
 }
 
 export default function SettingsPopover({
@@ -26,6 +35,8 @@ export default function SettingsPopover({
   onToggleUiSetting,
   onScanNow,
   scanning,
+  activeSkin,
+  onSelectSkin,
 }: Props) {
   const {
     autostartOn,
@@ -48,6 +59,14 @@ export default function SettingsPopover({
     void listScanSources()
       .then(setSources)
       .catch((e: unknown) => setSourcesError(String(e)));
+  }, []);
+
+  /* ---------- 皮肤 ---------- */
+  const [skins, setSkins] = useState<SkinDto[]>([]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void listSkins().then(setSkins).catch(() => {});
   }, []);
 
   const toggleSource = useCallback(async (id: string, enabled: boolean) => {
@@ -122,6 +141,38 @@ export default function SettingsPopover({
         </span>
         <span className="lib-kbd">Alt Shift M</span>
       </div>
+
+      <p className="lib-popover-sub">皮肤</p>
+      {skins.map((s) => {
+        const active = (activeSkin ?? "builtin.aurora") === s.id;
+        return (
+          <button
+            type="button"
+            key={s.id}
+            className={"lib-skin-row" + (active ? " is-active" : "")}
+            disabled={!!s.error}
+            title={s.error ?? s.name}
+            onClick={() => onSelectSkin(s.id === "builtin.aurora" ? null : s.id)}
+          >
+            {s.previewPath ? (
+              <img
+                className="lib-skin-swatch"
+                src={convertFileSrc(s.previewPath)}
+                alt=""
+              />
+            ) : (
+              <span className="lib-skin-swatch" />
+            )}
+            <span className="lib-skin-text">
+              <span className="lib-setting-name">{s.name}</span>
+              <span className="lib-setting-hint">
+                {s.error ?? s.scopes.join(" · ")}
+              </span>
+            </span>
+            {active && <IconCheck size={12} strokeWidth={2.4} />}
+          </button>
+        );
+      })}
 
       <p className="lib-popover-sub">扫描源</p>
       {sources.map((s) => (

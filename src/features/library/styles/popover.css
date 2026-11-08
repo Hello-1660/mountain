@@ -132,3 +132,59 @@
   font-size: var(--fs-2xs);
 }
 
+
+/* ---------------- 皮肤选择行 ---------------- */
+
+.lib-skin-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: 6px var(--s1);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--e-out), border-color var(--e-out);
+}
+
+.lib-skin-row:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.lib-skin-row.is-active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.lib-skin-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lib-skin-swatch {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line-hair);
+  background: linear-gradient(135deg, var(--bg-raise), var(--bg-void));
+  object-fit: cover;
+}
+
+.lib-skin-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.lib-skin-text .lib-setting-name,
+.lib-skin-text .lib-setting-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

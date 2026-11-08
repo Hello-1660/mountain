@@ -33,6 +33,8 @@ interface Props {
   showFrequent: boolean;
   onToggleUiSetting: (key: "showRecent" | "showFrequent", v: boolean) => void;
   onScanNow: () => void;
+  activeSkin: string | null;
+  onSelectSkin: (id: string | null) => void;
 }
 
 export default function LibraryHeader({
@@ -58,6 +60,8 @@ export default function LibraryHeader({
   showFrequent,
   onToggleUiSetting,
   onScanNow,
+  activeSkin,
+  onSelectSkin,
 }: Props) {
   return (
     <header className="lib-top">
@@ -121,6 +125,8 @@ export default function LibraryHeader({
               onToggleUiSetting={onToggleUiSetting}
               onScanNow={onScanNow}
               scanning={scanning}
+              activeSkin={activeSkin}
+              onSelectSkin={onSelectSkin}
             />
           )}
         </div>

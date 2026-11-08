@@ -254,6 +254,8 @@ export default function LibraryView() {
               showFrequent={derived.uiFrequent}
               onToggleUiSetting={actions.toggleUiSetting}
               onScanNow={actions.runScan}
+              activeSkin={data.store?.ui?.activeSkin ?? null}
+              onSelectSkin={actions.setActiveSkin}
             />
 
             <GroupRail

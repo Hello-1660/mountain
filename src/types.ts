@@ -24,6 +24,8 @@ export interface AppGroup {
 export interface LibUiSettings {
   showRecent?: boolean;
   showFrequent?: boolean;
+  /** 当前生效的皮肤插件 id；缺省表示内置外观 */
+  activeSkin?: string;
 }
 
 export interface AppStore {
@@ -133,6 +135,18 @@ export interface PluginListDto {
   ready: boolean;
   plugins: PluginDto[];
   broken: BrokenPluginDto[];
+}
+
+/** 设置面板里的一个皮肤 */
+export interface SkinDto {
+  id: string;
+  name: string;
+  /** 生效窗口：library / dock */
+  scopes: string[];
+  /** 预览图绝对路径 */
+  previewPath?: string;
+  /** 静态校验失败原因；非空表示不可用 */
+  error?: string;
 }
 
 /** 设置面板里的一个扫描源开关 */

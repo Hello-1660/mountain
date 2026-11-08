@@ -67,6 +67,15 @@ export function useLibraryActions(data: LibraryData, ui: LibraryUi, notify: Noti
     [setStore, debouncedSave],
   );
 
+  /** 切换皮肤：写 ui.activeSkin，两个窗口都会收到 store-updated 并重注入 */
+  const setActiveSkin = useCallback(
+    (id: string | null) => {
+      if (!store) return;
+      persist({ ...store, ui: { ...store.ui, activeSkin: id ?? undefined } });
+    },
+    [store, persist],
+  );
+
   /* ---------------- 启动 ---------------- */
 
   const launch = useCallback(
@@ -485,6 +494,7 @@ export function useLibraryActions(data: LibraryData, ui: LibraryUi, notify: Noti
 
   return {
     toggleUiSetting,
+    setActiveSkin,
     launch,
     pinPath,
     pinSelected,
