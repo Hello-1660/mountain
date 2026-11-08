@@ -10,7 +10,9 @@
        *
        * 正常的 useActiveSkin 要等 loadStore → listSkins → readSkinCss 两三次
        * IPC 才能注入样式，中间那几帧会露出默认外观（用户看到的"闪一下"）。
-       * 这里在文档解析阶段就同步读上次缓存的 CSS 写进 <style>，
+       * 皮肤资源由宿主 Rust 插件在 WebView 创建时写到
+       * window.__MT_BOOT_SKIN__（见 src-tauri/src/skin_boot.rs），
+       * 这里在文档解析阶段同步写进 <style>，
        * 发生在任何 module 执行和首次 paint 之前。
        *
        * React 挂载后 useActiveSkin 仍会做完整校验并换成最新 CSS，
@@ -18,9 +20,14 @@
        */
       (function () {
         try {
-          var raw = localStorage.getItem("mt.skin.cache.v1");
-          if (!raw) return;
-          var cache = JSON.parse(raw);
+          // 首选：宿主在创建本 WebView 时通过 initialization_script 注入的
+          // 皮肤资源（每次创建窗口都重新读盘，不依赖 WebView 持久化）。
+          // 回退：上次会话写下的 localStorage 缓存（浏览器预览/宿主未注入时）。
+          var cache = window.__MT_BOOT_SKIN__;
+          if (!cache || typeof cache.css !== "string" || !cache.css) {
+            var raw = localStorage.getItem("mt.skin.cache.v1");
+            cache = raw ? JSON.parse(raw) : null;
+          }
           if (!cache || typeof cache.css !== "string" || !cache.css) return;
           var meta = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.metadata;
           var label = meta && meta.currentWindow && meta.currentWindow.label;

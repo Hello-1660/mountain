@@ -133,9 +133,11 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
   "连窗口背后的桌面一起模糊"时才显式写 `acrylic`。
   Windows 11 22H2 以下不支持时静默降级，CSS 磨砂仍然有效。
 
-  **首帧**：皮肤 CSS 缓存进 localStorage，由 `index.html` 的内联同步脚本
-  在首次 paint 前预注入；两个窗口默认隐藏，前端皮肤注入完成后发
-  `frontend_ready` 才由后端 show（带 1.5s 兜底）。详见示例 README。
+  **首帧**：宿主插件 `skin_boot.rs` 在每个 WebView 创建时把当前皮肤 CSS
+  写进 `window.__MT_BOOT_SKIN__`（不依赖 WebView 持久化），
+  由 `index.html` 内联脚本在首次 paint 前注入；localStorage 仅作回退。
+  两个窗口默认隐藏，前端皮肤注入完成后发 `frontend_ready` 才由后端 show
+  （带 1.5s 兜底）。详见示例 README。
 
   **颜色混合**：`--window-frost` 接受完整滤镜链（`saturate` / `hue-rotate` /
   `sepia` / `brightness` / `contrast` / `grayscale`），这是唯一能与窗口背后

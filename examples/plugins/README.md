@@ -40,14 +40,22 @@
 皮肤 CSS 正常要走 `loadStore → listSkins → readSkinCss` 两三次 IPC，
 中间那几帧会露出默认外观。为避免 FOUC：
 
-- `useActiveSkin` 成功注入后把 `{id, css, scopes}` 缓存进 localStorage
-- `index.html` 的 `<head>` 里有一段**内联同步脚本**，在文档解析阶段就读出
-  缓存并写进 `<style data-plugin-skin>`，发生在任何 module 执行和首次 paint 之前
+- **主路径（宿主注入）**：自定义 Tauri 插件 `skin_boot.rs` 的
+  `initialization_script()` 在「global object 创建后、HTML 解析前、任何页面脚本之前」
+  执行，且**每创建一个 WebView 都会重新调用**。它在那一刻读 `store.json`
+  拿到 `activeSkin`，从插件目录读出对应 `skin.css`，把
+  `{id, css, scopes}` 挂到 `window.__MT_BOOT_SKIN__`。
+  由宿主提供资源，**不依赖 WebView 自己的持久化**，窗口销毁重建也拿得到最新皮肤
+- **回退**：上次会话写下的 localStorage 缓存（浏览器预览 / 宿主未注入时）
+- `index.html` 的 `<head>` 里有一段**内联同步脚本**，优先读
+  `window.__MT_BOOT_SKIN__`，在文档解析阶段写进 `<style data-plugin-skin>`，
+  发生在任何 module 执行和首次 paint 之前
 - 脚本用 Tauri 注入的 `__TAURI_INTERNALS__.metadata.currentWindow.label`
   核对 `scopes`；拿不到 label 时只对声明了全部窗口的皮肤放行
 - React 挂载后 hook 仍做完整校验并换成最新 CSS，同时刷新缓存；
   切回内置 / 插件卸载 / 校验失败都会清缓存
-- 用 `textContent` 而非 `innerHTML` 写入，缓存损坏时静默回退到异步加载
+- 用 `textContent` 而非 `innerHTML` 写入；`<` 统一转成 `\u003c`，
+  避免 CSS 里的 `</script>` 破坏脚本上下文
 
 **窗口延迟显示（更彻底的一层）**：两个窗口在配置里都是 `visible: false`。
 `useActiveSkin` 处理完首帧皮肤后发 `frontend_ready(label)`，后端才 `show()`：

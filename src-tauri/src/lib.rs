@@ -22,8 +22,10 @@
 //! | [`system`] | 系统级动作：锁屏 / 睡眠 / 关机 / 重启 / 清空回收站 |
 //! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
 //! | [`plugins`] | 运行期插件系统：目录发现 + 清单校验 + 注册表（W1 骨架） |
+//! | [`skin_boot`] | 宿主侧皮肤首帧注入（每个 WebView 创建时提供 CSS） |
 
 mod backdrop;
+mod skin_boot;
 mod catalog;
 mod files;
 mod icons;
@@ -68,6 +70,9 @@ pub fn run() {
     timing::mark("process.start");
     let context = tauri::generate_context!();
     let app = tauri::Builder::default()
+        // 必须放在最前：插件 initialize 早于任何窗口创建，
+        // 之后每个 WebView 的 initialization_script 都会带上当前皮肤 CSS
+        .plugin(skin_boot::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
