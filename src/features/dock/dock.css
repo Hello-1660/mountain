@@ -155,6 +155,8 @@
 .dock-tile-more {
   cursor: pointer;
   -webkit-user-drag: none;
+  /* 比应用磁贴更"方"一点，和圆润的玻璃磁贴拉开主次 */
+  border-radius: 12px;
   /* 比应用磁贴（74）小一圈；grid 居中保证图案上下左右居中 */
   width: 60px;
   height: 60px;
@@ -222,6 +224,13 @@
   border: 2px solid var(--accent);
   animation: pulse-ring 560ms var(--e-out) forwards;
   pointer-events: none;
+}
+
+/* 必须放在上一条之后：两者特异性相同，靠顺序覆盖应用磁贴的大圆角 */
+.dock-tile-more.launching::before {
+  border-radius: 16px;
+  /* 白底按钮上用稍深一点的描边，光圈更清楚 */
+  border-color: var(--accent-strong);
 }
 
 .dock-tile.launching .dock-tile-img,

@@ -69,11 +69,15 @@ async function openLibrary() {
 export default function DockBar() {
   const [store, setStore] = useState<AppStore | null>(null);
   const [launchedId, setLaunchedId] = useState<string | null>(null);
+  const [moreLaunching, setMoreLaunching] = useState(false);
   const [scales, setScales] = useState<Record<string, number>>({});
   const dockItemsRef = useRef<HTMLDivElement>(null);
   const tileRefs = useRef(new Map<string, HTMLDivElement>());
   const rafRef = useRef(0);
   const draggingRef = useRef(false);
+  const moreTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const launchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -223,6 +227,7 @@ export default function DockBar() {
     () => () => {
       cancelAnimationFrame(rafRef.current);
       if (launchTimer.current) clearTimeout(launchTimer.current);
+      if (moreTimer.current) clearTimeout(moreTimer.current);
     },
     [],
   );
@@ -261,6 +266,13 @@ export default function DockBar() {
     setLaunchedId(item.id);
     if (launchTimer.current) clearTimeout(launchTimer.current);
     launchTimer.current = setTimeout(() => setLaunchedId(null), 540);
+  }, []);
+
+  /** 启动台入口也要有单击光圈反馈，与应用磁贴一致 */
+  const flashMore = useCallback(() => {
+    setMoreLaunching(true);
+    if (moreTimer.current) clearTimeout(moreTimer.current);
+    moreTimer.current = setTimeout(() => setMoreLaunching(false), 560);
   }, []);
 
   /* ---------------- 交互：拖拽排序（指针实现，桌面端同样可用） ---------------- */
@@ -374,21 +386,27 @@ export default function DockBar() {
           <div className="dock-divider" aria-hidden />
           <button
             type="button"
-            className="dock-tile dock-tile-more"
+            className={
+              "dock-tile dock-tile-more" +
+              (moreLaunching ? " launching" : "")
+            }
             onMouseDown={(e) => e.stopPropagation()}
             onPointerDownCapture={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();
+              flashMore();
               void openLibrary();
             }}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              flashMore();
               void openLibrary();
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
+                flashMore();
                 void openLibrary();
               }
             }}

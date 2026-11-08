@@ -204,3 +204,22 @@
 .dock-divider {
   background: rgba(255, 255, 255, 0.22) !important;
 }
+
+/* ---------- 左侧分组列表的修改 / 删除按钮 ----------
+ * 宿主默认是深色底 + 白色 hover，放在浅玻璃 + 黑字的皮肤里很突兀。
+ * 改成同材质的浅玻璃底与提亮 hover，危险态用深红保证可读。 */
+.lib-tool-btn {
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--text-3);
+  border: 1px solid rgba(11, 16, 24, 0.08);
+}
+
+.lib-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-1);
+}
+
+.lib-tool-btn.danger:hover {
+  background: rgba(190, 45, 55, 0.14);
+  color: #96222b;
+}

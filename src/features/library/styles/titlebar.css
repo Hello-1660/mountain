@@ -78,8 +78,8 @@
 .lib-titlebar-btn {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: calc(var(--titlebar-h) - 8px);
+  width: 44px;
+  height: calc(var(--titlebar-h) - 4px);
   padding: 0;
   border: 0;
   border-radius: var(--r-xs);

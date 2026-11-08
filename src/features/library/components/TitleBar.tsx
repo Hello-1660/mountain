@@ -77,7 +77,7 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
           title="最小化"
           onClick={() => act("minimize")}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden>
             <path d="M2 5h6" {...ICON_STROKE} />
           </svg>
         </button>
@@ -89,7 +89,7 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
           title="最大化 / 还原"
           onClick={() => act("toggle-maximize")}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden>
             <rect x="2.5" y="2.5" width="5" height="5" rx="1" {...ICON_STROKE} />
           </svg>
         </button>
@@ -101,7 +101,7 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
           title="关闭"
           onClick={() => act("close")}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden>
             <path d="M3 3l4 4M7 3l-4 4" {...ICON_STROKE} />
           </svg>
         </button>

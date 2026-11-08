@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 
 import { IconPlus, IconRefresh, IconSettings } from "../../../components/icons";
-import { MarkLogo } from "../../../components/BrandMark";
+import appIcon from "../../../assets/app-icon.png";
 import { formatScannedAt } from "../../../lib/format";
 import SearchField from "./SearchField";
 import SettingsPopover from "./SettingsPopover";
@@ -67,7 +67,7 @@ export default function LibraryHeader({
     <header className="lib-top">
       <div className="lib-brand">
         <span className="lib-brand-mark">
-          <MarkLogo size={22} />
+          <img className="lib-brand-icon" src={appIcon} alt="" />
         </span>
         <span className="lib-brand-text">
           <h1 className="lib-brand-name">Mountain</h1>
@@ -98,11 +98,11 @@ export default function LibraryHeader({
           onClick={onRescan}
           disabled={scanning}
         >
-          <IconRefresh size={14} className={scanning ? "spin" : undefined} />
+          <IconRefresh size={16} className={scanning ? "spin" : undefined} />
           {scanning ? "扫描中" : "重新扫描"}
         </button>
         <button type="button" className="btn btn--ghost" onClick={onPickFile}>
-          <IconPlus size={14} />
+          <IconPlus size={16} />
           手动添加
         </button>
         <div className="lib-settings-wrap" ref={settingsWrapRef}>
@@ -114,7 +114,7 @@ export default function LibraryHeader({
             aria-label="设置"
             title="设置"
           >
-            <IconSettings size={17} />
+            <IconSettings size={20} />
           </button>
 
           {settingsOpen && (
