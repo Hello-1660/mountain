@@ -6,6 +6,7 @@
  */
 
 import * as appSearch from "./appSearch";
+import * as calculator from "./calculator";
 
 let registered = false;
 
@@ -14,4 +15,5 @@ export function registerBuiltinPlugins(): void {
   if (registered) return;
   registered = true;
   appSearch.register();
+  calculator.register();
 }
