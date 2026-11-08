@@ -103,6 +103,8 @@ export async function ensurePluginModule(meta: PluginDto): Promise<LoadedPlugin>
   if (!meta.enabled) return put({ meta, status: "disabled" });
 
   if (!meta.frontendEntry) {
+    // 很可能装了插件但 dev 端没重启过后端（frontendEntry 由 list_plugins 下发）
+    console.warn(`[plugin] ${meta.id} 没有前端入口，检查 manifest 的 entry.frontend`);
     return put({
       meta,
       status: "no-entry",
@@ -119,11 +121,12 @@ export async function ensurePluginModule(meta: PluginDto): Promise<LoadedPlugin>
     );
     return put({ meta, status: "loaded", module: normalizeModule(mod, meta.id) });
   } catch (e) {
-    return put({
-      meta,
-      status: "failed",
-      error: e instanceof Error ? e.message : String(e),
-    });
+    const message = e instanceof Error ? e.message : String(e);
+    // 静默失败会让"插件装了但没反应"极难排查，这里必须留痕
+    console.warn(
+      `[plugin] ${meta.id} 加载失败：${message}（入口 ${meta.frontendEntry}）`,
+    );
+    return put({ meta, status: "failed", error: message });
   }
 }
 
