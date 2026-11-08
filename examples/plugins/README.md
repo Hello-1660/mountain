@@ -40,12 +40,15 @@
 皮肤 CSS 正常要走 `loadStore → listSkins → readSkinCss` 两三次 IPC，
 中间那几帧会露出默认外观。为避免 FOUC：
 
-- **主路径（宿主注入）**：自定义 Tauri 插件 `skin_boot.rs` 的
-  `initialization_script()` 在「global object 创建后、HTML 解析前、任何页面脚本之前」
-  执行，且**每创建一个 WebView 都会重新调用**。它在那一刻读 `store.json`
-  拿到 `activeSkin`，从插件目录读出对应 `skin.css`，把
-  `{id, css, scopes}` 挂到 `window.__MT_BOOT_SKIN__`。
-  由宿主提供资源，**不依赖 WebView 自己的持久化**，窗口销毁重建也拿得到最新皮肤
+- **主路径（固定配置 + 宿主注入）**：`{app_data}/active-skin.json` 只记录当前皮肤
+  CSS 的**相对路径**：
+  `{"path":"plugins/liquid-glass/skin.css","id":"...","scopes":["library","dock"]}`。
+  切换皮肤时由 `store::save_store` 改写 `path`；自定义 Tauri 插件
+  `skin_boot.rs` 的 `initialization_script()` 在「global object 创建后、HTML 解析前、
+  任何页面脚本之前」执行且**每创建一个 WebView 都会重新调用**，
+  它读这个配置拿到 CSS 并**直接创建 `<style>`**，不依赖前端任何异步链路。
+  指定路径找不到 → 回退 `plugins/aurora-skin/skin.css`；再找不到 → 内置外观。
+  `path` 为空表示用户明确选择内置外观，不回退
 - **回退**：上次会话写下的 localStorage 缓存（浏览器预览 / 宿主未注入时）
 - `index.html` 的 `<head>` 里有一段**内联同步脚本**，优先读
   `window.__MT_BOOT_SKIN__`，在文档解析阶段写进 `<style data-plugin-skin>`，

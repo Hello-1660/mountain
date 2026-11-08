@@ -41,7 +41,15 @@
           var applies = label
             ? scopes.indexOf(label) !== -1
             : scopes.indexOf("library") !== -1 && scopes.indexOf("dock") !== -1;
-          if (!applies) return;
+          if (!applies) {
+            console.log("[skin-boot:html] scopes 不匹配，跳过 label=" + (label || "?"));
+            return;
+          }
+          // init script 已直接注入 <style>，这里只作回退，避免重复
+          if (document.querySelector("style[data-plugin-skin]")) {
+            console.log("[skin-boot:html] init script 已注入，跳过");
+            return;
+          }
           var style = document.createElement("style");
           style.setAttribute("data-plugin-skin", cache.id || "cached");
           style.textContent = cache.css; /* 用 textContent，不解析 HTML */
@@ -51,7 +59,7 @@
             " css_len=" + cache.css.length + " label=" + (label || "?")
           );
         } catch (e) {
-          /* 缓存损坏：忽略，回退到异步加载，不影响功能 */
+          console.log("[skin-boot:html] 注入异常：" + String(e));
         }
       })();
     </script>

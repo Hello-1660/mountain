@@ -33,6 +33,9 @@ pub fn load_store(app: tauri::AppHandle) -> Result<AppStore, String> {
 /// 落盘并广播 `store-updated`，让 dock 与库窗口同步
 #[tauri::command]
 pub fn save_store(app: tauri::AppHandle, store: AppStore) -> Result<(), String> {
+    // 皮肤切换要同步改写 active-skin.json 里的相对路径，
+    // 供下一个新建的 WebView 在首帧之前加载（见 skin_boot.rs）
+    crate::skin_boot::sync_config(&app, store.ui.active_skin.as_deref());
     save(&app, &store)?;
     let _ = app.emit("store-updated", store);
     Ok(())
