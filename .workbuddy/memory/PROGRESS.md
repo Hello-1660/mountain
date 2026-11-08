@@ -25,7 +25,7 @@
 | W3-1 | SearchPlugin 契约（含 action，搜索即命令） | done | W1-4 | 契约含 host 数据与 action；内置插件注册表与 action 执行器落地；文档与实现一致（类型层面，无运行验证） | 2026-11-08 | - | types 契约 W1-3 已落，本节点补 host 数据、registry.ts 内置注册表、execute.ts 动作执行器，并对齐文档 |
 | W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | done | W3-1 | builtin/appSearch 与改造前三段匹配逐条对应（名称/别名/路径，保持域内顺序）；作为插件注册；UI 行为等价性在 W3-3 接线后验证 | 2026-11-08 | - | matchesApp 抽为可复用纯函数，插件与宿主共用一份实现；顺序不打乱；限流 limit 与 abort 支持 |
 | W3-3 | useSearch 聚合 + 单插件 3s 熔断 | done | W3-2 | 插件抛错只禁用本次，主流程不崩 | 2026-11-08 | - | useSearch：主列表同步走 matchesApp（不闪烁），插件分区 150ms 防抖 + 3s 熔断 + Promise.allSettled 隔离；filtered 接入后 UI 行为与旧实现等价（逻辑逐条对照） |
-| W3-4 | AppStage 插件结果分区渲染 | pending | W3-3 | 插件结果独立分区并带插件名标签 | - | - | - |
+| W3-4 | AppStage 插件结果分区渲染 | done | W3-3 | 插件结果独立分区并带插件名标签 | 2026-11-08 | - | PluginResults 分区组件：插件结果独立分区 + 插件名标签 + 点击按 activate/action 执行；有插件结果时不再显示空状态 |
 | W4-1 | SkinDto + CSS 读取与静态校验 | pending | W1-4 | 禁止远程 @import / javascript: / expression() | - | - | - |
 | W4-2 | 皮肤注入 + 设置面板选择与预览 | pending | W4-1 | 切换后持久化；内置皮肤还原度一致 | - | - | - |
 | W4-3 | 示例皮肤插件（端到端验证） | pending | W4-2 | 装一个样例皮肤即可切换并持久化 | - | - | - |

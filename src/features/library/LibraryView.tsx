@@ -42,6 +42,9 @@ import { useLibraryUi } from "./hooks/useLibraryUi";
 import { useScopeSync } from "./hooks/useScopeSync";
 import { useSettings } from "./hooks/useSettings";
 import { registerBuiltinPlugins } from "../../plugins/builtin";
+import { runSearchAction } from "../../plugins/execute";
+import type { PluginResultGroup } from "./hooks/useSearch";
+import type { SearchResult } from "../../plugins/types";
 import { usePlugins } from "../../plugins/usePlugins";
 import "./styles/library.css";
 
@@ -70,13 +73,31 @@ export default function LibraryView() {
   const plugins = usePlugins();
   const searchPlugins = plugins.enabledOf("search");
 
-  const { apps: filtered } = useSearch({
+  const { apps: filtered, groups: pluginGroups } = useSearch({
     query: ui.query,
     hostApps,
     scopeId: scopeForList,
     aliases,
     plugins: searchPlugins,
   });
+  /** 点击插件结果：优先交给插件自己的 activate，否则按 action 执行 */
+  const activatePluginResult = useCallback(
+    (group: PluginResultGroup, result: SearchResult) => {
+      if (group.activate) {
+        void Promise.resolve(group.activate(result)).catch((e: unknown) => {
+          push(`插件动作失败：${String(e)}`, "info");
+        });
+        return;
+      }
+      void runSearchAction(result.action)
+        .then((handled) => {
+          if (!handled) push("该结果没有可执行的动作", "info");
+        })
+        .catch((e: unknown) => push(`执行失败：${String(e)}`, "info"));
+    },
+    [push],
+  );
+
   const settings = useSettings(push);
 
   useScopeSync(ui.groupId, derived.scopeOptions, ui.setSearchScope);
@@ -298,6 +319,8 @@ export default function LibraryView() {
                 onContextMenu={onContextMenu}
                 onRemoveChecked={actions.removeCheckedRecords}
                 onClearUsage={actions.clearUsageRecords}
+                groups={pluginGroups}
+                onActivatePluginResult={activatePluginResult}
               />
             </main>
 

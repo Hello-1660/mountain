@@ -517,3 +517,64 @@
   color: var(--text-4);
 }
 
+
+/* ---------------- 插件结果分区 ---------------- */
+/* 与主列表刻意分离：不参与应用列表的排序/选中/拖拽，出问题也不影响主流程 */
+
+.lib-plugin-group {
+  margin-top: var(--s4);
+}
+
+.lib-plugin-group-title {
+  margin: 0 0 var(--s2);
+  padding: 0 2px;
+  font-size: var(--fs-2xs);
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-4);
+}
+
+.lib-plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lib-plugin-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--e-out), border-color var(--e-out);
+}
+
+.lib-plugin-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--line-hair);
+}
+
+.lib-plugin-item-title {
+  flex: none;
+  font-weight: 550;
+}
+
+.lib-plugin-item-sub {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-4);
+  font-size: var(--fs-2xs);
+}

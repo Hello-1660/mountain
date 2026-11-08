@@ -35,6 +35,8 @@ export interface PluginResultGroup {
   results: SearchResult[];
   /** 插件自定义行渲染（可缺省） */
   render?: SearchPlugin["render"];
+  /** 插件的自定义激活逻辑（custom 动作由插件自己消费） */
+  activate?: SearchPlugin["activate"];
 }
 
 export interface SearchOutcome {
@@ -147,6 +149,7 @@ export function useSearch(params: {
                 pluginTitle: plugin.title,
                 results: r.value,
                 render: plugin.render,
+                activate: plugin.activate,
               });
             }
           } else {

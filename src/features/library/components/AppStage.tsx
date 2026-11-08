@@ -14,6 +14,9 @@ import {
 import { SortableLi } from "./Sortable";
 import AppCard from "./AppCard";
 import AppRow from "./AppRow";
+import PluginResults from "./PluginResults";
+import type { PluginResultGroup } from "../hooks/useSearch";
+import type { SearchResult } from "../../../plugins/types";
 import type { Sel, ViewMode } from "../types";
 
 interface Props {
@@ -41,6 +44,12 @@ interface Props {
   onContextMenu: (path: string, e: MouseEvent) => void;
   onRemoveChecked: () => void;
   onClearUsage: () => void;
+  /** 第三方插件的分区结果 */
+  groups: PluginResultGroup[];
+  onActivatePluginResult: (
+    group: PluginResultGroup,
+    result: SearchResult,
+  ) => void;
 }
 
 function emptyText(
@@ -94,6 +103,8 @@ export default function AppStage(props: Props) {
     onContextMenu,
     onRemoveChecked,
     onClearUsage,
+    groups,
+    onActivatePluginResult,
   } = props;
 
   /** 网格 / 列表共用的外壳属性 */
@@ -174,7 +185,7 @@ export default function AppStage(props: Props) {
       )}
 
       <div className="lib-canvas-scroll">
-        {apps.length === 0 ? (
+        {apps.length === 0 && groups.length === 0 ? (
           <div className="lib-empty">
             <span className="lib-empty-icon">
               <IconSearch size={20} />
@@ -255,6 +266,8 @@ export default function AppStage(props: Props) {
             </SortableContext>
           </ul>
         )}
+
+        <PluginResults groups={groups} onActivate={onActivatePluginResult} />
       </div>
     </section>
   );
