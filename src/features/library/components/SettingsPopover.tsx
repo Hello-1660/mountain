@@ -10,6 +10,7 @@ import { IconCheck, IconDownload } from "../../../components/icons";
 import {
   listScanSources,
   listSkins,
+  reloadPlugins,
   setScanSourceEnabled,
 } from "../../../lib/api";
 import type { ScanSourceDto, SkinDto } from "../../../types";
@@ -67,6 +68,18 @@ export default function SettingsPopover({
   useEffect(() => {
     if (!isTauri()) return;
     void listSkins().then(setSkins).catch(() => {});
+  }, []);
+
+  /** 拷入 / 删除插件后重新发现：注册表在启动时扫描，不刷新就看不到新插件 */
+  const rediscover = useCallback(async () => {
+    try {
+      await reloadPlugins();
+      setSkins(await listSkins());
+      setSources(await listScanSources());
+      setSourcesError(null);
+    } catch (e) {
+      setSourcesError(String(e));
+    }
   }, []);
 
   const toggleSource = useCallback(async (id: string, enabled: boolean) => {
@@ -173,6 +186,23 @@ export default function SettingsPopover({
           </button>
         );
       })}
+
+      <div className="lib-setting-row">
+        <span className="lib-setting-text">
+          <span className="lib-setting-name">插件目录</span>
+          <span className="lib-setting-hint">
+            拷入新插件后点此重新发现（无需重启）
+          </span>
+        </span>
+        <button
+          type="button"
+          className="btn btn--secondary"
+          disabled={!isTauri()}
+          onClick={() => void rediscover()}
+        >
+          重新发现
+        </button>
+      </div>
 
       <p className="lib-popover-sub">扫描源</p>
       {sources.map((s) => (

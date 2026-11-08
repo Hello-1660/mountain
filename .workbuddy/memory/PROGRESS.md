@@ -36,3 +36,4 @@
 | PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | pending | W2-6 | 游戏出现在目录且可启动 | - | - | - |
 | PL-6 | 亮色 / 高对比皮肤（L0 CSS） | pending | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | - |
 | W1-5 | 运行期基线对比（需人工跑桌面端） | done | W1-4 | plugins.discover <10ms；拿到完整基线表并作为后续 Wave 的对比基准（W0 阶段未采集数字，故无 A/B 对比） | 2026-11-08 | - | plugins.discover 0.6ms；基线已记录到 PLUGIN-ARCHITECTURE.md；本次为热启动（命中 catalog 缓存，无 scan/icons 阶段） |
+| W4-4 | 设置面板补「重新发现插件」入口 | done | W4-2 | 拷入插件后点按钮即可刷新皮肤/插件/扫描源列表，无需重启 | 2026-11-08 | - | 验证运行时发现：reload_plugins 命令原本没有 UI 入口，拷入插件只能重启才能看到 |

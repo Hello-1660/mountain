@@ -192,30 +192,38 @@ pub trait ScanSource: Send + Sync {
 > catalog 为空时会跑全量 PowerShell 扫描 + **每个应用各起 1 个 PowerShell 提图标**。
 > 这是当前启动的真正大头，W2 的批处理改造能把它从几十秒压到秒级。
 
-## 6.5 启动基线（2026-11-08，W1 完成时采集）
+## 6.5 启动基线
 
 每个 Wave 结束都用 `npm run tauri dev` 复查这张表，作为"启动未劣化"的证据。
+
+**W4 完成后（2026-11-08，热启动，插件目录为空）**
 
 | 阶段 | 数值 | 说明 |
 |---|---|---|
 | `process.start` | @ 0.0ms | 进程起点 |
-| `app.ready` | @ 496.7ms | Tauri 初始化 + 两个窗口创建 |
-| `plugins.discover` | **0.6ms** | 插件发现（W1 骨架，空插件目录） |
-| `dock:fe.module-eval` | @ 4571ms | 以 WebView 导航起点为原点 |
-| `dock:fe.first-frame` | 2.5ms | 首帧渲染 |
-| `dock:fe.dock.ready` | 5.7 ~ 14.8ms | **用户感知的启动终点** |
-| `store.load` | 0.3 ~ 0.6ms | 读 `store.json` |
-| `catalog.load` | 1.0 ~ 1.4ms | 读 `catalog.json` |
-| `library:fe.catalog.ready` | 85.7ms | 库窗口目录就绪（含首屏） |
+| `app.ready` | @ 447.9ms | Tauri 初始化 + 两个窗口创建 |
+| `plugins.discover` | **0.5ms** | 插件发现（空目录） |
+| `library:fe.module-eval` | @ 573.1ms | 以 WebView 导航起点为原点 |
+| `dock:fe.module-eval` | @ 646.7ms | 同上 |
+| `dock:fe.first-frame` | 2.9ms | 首帧渲染 |
+| `dock:fe.dock.ready` | 15.7 ~ 27.7ms | **用户感知的启动终点** |
+| `store.load` | 0.3ms（首次 8.3ms） | 读 `store.json` |
+| `catalog.load` | 1.1ms（首次 13.9ms） | 读 `catalog.json` |
+| `library:fe.catalog.ready` | 106.1ms | 库窗口目录就绪（含首屏） |
 
-**三个必须知道的读数前提：**
+**与 W1 基线的对比只作参考，不能直接相减**：W1 那次 `dock:fe.module-eval` 是 4571ms，
+本次 646.7ms —— 差 7 倍，原因是前者为 WebView2 冷启动 + 首次 bundle 解析，
+后者已有缓存。**要比较启动是否劣化，必须保证冷/热条件一致。**
 
-1. **4.07 秒空档才是启动大头**：`app.ready`(496.7ms) → WebView 首帧(4571ms) 之间约 4.07s，
-   占整体 94%，是 WebView2 冷启动 + bundle 解析。**与插件无关**，优化启动应看这里。
-2. **本次是"热启动"**：表中没有 `catalog.scan` / `catalog.icons`，说明命中了目录缓存。
-   首次安装（冷启动）会额外包含全量扫描 + 每应用一次图标提取，两种基线**不可混谈**。
-3. **同名阶段重复是 dev 现象**：`store.load` 出现 4 次、`catalog.load` 2 次，来自
-   两个 WebView × React StrictMode 双调用 effect。生产构建不会双调。
+**四个读数前提：**
+
+1. 插件系统的开销可忽略：`plugins.discover` 0.5ms，即使 W2~W4 加入了扫描源、皮肤、
+   搜索三套代码，也没有进入启动关键路径。
+2. **本次是"热启动"**：表中没有 `catalog.scan` / `catalog.icons`，说明命中目录缓存。
+   首次安装（冷启动）会额外包含全量扫描 + 一次批量图标提取，两种基线**不可混谈**。
+3. **同名阶段重复是 dev 现象**：`store.load` 出现 8 次、`catalog.load` 2 次 ——
+   两个 WebView × React StrictMode 双调 effect（`useActiveSkin` 又各多读一次 store）。
+   生产构建不会双调。
 4. 前端阶段带 `<窗口label>:` 前缀；Rust 与前端 `atMs` 原点不同，**跨端只能比 `durMs`**。
 
 ## 7. 实施 Wave
