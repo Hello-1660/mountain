@@ -6,10 +6,14 @@
 //! 保证窗口永远不会"打不开"。
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use tauri::Manager;
+
+/// library 窗口刚被用户关闭（需要等旧句柄从管理器消失后再重建）
+static LIBRARY_CLOSED: AtomicBool = AtomicBool::new(false);
 
 /// 已经完成首帧皮肤注入的窗口 label
 fn ready_set() -> &'static Mutex<HashSet<String>> {
@@ -166,6 +170,19 @@ pub async fn fit_dock_size(app: tauri::AppHandle, content_width: f64) -> Result<
 /// 托盘菜单与全局快捷键直接调用本函数，无需再走 IPC。
 #[tauri::command]
 pub async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
+    // 刚关闭过：等旧窗口句柄从管理器里真正移除。
+    // 否则极短时间内重开会拿到正在销毁的僵尸句柄，于是不走重建分支，
+    // 新 WebView 永远不会被创建，只能等 1.5s 兜底 show 一个死窗口。
+    // 正常路径（首次启动、已就绪）不会进这个循环，零额外延迟。
+    if LIBRARY_CLOSED.swap(false, Ordering::SeqCst) {
+        for _ in 0..15 {
+            if app.get_webview_window("library").is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     let w = if let Some(w) = app.get_webview_window("library") {
         w
     } else {
@@ -222,15 +239,20 @@ pub fn window_action(app: tauri::AppHandle, action: String) -> Result<(), String
                 w.maximize().map_err(|e| format!("最大化失败: {e}"))
             }
         }
-        // 「关闭」只隐藏，不销毁窗口。
+        // 关闭 = 真正销毁窗口，释放 WebView 进程。
         //
-        // 之前用 close() 销毁 WebView，重开时要重新加载整个页面：
-        // 皮肤 CSS 得重新走一遍 loadStore → listSkins → readSkinCss，
-        // 于是露出没样式的那一帧（用户看到「销毁后重开会闪」）。
-        // 隐藏则 WebView 一直存活、样式始终在 DOM 里，重开就是纯 show()，
-        // 真正的 0 延迟且不可能闪；顺带保留窗口状态。
-        // 托盘退出时 Tauri 会清理全部窗口，无需在这里销毁。
-        "close" => w.hide().map_err(|e| format!("关闭失败: {e}")),
+        // 关键：必须同时清掉该窗口的「已就绪」标记和待显示意图。
+        // 否则重建时 is_ready("library") 仍为 true，show_library_window
+        // 会直接 show 一个正在重新加载的空白页面 —— 那就是
+        // 「销毁后重开会闪一下默认外观」的原因。
+        // 清掉之后，重建路径会走 pending → 等新 WebView 发 frontend_ready
+        // → 皮肤已注入 DOM 才 show，因此销毁后重开同样不闪。
+        "close" => {
+            clear_ready("library");
+            take_pending("library");
+            LIBRARY_CLOSED.store(true, Ordering::SeqCst);
+            w.close().map_err(|e| format!("关闭失败: {e}"))
+        }
         other => Err(format!("未知的窗口动作：{other}")),
     }
 }
