@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.mountain.liquid-glass",
+  "name": "液态玻璃（Liquid Glass）",
+  "version": "1.0.0",
+  "author": "Mountain",
+  "description": "半透明玻璃材质皮肤：更强的背景模糊与饱和度、顶部镜面高光、更大圆角。只在工具栏、面板与浮层上做玻璃，避免层层嵌套。",
+  "kinds": ["skin"],
+  "contributes": {
+    "skin": {
+      "css": "skin.css",
+      "scopes": ["library", "dock"]
+    }
+  }
+}

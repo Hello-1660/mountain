@@ -1,0 +1,263 @@
+/* =====================================================================
+ * 液态玻璃（Liquid Glass）
+ *
+ * 借用 iOS 26 Liquid Glass 的材质原理，翻译成 CSS：
+ *
+ *   1. 背景模糊 + 提饱和 + 微提亮   → backdrop-filter
+ *   2. 顶部镜面高光                → inset 0 1px 0 rgba(255,255,255,.28)
+ *   3. 边缘折射：一圈极淡内描边      → inset 0 0 0 1px rgba(255,255,255,.04)
+ *   4. 层次：越靠近用户（浮层）越亮、越实；越远（面板）越透
+ *   5. 交互反馈：hover 提亮、active 轻微内缩（.interactive() 的 CSS 版）
+ *
+ * 性能纪律（对齐「避免嵌套过多玻璃」）：
+ *   本皮肤**不新增 blur 层数**。原本 .lib-top / .lib-rail / .lib-canvas /
+ *   .lib-inspector 各有一层 blur(22px)，这里只是把它们调强；
+ *   卡片、列表项、导航项一律用「半透明 + 高光」而不加 blur ——
+ *   一屏几十个卡片各带一层模糊会把 GPU 打满。
+ *
+ * 可访问性：玻璃上的文字必须够亮，因此 --text-* 整体提了一档。
+ * ===================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---------- 背后更深，让玻璃有东西可透 ---------- */
+  --bg-void: #04060c;
+
+  /* ---------- 表面：以白为主、极低不透明度；靠 blur 与高光成形 ---------- */
+  --bg-surface: rgba(255, 255, 255, 0.055);
+  --bg-panel: rgba(255, 255, 255, 0.045);
+  --bg-raise: rgba(255, 255, 255, 0.085);
+  --bg-inset: rgba(255, 255, 255, 0.03);
+  --bg-hover: rgba(255, 255, 255, 0.1);
+  --bg-active: rgba(255, 255, 255, 0.16);
+
+  /* ---------- 描边：白色系，比原稿更亮一档，模拟玻璃边缘 ---------- */
+  --line-hair: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.28);
+
+  /* ---------- 文字：整体提亮，保证玻璃上的对比度 ---------- */
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.88);
+  --text-3: rgba(255, 255, 255, 0.64);
+  --text-4: rgba(255, 255, 255, 0.44);
+
+  /* ---------- 强调色：冰蓝 + 极光青 ---------- */
+  --accent: #b7d0ff;
+  --accent-strong: #7ea6ff;
+  --accent-deep: #4f77e8;
+  --accent-soft: rgba(183, 208, 255, 0.14);
+  --accent-soft-2: rgba(183, 208, 255, 0.22);
+  --accent-line: rgba(183, 208, 255, 0.36);
+  --accent-glow: rgba(183, 208, 255, 0.45);
+  --mint: #8ff0e2;
+  --danger: #ff9a91;
+  --danger-soft: rgba(255, 154, 145, 0.16);
+  --warn: #f6cf85;
+
+  /* ---------- 圆角更大：玻璃要"厚"，直角会显得像塑料片 ---------- */
+  --r-xl: 34px;
+  --r-lg: 26px;
+  --r-md: 18px;
+  --r-sm: 14px;
+  --r-xs: 10px;
+
+  /* ---------- 阴影：外阴影压深 + 内高光，这是玻璃质感的关键一笔 ---------- */
+  --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.28);
+  --sh-2: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 10px 30px rgba(0, 0, 0, 0.4);
+  --sh-3: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(0, 0, 0, 0.44);
+  --sh-pop: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 24px 60px rgba(0, 0, 0, 0.58);
+
+  --glow: 0 0 24px rgba(183, 208, 255, 0.18);
+  --glow-soft: 0 0 14px rgba(183, 208, 255, 0.1);
+  --glow-mint: 0 0 18px rgba(143, 240, 226, 0.14);
+}
+
+/* =====================================================================
+ * 一、面板层（工具栏 + 三块面板）
+ * 只改材质，不新增 blur 层：原本就各有一层，这里调强并补高光/折射边
+ * ===================================================================== */
+
+.lib-top,
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  backdrop-filter: blur(30px) saturate(190%) brightness(1.07);
+  -webkit-backdrop-filter: blur(30px) saturate(190%) brightness(1.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.045),
+    0 18px 46px rgba(0, 0, 0, 0.46);
+}
+
+/* 三块面板的底：一道斜向渐变让"玻璃厚度"有方向感 */
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  background:
+    linear-gradient(
+        158deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.03) 38%,
+        rgba(255, 255, 255, 0.015) 62%,
+        rgba(255, 255, 255, 0.07) 100%
+      )
+      no-repeat,
+    rgba(8, 12, 22, 0.26);
+}
+
+.lib-top {
+  background:
+    linear-gradient(
+        104deg,
+        rgba(255, 255, 255, 0.13) 0%,
+        rgba(255, 255, 255, 0.04) 44%,
+        rgba(183, 208, 255, 0.06) 52%,
+        rgba(255, 255, 255, 0.11) 100%
+      )
+      no-repeat,
+    rgba(8, 12, 22, 0.3);
+}
+
+/* =====================================================================
+ * 二、交互层（卡片 / 行 / 导航 / 插件结果）
+ * 用半透明 + 顶部高光模拟玻璃按钮，**不加 blur**（性能）
+ * ===================================================================== */
+
+.lib-card,
+.lib-row,
+.lib-recent-item,
+.lib-plugin-item,
+.lib-nav-item,
+.lib-group-row,
+.lib-segment button,
+.btn {
+  transition:
+    background var(--t2) var(--e-out),
+    box-shadow var(--t2) var(--e-out),
+    transform 120ms var(--e-out);
+}
+
+.lib-card:hover,
+.lib-row:hover,
+.lib-recent-item:hover,
+.lib-plugin-item:hover,
+.lib-nav-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* .interactive() 的 CSS 版：按下时轻微内缩 + 更亮，像按在玻璃上 */
+.lib-card:active,
+.lib-row:active,
+.lib-recent-item:active,
+.lib-plugin-item:active,
+.btn:active {
+  transform: scale(0.985);
+  background: rgba(255, 255, 255, 0.17);
+}
+
+/* 选中态：环形高光，代替实心填充 */
+.lib-nav-item.is-focused,
+.lib-group-row.is-focused,
+.lib-row-wrap.is-focused .lib-card,
+.lib-row-wrap.is-focused .lib-row {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 6px 18px rgba(0, 0, 0, 0.26);
+}
+
+/* =====================================================================
+ * 三、浮层层（最靠近用户的元素：最亮、最实）
+ * 工具栏与浮层各自独立，不与面板嵌套
+ * ===================================================================== */
+
+.lib-popover,
+.lib-menu,
+.lib-modal,
+.dock-strip {
+  backdrop-filter: blur(36px) saturate(210%) brightness(1.12);
+  -webkit-backdrop-filter: blur(36px) saturate(210%) brightness(1.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(14, 20, 32, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 26px 64px rgba(0, 0, 0, 0.6);
+}
+
+.lib-modal {
+  border-radius: var(--r-xl);
+}
+
+/* =====================================================================
+ * 四、输入类控件：凹陷玻璃（inset 感，与浮起的按钮形成对比）
+ * ===================================================================== */
+
+.lib-search-field,
+.lib-input,
+.lib-select,
+.lib-group-rename-input,
+.lib-new-group input {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.lib-search-field:focus-within,
+.lib-input:focus {
+  border-color: rgba(183, 208, 255, 0.5);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 0 0 3px rgba(183, 208, 255, 0.16);
+}
+
+/* =====================================================================
+ * 五、Dock（小巧的悬浮玻璃条）
+ * 窗口只有 400×136，一层 blur 足够
+ * ===================================================================== */
+
+.dock-strip {
+  border-radius: var(--r-xl);
+  padding: 6px;
+}
+
+.dock-tile {
+  transition:
+    transform 160ms var(--e-spring, var(--e-out)),
+    box-shadow var(--t2) var(--e-out);
+}
+
+.dock-tile:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 10px 22px rgba(0, 0, 0, 0.4);
+}
+
+/* =====================================================================
+ * 六、细节：分割线与滚动条也跟着变"玻璃"
+ * ===================================================================== */
+
+.lib-nav-indicator {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85),
+    rgba(183, 208, 255, 0.65)
+  );
+  box-shadow: 0 0 12px rgba(183, 208, 255, 0.55);
+  border-radius: var(--r-pill);
+  width: 3px;
+}
+
+.lib-divider,
+.dock-divider {
+  background: rgba(255, 255, 255, 0.14);
+}

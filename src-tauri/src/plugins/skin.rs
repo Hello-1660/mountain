@@ -51,6 +51,30 @@ pub fn validate_css(css: &str) -> Vec<String> {
     if lower.contains("behavior:") {
         problems.push("禁止 behavior 属性".into());
     }
+
+    // 选择器护栏：皮肤可以写 `.lib-*` / `.dock-*` / `:root` 的规则，
+    // 但不许改裸元素（否则一个皮肤就能把整个应用的排版掀了）。
+    // 这是逐行的粗粒度检查，不是 CSS 解析器 —— 宁可漏判也不误杀。
+    for (idx, line) in lower.lines().enumerate() {
+        let l = line.trim();
+        if !l.contains('{') || l.starts_with('@') {
+            continue;
+        }
+        let selector = l.split('{').next().unwrap_or("").trim();
+        for part in selector.split(',') {
+            let p = part.trim();
+            let bare = p == "html"
+                || p == "body"
+                || p == "*"
+                || p.starts_with("html ")
+                || p.starts_with("body ")
+                || p.starts_with("* ");
+            if bare {
+                problems.push(format!("第 {} 行：不允许修改裸元素选择器「{p}」", idx + 1));
+            }
+        }
+    }
+
     problems
 }
 
@@ -183,6 +207,26 @@ mod tests {
             "a".repeat(MAX_CSS_BYTES + 10)
         );
         assert!(validate_css(&css).iter().any(|p| p.contains("过大")));
+    }
+
+    #[test]
+    fn allows_class_scoped_rules() {
+        let css = r#"
+:root { --accent: #fff; }
+.lib-top { backdrop-filter: blur(30px); }
+.lib-card:hover, .dock-tile:hover { box-shadow: inset 0 1px 0 #fff; }
+@media (max-width: 900px) { .lib-rail { display: none; } }
+"#;
+        assert!(validate_css(css).is_empty());
+    }
+
+    #[test]
+    fn rejects_bare_element_selectors() {
+        for css in ["body { background: #000; }", "html { zoom: 2; }", "* { margin: 0; }"] {
+            let p = validate_css(css);
+            assert!(!p.is_empty(), "应拒绝裸元素选择器：{css}");
+            assert!(p[0].contains("裸元素"), "{p:?}");
+        }
     }
 
     #[test]

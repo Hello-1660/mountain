@@ -11,6 +11,8 @@
 | `web-search` | 网页搜索、URL 直达 | `g xxx` / `bd xxx` / `bing xxx` / `bilibili.com` |
 | `easter-egg` | 彩蛋图 | 完全匹配名单中的名字 |
 | `system-commands` | 锁屏/睡眠/关机/重启/清空回收站 | 精确输入「锁屏」「关机」等 |
+
+示例皮肤（`examples/plugins/`）：`aurora-skin`（极光配色）、`liquid-glass`（液态玻璃材质）
 > 本文档是插件改造的唯一权威说明，实施以本文为准。
 
 ---
@@ -93,7 +95,13 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
 - 校验红线：禁止远程 `@import`、`javascript:`、`expression()`；其余放行
   （CSS 不做运行时沙箱，靠静态校验 + 用户手动安装兜底）
 - **公开契约面** = `src/styles/tokens.css` 的 ~60 个 `:root` 变量
-  （`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` …），插件只能覆写这些
+  （`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` …）
+- 变量表达不了的材质（`backdrop-filter` / `inset` 高光 / 圆角阴影）允许写成
+  限定在 `.lib-*` / `.dock-*` 的规则；**裸元素选择器（html / body / *）一律拒绝**
+- 性能纪律：皮肤**不得新增玻璃层数**。应用本身已在四个面板各有一层
+  `backdrop-filter`，卡片/列表项这类高频元素只能用半透明 + 高光，不能加 blur
+- 插件挂到 `document.body` 的浮层必须**自带关键样式**（定位/层级/遮罩），
+  不能假设宿主 CSS 的 stacking context 一定生效
 
 ### 3.2 搜索 —— `src/plugins/types.ts`
 

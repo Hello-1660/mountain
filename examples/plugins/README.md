@@ -30,6 +30,7 @@
 |---|---|---|
 | `aurora-skin/` | skin（L0） | 只覆写 CSS 变量换配色，不含脚本，作用于 library + dock；带 `preview.png` 缩略图 |
 | `web-note/` | search（L1） | 最短的外部 JS 插件：输入 `note 买菜` 产出一条可复制的便签 |
+| `liquid-glass/` | skin（L0） | 液态玻璃材质：更强模糊/饱和、镜面高光、大圆角 |
 | `games/` | scan（L0） | 声明式 glob 扫描 Steam / Epic 游戏库，不含脚本 |
 
 ## 写一个扫描插件（L0）
@@ -124,9 +125,11 @@ my-skin/
 }
 ```
 
-约束（由后端静态校验，不满足会直接拒绝并在设置面板标红）：
+能改什么（由后端静态校验，不满足会直接拒绝并在设置面板标红）：
 
-- 只能覆写 `src/styles/tokens.css` 里的 `--*` 变量
+- 覆写 `src/styles/tokens.css` 里的 `--*` 变量（推荐，最稳）
+- 写限定在 `.lib-*` / `.dock-*` 上的规则（做材质、圆角、阴影这类变量表达不了的效果）
+- **不允许**改裸元素选择器（`html` / `body` / `*`）——一个皮肤不该能把整站排版掀了
 - **禁止远程 `@import`**（`http://` / `https://` / `//`），不允许联网领取样式
 - 禁止 `javascript:`、`expression()`、`behavior:`
 - CSS 文件不超过 256KB
