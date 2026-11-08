@@ -20,7 +20,7 @@
 | W2-2 | GlobSource（L0 声明式扫描源） | done | W2-1 | manifest glob 可扫出目标应用；exclude / dedupeBy 生效 | 2026-11-08 | - | 新增 scan/glob.rs：GlobSource from_spec + roots 展开(/* · /**)+ %ENV% + 文件名 glob(大小写不敏感) + exclude + 5000 条上限；7 个单测覆盖 |
 | W2-3 | ProcessSource（L2 子进程 JSON-RPC + 超时限流） | done | W2-1 | 超时 8s 截断；输出上限 5MB；条目上限 5000 | 2026-11-08 | - | scan/process.rs：不经过 shell 的参数数组启动 + stdin 发 scan + stdout JSON；超时默认 8s、输出上限 5MB、条目上限 5000；6 个单测含真实子进程（超时用例 0.3s 内终止） |
 | W2-4 | ScanOrchestrator + catalog.rs 改造 | done | W2-2,W2-3 | 多源并发合并去重；removed 黑名单仍生效 | 2026-11-08 | - | orchestrator.rs：thread::scope 并发 + 按源顺序合并去重 + 黑名单过滤；sources() 由注册表装配内置源与插件源；catalog 改调编排器；5 个单测 + 2 个黄金测试（117 条） |
-| W2-5 | 图标提取批处理：N 次子进程 → 1 次 | pending | W2-4 | catalog.icons 基线耗时显著下降 | - | - | 当前启动最大头 |
+| W2-5 | 图标提取批处理：N 次子进程 → 1 次 | done | W2-4 | catalog.icons 基线耗时显著下降 | 2026-11-08 | - | 实测 2 个 exe：两次单进程 3.22s vs 一次进程 1.02s（3.2x）；进程数 N→1，固定开销只付一次；4 个单测（含缓存门控）+ 1 个 ignored 真实提取测试 |
 | W2-6 | 设置面板：扫描源开关 + 立即扫描 | pending | W2-4 | 可单独启停扫描源并持久化到 plugins.json | - | - | - |
 | W3-1 | SearchPlugin 契约（含 action，搜索即命令） | pending | W1-4 | 契约类型落地，文档与实现一致 | - | - | - |
 | W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | pending | W3-1 | 现有搜索行为 100% 一致 | - | - | - |

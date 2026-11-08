@@ -173,16 +173,23 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
             paths.insert(k);
             path_set.insert(p);
             let mut m = a.clone();
-            m.icon_path = icons::ensure_icon_for_exe(&app, &m.path).unwrap_or(None);
+            // 图标稍后统一批量提取（见下方 catalog.icons 段）
+            m.icon_path = None;
             apps.push(m);
         }
     }
     {
-        // 现状是「每个应用各起一个 PowerShell」，首次安装时这是启动最大头。
-        // W2 插件化扫描源时会改成批量单次进程，这里先把它单独计时以便对比。
+        // W2-5：由「每个应用各起一个提取进程」改为「一次进程处理全部待提条目」。
+        // 首次安装时这一步是启动最大头，因此单独计时以便与基线对比。
         let _span = crate::timing::span("catalog.icons");
-        for a in &mut apps {
-            a.icon_path = icons::ensure_icon_for_exe(&app, &a.path).unwrap_or(None);
+        let paths: Vec<String> = apps.iter().map(|a| a.path.clone()).collect();
+        match icons::ensure_icons_batch(&app, &paths) {
+            Ok(map) => {
+                for a in &mut apps {
+                    a.icon_path = map.get(&a.path.to_lowercase()).cloned().flatten();
+                }
+            }
+            Err(e) => eprintln!("[icons] 批量提取图标失败：{e}"),
         }
     }
     sort_by_name(&mut apps);

@@ -204,68 +204,105 @@ public static class MtIconExtractor
 }
 "#;
 
+/// 批量提取图标：**一次** PowerShell 进程处理全部待提取条目。
+///
+/// 原先是「每个应用各起一个 PowerShell」，首次安装时 100+ 个应用意味着
+/// 100+ 次进程创建（每次数百毫秒），是启动期最大的开销来源。
+/// 这里把 C# 提取器的编译/加载只做一次，然后在一个进程内循环处理全部条目。
+///
+/// 单个条目失败不影响其余条目（脚本内 `try/catch` 吞掉），
+/// 最终以「产物文件是否存在且非空」判定每个条目的结果。
 #[cfg(target_os = "windows")]
-fn extract_exe_icon_png(exe: &Path, out: &Path) -> Result<(), String> {
-    let exe_s = exe.to_string_lossy();
-    let out_s = out.to_string_lossy();
-    let exe_b64 = STANDARD.encode(exe_s.as_bytes());
-    let out_b64 = STANDARD.encode(out_s.as_bytes());
+fn extract_icons_batch(pairs: &[(String, std::path::PathBuf)]) -> Result<(), String> {
+    if pairs.is_empty() {
+        return Ok(());
+    }
+    let items: Vec<serde_json::Value> = pairs
+        .iter()
+        .map(|(exe, out)| {
+            serde_json::json!({
+                "exe": exe,
+                "out": out.to_string_lossy(),
+            })
+        })
+        .collect();
+    let payload = serde_json::to_string(&items).map_err(|e| format!("序列化提取清单失败: {e}"))?;
+
+    // 通过临时文件传清单：`-Command` 的命令行有长度上限，
+    // 100+ 条路径直接拼进去会超限
+    let payload_path = std::env::temp_dir().join(format!(
+        "mountain-icons-{}-{}.json",
+        std::process::id(),
+        crate::util::now_unix_ms()
+    ));
+    fs::write(&payload_path, payload).map_err(|e| format!("写入提取清单失败: {e}"))?;
+
+    let payload_b64 = STANDARD.encode(payload_path.to_string_lossy().as_bytes());
     let cs_b64 = STANDARD.encode(ICON_EXTRACTOR_CS.as_bytes());
     let script = format!(
         r#"
-$ErrorActionPreference = 'Stop'
-try {{
-  $exe = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{exe_b64}'))
-  $out = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{out_b64}'))
-  $cs  = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{cs_b64}'))
-  if (-not (Test-Path -LiteralPath $exe)) {{ exit 2 }}
-  $dir = Split-Path -Parent $out
-  if (-not (Test-Path -LiteralPath $dir)) {{ New-Item -ItemType Directory -Path $dir -Force | Out-Null }}
-  Add-Type -AssemblyName System.Drawing
+$ErrorActionPreference = 'Continue'
+$payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{payload_b64}'))
+$cs  = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{cs_b64}'))
+$items = @()
+try {{ $items = (Get-Content -LiteralPath $payload -Raw -Encoding UTF8 | ConvertFrom-Json) }} catch {{ exit 3 }}
+if ($null -eq $items) {{ exit 0 }}
+Add-Type -AssemblyName System.Drawing
 
-  # 快捷方式本身没有高分辨率图标，先解析到真实目标
-  if ($exe.ToLower().EndsWith('.lnk')) {{
-    try {{
-      $ws = New-Object -ComObject WScript.Shell
-      $target = $ws.CreateShortcut($exe).TargetPath
-      if ($target -and (Test-Path -LiteralPath $target)) {{ $exe = $target }}
-    }} catch {{ }}
-  }}
+# 提取器 DLL 只编译/加载一次（名称带版本，改过 C# 后旧 DLL 自动失效）
+$dll = Join-Path $env:TEMP 'mountain-icon-extractor.v3.dll'
+$loaded = $false
+if (-not (Test-Path -LiteralPath $dll)) {{
+  try {{ Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing -OutputAssembly $dll -ErrorAction SilentlyContinue }} catch {{ }}
+}}
+if (Test-Path -LiteralPath $dll) {{
+  try {{ Add-Type -Path $dll -ErrorAction SilentlyContinue; $loaded = $true }} catch {{ }}
+}}
+if (-not $loaded) {{
+  try {{ Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing -ErrorAction SilentlyContinue; $loaded = $true }} catch {{ }}
+}}
 
-  # 优先高分辨率（256×256）；C# 编译结果缓存成 DLL，避免每个应用都编译一次
-  # DLL 名带提取器版本：改过 C# 后旧 DLL 自动失效重新编译
-  $saved = $false
-  $dll = Join-Path $env:TEMP 'mountain-icon-extractor.v3.dll'
-  $loaded = $false
-  if (-not (Test-Path -LiteralPath $dll)) {{
-    try {{ Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing -OutputAssembly $dll -ErrorAction Stop }} catch {{ }}
-  }}
-  if (Test-Path -LiteralPath $dll) {{
-    try {{ Add-Type -Path $dll -ErrorAction Stop; $loaded = $true }} catch {{ }}
-  }}
-  if (-not $loaded) {{
-    try {{ Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing -ErrorAction Stop; $loaded = $true }} catch {{ }}
-  }}
-  if ($loaded) {{
-    try {{ $saved = ([MtIconExtractor]::SaveBest($exe, $out) -eq 1) }} catch {{ $saved = $false }}
-  }}
+foreach ($it in $items) {{
+  try {{
+    $exe = [string]$it.exe
+    $out = [string]$it.out
+    if (-not (Test-Path -LiteralPath $exe)) {{ continue }}
+    $dir = Split-Path -Parent $out
+    if (-not (Test-Path -LiteralPath $dir)) {{ New-Item -ItemType Directory -Path $dir -Force | Out-Null }}
 
-  # 回退：系统关联图标（仅 32×32，但保证有图）
-  if (-not $saved) {{
-    $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
-    if ($null -eq $icon) {{ exit 1 }}
-    $bmp = $null
-    try {{
-      $bmp = $icon.ToBitmap()
-      $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
-    }} finally {{
-      if ($null -ne $bmp) {{ $bmp.Dispose() }}
-      $icon.Dispose()
+    # 快捷方式本身没有高分辨率图标，先解析到真实目标
+    if ($exe.ToLower().EndsWith('.lnk')) {{
+      try {{
+        $ws = New-Object -ComObject WScript.Shell
+        $target = $ws.CreateShortcut($exe).TargetPath
+        if ($target -and (Test-Path -LiteralPath $target)) {{ $exe = $target }}
+      }} catch {{ }}
     }}
-  }}
-}} catch {{ exit 3 }}
+
+    $saved = $false
+    if ($loaded) {{
+      try {{ $saved = ([MtIconExtractor]::SaveBest($exe, $out) -eq 1) }} catch {{ $saved = $false }}
+    }}
+
+    # 回退：系统关联图标（仅 32×32，但保证有图）
+    if (-not $saved) {{
+      $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
+      if ($null -ne $icon) {{
+        $bmp = $null
+        try {{
+          $bmp = $icon.ToBitmap()
+          $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
+        }} finally {{
+          if ($null -ne $bmp) {{ $bmp.Dispose() }}
+          $icon.Dispose()
+        }}
+      }}
+    }}
+  }} catch {{ }}
+}}
 "#
     );
+
     // 不要用 -NonInteractive：在部分环境下会妨碍 System.Drawing / GDI+ 初始化，导致永远提不出图标
     let mut ps = std::process::Command::new("powershell");
     hide_console_for_child(&mut ps);
@@ -278,49 +315,116 @@ try {{
             &script,
         ])
         .output()
-        .map_err(|e| format!("图标提取启动失败: {e}"))?;
+        .map_err(|e| format!("图标提取启动失败: {e}"));
+
+    let _ = fs::remove_file(&payload_path);
+    let output = output?;
     if !output.status.success() {
-        return Err(format!("图标提取失败 (code {:?})", output.status.code()));
+        return Err(format!(
+            "批量图标提取失败 (code {:?})",
+            output.status.code()
+        ));
     }
     Ok(())
 }
 
 #[cfg(not(target_os = "windows"))]
-fn extract_exe_icon_png(_exe: &Path, _out: &Path) -> Result<(), String> {
+fn extract_icons_batch(_pairs: &[(String, std::path::PathBuf)]) -> Result<(), String> {
     Err("仅 Windows 支持图标缓存".into())
 }
 
-/// 返回绝对路径字符串，供前端 `convertFileSrc` 使用；失败则 `Ok(None)`。
-pub fn ensure_icon_for_exe(app: &tauri::AppHandle, exe_path: &str) -> Result<Option<String>, String> {
-    let p = Path::new(exe_path.trim());
-    if !p.is_file() {
-        return Ok(None);
+/// 缓存文件是否需要（重新）提取
+fn needs_extract(out: &Path) -> bool {
+    if !out.exists() {
+        return true;
     }
+    if out.metadata().map(|m| m.len() == 0).unwrap_or(true) {
+        return true;
+    }
+    // 早期回退路径产出的小尺寸缓存（32×32）也重提：算法已支持逐级回退
+    !png_dimensions_at_least(out, 64)
+}
+
+fn cached_icon_path(out: &Path) -> Option<String> {
+    if out.exists() && out.metadata().map(|m| m.len() > 0).unwrap_or(false) {
+        let abs = out.canonicalize().unwrap_or_else(|_| out.to_path_buf());
+        Some(abs.to_string_lossy().to_string())
+    } else {
+        None
+    }
+}
+
+/// 批量确保图标存在，返回 `小写 exe 路径 → 缓存文件绝对路径`（提不出的为 None）。
+pub fn ensure_icons_batch(
+    app: &tauri::AppHandle,
+    exe_paths: &[String],
+) -> Result<std::collections::HashMap<String, Option<String>>, String> {
+    use std::collections::HashMap;
+
+    let mut result: HashMap<String, Option<String>> = HashMap::new();
+    if exe_paths.is_empty() {
+        return Ok(result);
+    }
+
     #[cfg(not(target_os = "windows"))]
     {
         let _ = app;
-        return Ok(None);
+        for exe in exe_paths {
+            result.insert(exe.to_lowercase(), None);
+        }
+        return Ok(result);
     }
+
     #[cfg(target_os = "windows")]
     {
         let dir = paths::icons_dir(app)?;
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let fname = exe_icon_cache_name(exe_path);
-        let out = dir.join(fname);
-        let need_extract = !out.exists()
-            || out.metadata().map(|m| m.len() == 0).unwrap_or(true)
-            // 早期回退路径产出的小尺寸缓存（32×32）也重提：算法已支持逐级回退
-            || (out.exists() && !png_dimensions_at_least(&out, 64));
-        if need_extract {
-            let _ = extract_exe_icon_png(p, &out);
+
+        // 同一路径去重，避免重复提取
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut todo: Vec<(String, std::path::PathBuf)> = Vec::new();
+        for exe in exe_paths {
+            let trimmed = exe.trim();
+            let key = trimmed.to_lowercase();
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            if !Path::new(trimmed).is_file() {
+                result.insert(key, None);
+                continue;
+            }
+            let out = dir.join(exe_icon_cache_name(trimmed));
+            if needs_extract(&out) {
+                todo.push((trimmed.to_string(), out));
+                result.insert(key, None); // 先占位，提取后再覆盖
+            } else {
+                result.insert(key, cached_icon_path(&out));
+            }
         }
-        if out.exists() && out.metadata().map(|m| m.len() > 0).unwrap_or(false) {
-            let abs = out.canonicalize().unwrap_or_else(|_| out.clone());
-            Ok(Some(abs.to_string_lossy().to_string()))
-        } else {
-            Ok(None)
+
+        if todo.is_empty() {
+            return Ok(result);
         }
+
+        // 单次进程处理全部待提条目；个别失败不影响其余
+        if let Err(e) = extract_icons_batch(&todo) {
+            eprintln!("[icons] 批量提取失败：{e}");
+        }
+        for (exe, out) in todo {
+            result.insert(exe.to_lowercase(), cached_icon_path(&out));
+        }
+        Ok(result)
     }
+}
+
+/// 返回绝对路径字符串，供前端 `convertFileSrc` 使用；失败则 `Ok(None)`。
+pub fn ensure_icon_for_exe(app: &tauri::AppHandle, exe_path: &str) -> Result<Option<String>, String> {
+    let trimmed = exe_path.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let map = ensure_icons_batch(app, &[trimmed.to_string()])?;
+    Ok(map.get(&trimmed.to_lowercase()).cloned().flatten())
 }
 
 /// 供前端在 `convertFileSrc`（asset 协议）加载失败时回退，避免列表无图。
@@ -347,4 +451,118 @@ pub fn read_icon_data_url(app: tauri::AppHandle, path: String) -> Result<Option<
     }
     let b64 = STANDARD.encode(&bytes);
     Ok(Some(format!("data:image/png;base64,{b64}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::{Path, PathBuf};
+
+    fn tmp(tag: &str) -> PathBuf {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let d = std::env::temp_dir().join(format!("mt-icon-{tag}-{}-{stamp}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// 造一个只含合法 PNG 头的文件（`png_dimensions_at_least` 只读前 24 字节）
+    fn fake_png(path: &Path, w: u32, h: u32) {
+        let mut b = Vec::new();
+        b.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+        b.extend_from_slice(&13u32.to_be_bytes());
+        b.extend_from_slice(b"IHDR");
+        b.extend_from_slice(&w.to_be_bytes());
+        b.extend_from_slice(&h.to_be_bytes());
+        fs::write(path, b).unwrap();
+    }
+
+    #[test]
+    fn cache_gating_decides_who_needs_extraction() {
+        let d = tmp("gate");
+
+        assert!(needs_extract(&d.join("missing.png")), "缺失应需提取");
+
+        let empty = d.join("empty.png");
+        fs::write(&empty, b"").unwrap();
+        assert!(needs_extract(&empty), "空文件应需提取");
+
+        let small = d.join("small.png");
+        fake_png(&small, 32, 32);
+        assert!(needs_extract(&small), "32×32 旧缓存应重提");
+
+        let big = d.join("big.png");
+        fake_png(&big, 256, 256);
+        assert!(!needs_extract(&big), "256×256 应命中缓存");
+        assert!(cached_icon_path(&big).is_some());
+
+        fs::remove_dir_all(&d).ok();
+    }
+
+    /// 真实批量提取：一次进程处理多个 exe。
+    /// 运行：`cargo test --lib batch_extracts_real_icons -- --ignored --nocapture`
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore = "会真实调用系统图标提取，手动运行"]
+    fn batch_extracts_real_icons() {
+        let d = tmp("real");
+        let targets = [
+            "C:\\Windows\\System32\\notepad.exe",
+            "C:\\Windows\\System32\\mspaint.exe",
+            "C:\\Windows\\System32\\calc.exe",
+        ];
+        let pairs: Vec<(String, PathBuf)> = targets
+            .iter()
+            .filter(|p| Path::new(p).is_file())
+            .map(|p| {
+                let name = Path::new(p)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("icon");
+                (p.to_string(), d.join(format!("{name}.png")))
+            })
+            .collect();
+        assert!(!pairs.is_empty(), "找不到用于测试的系统 exe");
+
+        let started = std::time::Instant::now();
+        extract_icons_batch(&pairs).expect("批量提取失败");
+        let spent = started.elapsed();
+
+        for (exe, out) in &pairs {
+            let ok = out.exists() && out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+            eprintln!(
+                "[icons] {} → {}（{}）",
+                exe,
+                if ok { "OK" } else { "FAIL" },
+                out.display()
+            );
+            assert!(ok, "未产出图标：{exe}");
+        }
+        eprintln!(
+            "[icons] 一次进程处理 {} 个 exe，耗时 {:?}",
+            pairs.len(),
+            spent
+        );
+
+        // A/B 量化「固定开销只付一次」：两次单条（等价于旧的逐应用实现）
+        // vs 一次两条。只打印，不做断言（依赖机器性能）。
+        if pairs.len() >= 2 {
+            let t = std::time::Instant::now();
+            for p in pairs.iter().take(2) {
+                extract_icons_batch(std::slice::from_ref(p)).expect("单条提取失败");
+            }
+            let sequential = t.elapsed();
+
+            let t = std::time::Instant::now();
+            extract_icons_batch(&pairs[..2]).expect("批量提取失败");
+            let batched = t.elapsed();
+
+            eprintln!(
+                "[icons] 2 个 exe：两次单条进程 {sequential:?} vs 一次进程 {batched:?}（固定开销摊销）"
+            );
+        }
+        fs::remove_dir_all(&d).ok();
+    }
 }
