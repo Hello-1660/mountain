@@ -19,7 +19,7 @@
  * ===================================================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* ---------- 窗口底层：零背景色 ----------------------------------
    * 桌面壁纸直接透出，只叠一层轻磨砂。
@@ -36,23 +36,25 @@
   --window-blend-mode: normal;
 
   /* ---------- 表面：以白为主、极低不透明度；靠 blur 与高光成形 ---------- */
-  --bg-surface: rgba(255, 255, 255, 0.055);
-  --bg-panel: rgba(255, 255, 255, 0.045);
-  --bg-raise: rgba(255, 255, 255, 0.085);
-  --bg-inset: rgba(255, 255, 255, 0.03);
-  --bg-hover: rgba(255, 255, 255, 0.1);
-  --bg-active: rgba(255, 255, 255, 0.16);
+  --bg-surface: rgba(255, 255, 255, 0.44);
+  --bg-panel: rgba(255, 255, 255, 0.4);
+  --bg-raise: rgba(255, 255, 255, 0.56);
+  --bg-inset: rgba(255, 255, 255, 0.3);
+  --bg-hover: rgba(255, 255, 255, 0.62);
+  --bg-active: rgba(255, 255, 255, 0.72);
 
   /* ---------- 描边：白色系，比原稿更亮一档，模拟玻璃边缘 ---------- */
-  --line-hair: rgba(255, 255, 255, 0.1);
-  --line: rgba(255, 255, 255, 0.16);
-  --line-strong: rgba(255, 255, 255, 0.28);
+  --line-hair: rgba(11, 16, 24, 0.08);
+  --line: rgba(11, 16, 24, 0.13);
+  --line-strong: rgba(11, 16, 24, 0.22);
 
-  /* ---------- 文字：整体提亮，保证玻璃上的对比度 ---------- */
-  --text-1: #ffffff;
-  --text-2: rgba(255, 255, 255, 0.88);
-  --text-3: rgba(255, 255, 255, 0.64);
-  --text-4: rgba(255, 255, 255, 0.44);
+  /* ---------- 文字：黑色系 ----------
+   * 黑字落在透明深色壁纸上会看不见，因此下面把面板底同步提亮成
+   * "浅玻璃"，让文字始终落在浅色承托面上；窗口底层仍然零背景色。 */
+  --text-1: #0b1018;
+  --text-2: rgba(11, 16, 24, 0.9);
+  --text-3: rgba(11, 16, 24, 0.66);
+  --text-4: rgba(11, 16, 24, 0.48);
 
   /* ---------- 强调色：冰蓝 + 极光青 ---------- */
   --accent: #b7d0ff;
@@ -77,7 +79,7 @@
   /* ---------- 标题栏：透明浮条，让背景透上来 ---------- */
   --titlebar-bg: transparent;
   --titlebar-border: transparent;
-  --titlebar-fg: rgba(255, 255, 255, 0.5);
+  --titlebar-fg: rgba(11, 16, 24, 0.62);
   --titlebar-hover-bg: rgba(255, 255, 255, 0.1);
 
   /* ---------- 环境层：全部关闭，避免任何额外颜色 ---------- */
@@ -134,7 +136,7 @@
         rgba(255, 255, 255, 0.05) 100%
       )
       no-repeat,
-    transparent;
+    rgba(255, 255, 255, 0.34);
 }
 
 .lib-top {
@@ -147,7 +149,7 @@
         rgba(255, 255, 255, 0.08) 100%
       )
       no-repeat,
-    transparent;
+    rgba(255, 255, 255, 0.38);
 }
 
 /* =====================================================================
@@ -213,7 +215,7 @@
   backdrop-filter: blur(22px) saturate(125%);
   -webkit-backdrop-filter: blur(22px) saturate(125%);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(14, 20, 32, 0.58);
+  background: rgba(250, 252, 255, 0.72);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
     inset 0 0 0 1px rgba(255, 255, 255, 0.05),
@@ -299,11 +301,7 @@
  * ===================================================================== */
 
 .lib-nav-indicator {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.85),
-    rgba(183, 208, 255, 0.65)
-  );
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent-deep));
   box-shadow: 0 0 12px rgba(183, 208, 255, 0.55);
   border-radius: var(--r-pill);
   width: 3px;
@@ -311,7 +309,7 @@
 
 .lib-divider,
 .dock-divider {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(11, 16, 24, 0.12);
 }
 
 /* =====================================================================
@@ -328,4 +326,18 @@
 
 .lib-titlebar-btn {
   border-radius: var(--r-pill);
+}
+
+/* dock 按用户要求保持纯透明、没有浅色承托面，
+   黑字会看不见 —— 用 CSS 变量继承在这里局部恢复浅色文字。 */
+.dock-shell {
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.68);
+  --text-4: rgba(255, 255, 255, 0.48);
+}
+
+/* dock 无浅色承托面：局部恢复浅色分隔线 */
+.dock-divider {
+  background: rgba(255, 255, 255, 0.22) !important;
 }

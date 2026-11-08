@@ -16,7 +16,7 @@
  * ===================================================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* ---------- 窗口背景：雾面 ----------
    * 不引入底色，靠 blur + 一层中性雾白色罩把桌面"打散"。 */
@@ -39,23 +39,23 @@
   --ambient-grain: 0;
 
   /* ---------- 表面：比液态玻璃实一档，仍是半透明 ---------- */
-  --bg-surface: rgba(255, 255, 255, 0.1);
-  --bg-panel: rgba(255, 255, 255, 0.085);
-  --bg-raise: rgba(255, 255, 255, 0.13);
-  --bg-inset: rgba(255, 255, 255, 0.05);
-  --bg-hover: rgba(255, 255, 255, 0.14);
-  --bg-active: rgba(255, 255, 255, 0.19);
+  --bg-surface: rgba(255, 255, 255, 0.5);
+  --bg-panel: rgba(255, 255, 255, 0.46);
+  --bg-raise: rgba(255, 255, 255, 0.6);
+  --bg-inset: rgba(255, 255, 255, 0.34);
+  --bg-hover: rgba(255, 255, 255, 0.66);
+  --bg-active: rgba(255, 255, 255, 0.76);
 
   /* ---------- 描边：柔、低对比 ---------- */
-  --line-hair: rgba(255, 255, 255, 0.08);
-  --line: rgba(255, 255, 255, 0.13);
-  --line-strong: rgba(255, 255, 255, 0.22);
+  --line-hair: rgba(11, 16, 24, 0.08);
+  --line: rgba(11, 16, 24, 0.12);
+  --line-strong: rgba(11, 16, 24, 0.2);
 
   /* ---------- 文字 ---------- */
-  --text-1: #ffffff;
-  --text-2: rgba(255, 255, 255, 0.9);
-  --text-3: rgba(255, 255, 255, 0.68);
-  --text-4: rgba(255, 255, 255, 0.48);
+  --text-1: #0b1018;
+  --text-2: rgba(11, 16, 24, 0.9);
+  --text-3: rgba(11, 16, 24, 0.66);
+  --text-4: rgba(11, 16, 24, 0.48);
 
   /* ---------- 强调：中性冷灰蓝，不抢眼 ---------- */
   --accent: #cddcf2;
@@ -84,7 +84,7 @@
 
   --titlebar-bg: transparent;
   --titlebar-border: transparent;
-  --titlebar-fg: rgba(255, 255, 255, 0.55);
+  --titlebar-fg: rgba(11, 16, 24, 0.62);
   --titlebar-hover-bg: rgba(255, 255, 255, 0.12);
 }
 
@@ -103,11 +103,11 @@
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.4);
 }
 
 .lib-top {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.44);
 }
 
 /* 交互：柔和提亮，不做内缩、不做镜面 */
@@ -135,7 +135,7 @@
   backdrop-filter: blur(30px) saturate(110%);
   -webkit-backdrop-filter: blur(30px) saturate(110%);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(228, 234, 246, 0.12);
+  background: rgba(250, 252, 255, 0.76);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
 }
 
@@ -189,4 +189,18 @@
 .dock-tile.launching::before {
   inset: 0;
   border-width: 1px;
+}
+
+/* dock 按用户要求保持纯透明、没有浅色承托面，
+   黑字会看不见 —— 用 CSS 变量继承在这里局部恢复浅色文字。 */
+.dock-shell {
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.68);
+  --text-4: rgba(255, 255, 255, 0.48);
+}
+
+/* dock 无浅色承托面：局部恢复浅色分隔线 */
+.dock-divider {
+  background: rgba(255, 255, 255, 0.22) !important;
 }
