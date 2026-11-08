@@ -80,6 +80,12 @@ pub async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
             .map_err(|e| e.to_string())?
     };
 
+    // 运行时兜底：窗口配置是编译期嵌入二进制的，旧二进制可能仍带系统装饰，
+    // 会与自绘标题栏叠成两条。这里每次显示都强制关一次，与 tauri.conf.json
+    // 里的 decorations:false 互为保险（重复调用是幂等的）。
+    w.set_decorations(false)
+        .map_err(|e| format!("关闭系统装饰失败: {e}"))?;
+
     w.show().map_err(|e| e.to_string())?;
     let _ = w.unminimize();
     w.set_focus().map_err(|e| e.to_string())?;

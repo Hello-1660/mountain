@@ -12,6 +12,7 @@
  * 也可以做成一条与面板同材质的实心条。
  */
 
+import { useEffect, useMemo } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const ICON_STROKE = {
@@ -23,7 +24,15 @@ const ICON_STROKE = {
 };
 
 export default function TitleBar({ title = "全部应用" }: { title?: string }) {
-  const win = getCurrentWindow();
+  const win = useMemo(() => getCurrentWindow(), []);
+
+  // 与后端 show_library_window 里的 set_decorations(false) 互为保险：
+  // 即便窗口是从其它路径显示的，也确保系统标题栏不会与自绘栏叠在一起。
+  useEffect(() => {
+    void win.setDecorations(false).catch((e: unknown) => {
+      console.warn("[titlebar] 关闭系统装饰失败：", String(e));
+    });
+  }, [win]);
 
   return (
     <div
