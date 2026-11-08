@@ -89,6 +89,9 @@ pub fn run() {
                 platform::disable_dock_activation(app.handle());
                 tray::setup_tray(app.handle())?;
             }
+            // dock 窗口配置为 visible:false，等前端皮肤就绪后由 frontend_ready 显示；
+            // 这里挂 1.5s 兜底，防止前端异常导致窗口永远不出现。
+            windows::arm_dock_fallback(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -107,6 +110,7 @@ pub fn run() {
             picker::pick_executable,
             picker::pick_executables,
             windows::show_library_window,
+            windows::frontend_ready,
             windows::window_action,
             windows::set_window_backdrop,
             usage::load_usage_snapshot,

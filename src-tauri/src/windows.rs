@@ -1,6 +1,108 @@
 //! 窗口相关的命令：便捷栏尺寸自适应、库窗口显示。
+//!
+//! 显示时机：窗口默认隐藏，前端把皮肤样式真正注入 DOM 后才发
+//! `frontend_ready`，此时才 show —— 避免启动时闪一下默认外观。
+//! 若前端异常没发信号，`spawn_show_fallback` 会在 1.5s 后强制显示，
+//! 保证窗口永远不会"打不开"。
+
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 use tauri::Manager;
+
+/// 已经完成首帧皮肤注入的窗口 label
+fn ready_set() -> &'static Mutex<HashSet<String>> {
+    static CELL: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// 用户已经请求显示、但还在等前端就绪的窗口 label
+fn pending_set() -> &'static Mutex<HashSet<String>> {
+    static CELL: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn mark_ready(label: &str) {
+    match ready_set().lock() {
+        Ok(mut g) => { g.insert(label.to_string()); }
+        Err(p) => { p.into_inner().insert(label.to_string()); }
+    }
+}
+
+fn clear_ready(label: &str) {
+    match ready_set().lock() {
+        Ok(mut g) => { g.remove(label); }
+        Err(p) => { p.into_inner().remove(label); }
+    }
+}
+
+fn is_ready(label: &str) -> bool {
+    match ready_set().lock() {
+        Ok(g) => g.contains(label),
+        Err(p) => p.into_inner().contains(label),
+    }
+}
+
+fn set_pending(label: &str) {
+    match pending_set().lock() {
+        Ok(mut g) => { g.insert(label.to_string()); }
+        Err(p) => { p.into_inner().insert(label.to_string()); }
+    }
+}
+
+/// 取走待显示意图（返回 true 表示确实有待处理的请求）
+fn take_pending(label: &str) -> bool {
+    match pending_set().lock() {
+        Ok(mut g) => g.remove(label),
+        Err(p) => p.into_inner().remove(label),
+    }
+}
+
+/// 兜底：万一前端 JS 报错没发就绪信号，延时强制显示窗口。
+/// 只是可能闪一下，总比窗口永远不出现好。
+fn spawn_show_fallback(app: tauri::AppHandle, label: &'static str, delay_ms: u64) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(delay_ms));
+        if let Some(w) = app.get_webview_window(label) {
+            if !is_ready(label) || take_pending(label) {
+                let _ = w.show();
+            }
+        }
+    });
+}
+
+/// 前端首帧皮肤注入完成后调用：标记就绪，并在需要时显示窗口。
+///
+/// dock 在启动时就该显示；library 只在用户已经请求打开（pending）时才显示，
+/// 否则会违反"按快捷键才弹出"的行为。
+#[tauri::command]
+pub fn frontend_ready(app: tauri::AppHandle, label: String) -> Result<(), String> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Err("窗口 label 为空".into());
+    }
+    let should_show = label == "dock" || take_pending(label);
+    mark_ready(label);
+
+    let w = app
+        .get_webview_window(label)
+        .ok_or_else(|| format!("找不到窗口：{label}"))?;
+    if should_show {
+        w.show().map_err(|e| e.to_string())?;
+        // dock 是常驻最底层、不抢焦点的窗口（platform::disable_dock_activation），
+        // 只有 library 才需要主动聚焦
+        if label == "library" {
+            w.set_focus().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// 启动时给 dock 挂兜底显示（dock 窗口在配置里是 visible:false）
+pub fn arm_dock_fallback(app: tauri::AppHandle) {
+    spawn_show_fallback(app, "dock", 1500);
+}
 
 /// dock 窗口固定高度（px）。几何精算值：
 /// 磁贴 74 + hover 放大 1.28×（94.72）+ 上移 5 + items 底留 8 = 111.72
@@ -74,6 +176,8 @@ pub async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
             .iter()
             .find(|c| c.label.as_str() == "library")
             .ok_or_else(|| "配置中缺少 label 为 library 的窗口".to_string())?;
+        // 新建窗口 = 新的 WebView，旧的 ready 标记失效，必须重新等就绪
+        clear_ready("library");
         tauri::WebviewWindowBuilder::from_config(&app, conf)
             .map_err(|e| e.to_string())?
             .build()
@@ -86,9 +190,15 @@ pub async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
     w.set_decorations(false)
         .map_err(|e| format!("关闭系统装饰失败: {e}"))?;
 
-    w.show().map_err(|e| e.to_string())?;
-    let _ = w.unminimize();
-    w.set_focus().map_err(|e| e.to_string())?;
+    if is_ready("library") {
+        w.show().map_err(|e| e.to_string())?;
+        let _ = w.unminimize();
+        w.set_focus().map_err(|e| e.to_string())?;
+    } else {
+        // 还没注入皮肤：先记下意图，等 frontend_ready 再显示
+        set_pending("library");
+        spawn_show_fallback(app.clone(), "library", 1500);
+    }
     Ok(())
 }
 

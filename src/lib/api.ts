@@ -192,6 +192,11 @@ export function systemAction(kind: string): Promise<void> {
   return invoke("system_action", { kind });
 }
 
+/** 前端首帧皮肤已注入，通知后端可以显示窗口了 */
+export function frontendReady(label: string): Promise<void> {
+  return invoke("frontend_ready", { label });
+}
+
 /* ---------------- 自绘标题栏 ---------------- */
 
 /** 设置库窗口的 OS 级背景材质：acrylic（亚克力磨砂）/ mica / none */

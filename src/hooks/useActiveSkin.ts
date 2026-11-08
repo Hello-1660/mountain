@@ -8,13 +8,14 @@
  * 不执行任何插件 JS（皮肤是 L0），因此没有权限问题。
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import {
   listSkins,
+  frontendReady,
   loadStore,
   readSkinCss,
   setWindowBackdrop,
@@ -71,6 +72,18 @@ async function applyBackdrop(css: string | null): Promise<void> {
   }
 }
 
+/** 首帧皮肤处理完毕后通知后端显示窗口；整个 WebView 生命周期只发一次 */
+function useFrontendReady() {
+  const sent = useRef(false);
+  return useCallback(() => {
+    if (sent.current) return;
+    sent.current = true;
+    void frontendReady(currentWindowLabel()).catch((e: unknown) => {
+      console.warn("[skin] 就绪信号发送失败：", String(e));
+    });
+  }, []);
+}
+
 function clearInjected(): void {
   document
     .querySelectorAll(`style[${STYLE_ATTR}]`)
@@ -84,6 +97,7 @@ export function useActiveSkin(): void {
    * 三者不能混，否则启动时第一次 effect 会把预注入样式清掉，闪烁照旧。
    */
   const [skinId, setSkinId] = useState<string | null | undefined>(undefined);
+  const notifyReady = useFrontendReady();
 
   /* 1) 读当前皮肤设置，并跟随 store 变更 */
   useEffect(() => {
@@ -114,6 +128,7 @@ export function useActiveSkin(): void {
       clearInjected();
       writeSkinCache(null); // 切回内置：必须清掉，否则下次启动反而会闪旧皮肤
       void applyBackdrop(null);
+      notifyReady();
       return;
     }
 
@@ -128,6 +143,7 @@ export function useActiveSkin(): void {
           clearInjected();
           writeSkinCache(null);
           if (meta?.error) console.warn(`[skin] ${meta.name} 不可用：${meta.error}`);
+          notifyReady();
           return;
         }
         if (!meta.scopes.includes(currentWindowLabel())) {
@@ -135,6 +151,7 @@ export function useActiveSkin(): void {
           // 因为另一个窗口可能仍需要它（两个 WebView 共享 localStorage）。
           clearInjected();
           void applyBackdrop(null);
+          notifyReady();
           return;
         }
 
@@ -143,6 +160,7 @@ export function useActiveSkin(): void {
         if (!css.trim()) {
           clearInjected();
           writeSkinCache(null);
+          notifyReady();
           return;
         }
         // 先写缓存再换样式：即便本次进程立刻退出，下次启动也有首帧样式。
@@ -154,10 +172,13 @@ export function useActiveSkin(): void {
         el.setAttribute(STYLE_ATTR, skinId);
         el.textContent = css;
         document.head.appendChild(el);
+        // 样式已在 DOM 中，此刻显示窗口的首帧就带皮肤
+        notifyReady();
       } catch (e) {
         clearInjected();
         writeSkinCache(null);
         console.warn("[skin] 加载皮肤失败：", String(e));
+        notifyReady(); // 失败也要让窗口出现，不能卡死
       }
     })();
 

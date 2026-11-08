@@ -134,7 +134,8 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
   Windows 11 22H2 以下不支持时静默降级，CSS 磨砂仍然有效。
 
   **首帧**：皮肤 CSS 缓存进 localStorage，由 `index.html` 的内联同步脚本
-  在首次 paint 前预注入，避免启动时闪一下默认外观（详见示例 README）。
+  在首次 paint 前预注入；两个窗口默认隐藏，前端皮肤注入完成后发
+  `frontend_ready` 才由后端 show（带 1.5s 兜底）。详见示例 README。
 
   **颜色混合**：`--window-frost` 接受完整滤镜链（`saturate` / `hue-rotate` /
   `sepia` / `brightness` / `contrast` / `grayscale`），这是唯一能与窗口背后
