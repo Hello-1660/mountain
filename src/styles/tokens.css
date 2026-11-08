@@ -65,6 +65,9 @@
   --ambient-sheen: rgba(190, 214, 255, 0.09);
   --ambient-grain: 0.34;
   --ambient-vignette: rgba(5, 7, 12, 0.38);
+  --ambient-vignette-top: rgba(6, 8, 13, 0.22);
+  --ambient-sheen-soft: rgba(255, 255, 255, 0.05);
+  --ambient-logo: #a8baff;
   --ambient-blob-blur: 54px;
   /* 磨砂：窗口透明时，这一层负责把桌面/壁纸模糊掉。
      默认 none —— blur(0px) 仍会创建合成层，白白吃 GPU。
@@ -308,7 +311,7 @@ button:disabled {
   background: linear-gradient(
     100deg,
     transparent,
-    rgba(255, 255, 255, 0.05) 45%,
+    var(--ambient-sheen-soft) 45%,
     var(--ambient-sheen) 52%,
     transparent
   );
@@ -334,14 +337,14 @@ button:disabled {
       transparent 24%,
       var(--ambient-vignette) 80%
     ),
-    linear-gradient(180deg, rgba(6, 8, 13, 0.22), transparent 34%);
+    linear-gradient(180deg, var(--ambient-vignette-top), transparent 34%);
 }
 
 .app-bg__logo {
   position: absolute;
   right: -30px;
   bottom: -24px;
-  color: #a8baff;
+  color: var(--ambient-logo);
   opacity: 0.26;
 }
 
@@ -383,11 +386,13 @@ button:disabled {
 @keyframes pulse-ring {
   0% {
     opacity: 0.9;
-    transform: scale(0.85);
+    transform: scale(0.9);
   }
   100% {
     opacity: 0;
-    transform: scale(1.8);
+    /* dock 窗口高仅 136px，磁贴 74px；1.8 倍会扩到 ~133px 被窗口裁掉。
+       1.18 倍约 87px，完整落在窗口内。 */
+    transform: scale(1.18);
   }
 }
 

@@ -21,12 +21,12 @@
 :root {
   color-scheme: dark;
 
-  /* ---------- 窗口底色：半透明 + 磨砂，让桌面壁纸透上来但看不清 ----------
-   * 注意 body 与 .app-bg 会各用一次 --bg-void，两层叠加后约 0.66 不透明度，
-   * 所以这里取 0.42 而不是直接用最终想要的值。 */
-  --bg-void: rgba(6, 10, 20, 0.42);
-  --window-frost: blur(30px) saturate(150%);
-  --window-frost-tint: rgba(180, 210, 255, 0.045);
+  /* ---------- 窗口底层：零背景色 ----------------------------------
+   * 桌面壁纸直接透出，只叠一层轻微磨砂（12px，不带提饱和/提亮），
+   * 不再有任何底色、色罩或光斑。 */
+  --bg-void: transparent;
+  --window-frost: blur(12px);
+  --window-frost-tint: transparent;
 
   /* ---------- 表面：以白为主、极低不透明度；靠 blur 与高光成形 ---------- */
   --bg-surface: rgba(255, 255, 255, 0.055);
@@ -73,11 +73,16 @@
   --titlebar-fg: rgba(255, 255, 255, 0.5);
   --titlebar-hover-bg: rgba(255, 255, 255, 0.1);
 
-  /* ---------- 环境背景：换成冷色极光，玻璃才有东西可折射 ---------- */
-  --ambient-1: rgba(120, 170, 255, 0.5);
-  --ambient-2: rgba(120, 240, 225, 0.4);
-  --ambient-3: rgba(90, 140, 255, 0.34);
-  --ambient-sheen: rgba(200, 230, 255, 0.1);
+  /* ---------- 环境层：全部关闭，避免任何额外颜色 ---------- */
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --ambient-3: transparent;
+  --ambient-sheen: transparent;
+  --ambient-sheen-soft: transparent;
+  --ambient-vignette: transparent;
+  --ambient-vignette-top: transparent;
+  --ambient-logo: transparent;
+  --ambient-grain: 0;
 
   /* ---------- 阴影：外阴影压深 + 内高光，这是玻璃质感的关键一笔 ---------- */
   --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.28);
@@ -99,8 +104,8 @@
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  backdrop-filter: blur(30px) saturate(190%) brightness(1.07);
-  -webkit-backdrop-filter: blur(30px) saturate(190%) brightness(1.07);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
@@ -108,33 +113,34 @@
     0 18px 46px rgba(0, 0, 0, 0.46);
 }
 
-/* 三块面板的底：一道斜向渐变让"玻璃厚度"有方向感 */
+/* 面板：不再压任何深色底，只靠 backdrop-filter 磨砂 + 极淡白色高光成形。
+   斜向渐变保留"玻璃厚度"的方向感，但不引入颜色。 */
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
   background:
     linear-gradient(
         158deg,
-        rgba(255, 255, 255, 0.12) 0%,
-        rgba(255, 255, 255, 0.03) 38%,
-        rgba(255, 255, 255, 0.015) 62%,
-        rgba(255, 255, 255, 0.07) 100%
+        rgba(255, 255, 255, 0.09) 0%,
+        rgba(255, 255, 255, 0.02) 38%,
+        transparent 62%,
+        rgba(255, 255, 255, 0.05) 100%
       )
       no-repeat,
-    rgba(8, 12, 22, 0.26);
+    transparent;
 }
 
 .lib-top {
   background:
     linear-gradient(
         104deg,
-        rgba(255, 255, 255, 0.13) 0%,
-        rgba(255, 255, 255, 0.04) 44%,
-        rgba(183, 208, 255, 0.06) 52%,
-        rgba(255, 255, 255, 0.11) 100%
+        rgba(255, 255, 255, 0.1) 0%,
+        rgba(255, 255, 255, 0.03) 44%,
+        transparent 52%,
+        rgba(255, 255, 255, 0.08) 100%
       )
       no-repeat,
-    rgba(8, 12, 22, 0.3);
+    transparent;
 }
 
 /* =====================================================================
@@ -196,10 +202,9 @@
 
 .lib-popover,
 .lib-menu,
-.lib-modal,
-.dock-strip {
-  backdrop-filter: blur(36px) saturate(210%) brightness(1.12);
-  -webkit-backdrop-filter: blur(36px) saturate(210%) brightness(1.12);
+.lib-modal {
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(14, 20, 32, 0.58);
   box-shadow:
@@ -241,21 +246,45 @@
  * 窗口只有 400×136，一层 blur 足够
  * ===================================================================== */
 
+/* dock：纯透明，不留背景、边框、圆角或任何阴影 —— 图标直接浮在桌面上 */
 .dock-strip {
-  border-radius: var(--r-xl);
-  padding: 6px;
+  padding: 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 
 .dock-tile {
   transition:
     transform 160ms var(--e-spring, var(--e-out)),
     box-shadow var(--t2) var(--e-out);
+  box-shadow: none;
 }
 
-.dock-tile:hover {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 10px 22px rgba(0, 0, 0, 0.4);
+.dock-tile:hover,
+.dock-tile:focus-visible,
+.dock-tile.drag-over::before {
+  box-shadow: none;
+}
+
+/* 启动光圈：再收一点，保证完整落在 136px 高的窗口内 */
+@keyframes pulse-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+.dock-tile.launching::before {
+  inset: 0;
+  border-width: 1px;
 }
 
 /* =====================================================================
@@ -284,14 +313,10 @@
  * ===================================================================== */
 
 .lib-titlebar {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.08),
-      rgba(255, 255, 255, 0.02) 60%,
-      transparent
-    );
+  background: transparent;
   border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .lib-titlebar-btn {

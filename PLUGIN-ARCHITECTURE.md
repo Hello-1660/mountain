@@ -97,8 +97,10 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
 - **公开契约面** = `src/styles/tokens.css` 的 `:root` 变量，分三组：
   - 基础：`--bg-*` / `--text-*` / `--accent*` / `--r-*` / `--s*` / `--sh-*`
   - **窗口背景**：`--bg-void`（整窗底色）+ `--ambient-1/2/3`（三团光斑）、
-    `--ambient-sheen`（扫光）、`--ambient-grain`（颗粒强度）、
-    `--ambient-vignette`（暗角）、`--ambient-blob-blur`
+    `--ambient-sheen` / `--ambient-sheen-soft`（扫光）、
+    `--ambient-grain`（颗粒强度）、`--ambient-vignette` /
+    `--ambient-vignette-top`（暗角）、`--ambient-logo`（水印色）、
+    `--ambient-blob-blur`
   - **自绘标题栏**：`--titlebar-h` / `--titlebar-bg` / `--titlebar-fg` /
     `--titlebar-fg-hover` / `--titlebar-hover-bg` / `--titlebar-close-hover` /
     `--titlebar-border`

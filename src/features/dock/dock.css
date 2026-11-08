@@ -215,7 +215,8 @@
 .dock-tile.launching::before {
   content: "";
   position: absolute;
-  inset: -4px;
+  /* 不外扩：与缩小后的光圈一起保证完整落在 136px 高的窗口内 */
+  inset: 0;
   z-index: 2;
   border-radius: calc(var(--r-lg) + 4px);
   border: 2px solid var(--accent);

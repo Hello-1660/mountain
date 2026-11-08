@@ -137,7 +137,7 @@ my-skin/
 |---|---|
 | 整窗底色 | `--bg-void`（设成带 alpha 的 rgba 即可透出桌面） |
 | **磨砂玻璃**（透桌面但看不清） | `--window-frost: blur(30px) saturate(150%)` + `--window-frost-tint` |
-| 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette` |
+| 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette`、`--ambient-logo`（全设 `transparent` / `0` 即得零背景色） |
 | 标题栏 | `--titlebar-h`、`--titlebar-bg`、`--titlebar-fg`、`--titlebar-close-hover` |
 
 > 窗口是无边框的（`decorations: false`），标题栏由应用自绘，
