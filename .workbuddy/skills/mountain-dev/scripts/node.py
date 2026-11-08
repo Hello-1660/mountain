@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[4]
 LEDGER = ROOT / ".workbuddy" / "memory" / "PROGRESS.md"
 
 COLUMNS = ["ID", "标题", "状态", "依赖", "验收口径", "完成于", "commit", "备注"]
-VALID_STATUS = ("pending", "in_progress", "done", "blocked")
+VALID_STATUS = ("pending", "in_progress", "done", "blocked", "dropped")
 
 HEADER_LINE = "| " + " | ".join(COLUMNS) + " |"
 SEP_LINE = "| " + " | ".join("---" for _ in COLUMNS) + " |"
@@ -197,6 +197,18 @@ def cmd_done(args):
     print(f"已标记完成 {args.id}（{r[5]}）")
 
 
+def cmd_drop(args):
+    preamble, rows = read()
+    index = by_id(rows)
+    r = index.get(args.id)
+    if not r:
+        sys.exit(f"找不到节点 {args.id}")
+    r[2] = "dropped"
+    r[7] = f"已取消：{args.reason}"
+    write(preamble, rows)
+    print(f"已取消 {args.id}：{args.reason}")
+
+
 def cmd_block(args):
     preamble, rows = read()
     index = by_id(rows)
@@ -248,6 +260,11 @@ def main():
     s.add_argument("--note")
     s.add_argument("--force", action="store_true")
     s.set_defaults(func=cmd_done)
+
+    s = sub.add_parser("drop", help="取消节点（不做）")
+    s.add_argument("id")
+    s.add_argument("--reason", required=True)
+    s.set_defaults(func=cmd_drop)
 
     s = sub.add_parser("block", help="标记阻塞")
     s.add_argument("id")

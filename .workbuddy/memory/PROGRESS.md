@@ -33,8 +33,8 @@
 | PL-2 | 网页 / URL 直达 | done | PL-1 | `g <关键词>` 与裸域名均可打开 | 2026-11-08 | - | builtin.web-search：g/bd/bing 前缀 + 裸域名/URL 直达，全部走 openUrl 动作；9 项断言通过（含 1.2.3、abc.notatld 误判防护） |
 | PL-3 | 系统命令（锁屏 / 休眠 / 关机 / 重启 / 清回收站） | pending | PL-1 | 各项执行结果与系统原生一致 | - | - | - |
 | PL-4 | 彩蛋迁移为内置插件 | pending | W3-4 | 搜名字弹图行为与现状一致 | - | - | 现有硬编码逻辑 |
-| PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | pending | W2-6 | 游戏出现在目录且可启动 | - | - | - |
-| PL-6 | 亮色 / 高对比皮肤（L0 CSS） | pending | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | - |
+| PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | done | W2-6 | 游戏出现在目录且可启动 | 2026-11-08 | - | examples/plugins/games：Steam+Epic 两个 glob 源（match/exclude）；新增单测用示例 manifest 的真实 pattern 扫模拟库结构，排除 unins/UnityCrashHandler 生效；本机无 Steam 故实际 0 结果 |
+| PL-6 | 亮色 / 高对比皮肤（L0 CSS） | dropped | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | 已取消：用户决定砍掉：亮色主题不只是覆写变量，浅底下半透明表面与阴影需重新设计，工作量高于其余三项之和 |
 | W1-5 | 运行期基线对比（需人工跑桌面端） | done | W1-4 | plugins.discover <10ms；拿到完整基线表并作为后续 Wave 的对比基准（W0 阶段未采集数字，故无 A/B 对比） | 2026-11-08 | - | plugins.discover 0.6ms；基线已记录到 PLUGIN-ARCHITECTURE.md；本次为热启动（命中 catalog 缓存，无 scan/icons 阶段） |
 | W4-4 | 设置面板补「重新发现插件」入口 | done | W4-2 | 拷入插件后点按钮即可刷新皮肤/插件/扫描源列表，无需重启 | 2026-11-08 | - | 验证运行时发现：reload_plugins 命令原本没有 UI 入口，拷入插件只能重启才能看到 |
 | PL-1b | 修复：内置插件未被搜索聚合调用 | done | PL-1 | 输入 = 12*3+8 出现「计算器」分区（需桌面端确认） | 2026-11-08 | - | useSearch 只跑外部插件，内置插件仅注册未执行；且无外部插件时提前 return。已改为内置先跑、外部后补 |

@@ -422,6 +422,56 @@ mod tests {
         fs::remove_dir_all(&root).ok();
     }
 
+    /// 用示例插件 `examples/plugins/games/manifest.json` 里**真实的** match/exclude
+    /// 去扫一个模拟的 Steam 库结构，验证这些通配符不是摆设。
+    ///
+    /// 本机没装 Steam，所以 roots 在这里替换成临时目录；match/exclude 保持原样，
+    /// 这样验的正是插件声明的那几条规则。
+    #[test]
+    fn games_manifest_patterns_filter_correctly() {
+        use crate::plugins::manifest::PluginManifest;
+
+        let dir = temp_dir("games");
+        // 一个正常游戏 + 三个应当被排除的伴随程序
+        touch(&dir.join("GameA/GameA.exe"));
+        touch(&dir.join("GameA/UnityCrashHandler64.exe"));
+        touch(&dir.join("GameA/unins000.exe"));
+        touch(&dir.join("GameB/GameB.exe"));
+        touch(&dir.join("GameB/readme.txt"));
+
+        let raw = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../examples/plugins/games/manifest.json"),
+        )
+        .expect("读取示例游戏插件失败");
+        let manifest = PluginManifest::parse(&raw).expect("解析示例游戏插件失败");
+        let mut spec = manifest
+            .contributes
+            .scan
+            .expect("示例应有 scan 贡献")
+            .sources
+            .into_iter()
+            .find(|s| s.id == "steam")
+            .expect("应有 steam 源");
+
+        // 只替换 roots，保留插件声明的 match/exclude/dedupeBy
+        spec.roots = vec![format!(
+            "{}/*",
+            dir.to_string_lossy().replace('\\', "/")
+        )];
+
+        let src = GlobSource::from_spec("games", &spec).expect("构造 glob 源失败");
+        let apps = src.scan(&ScanContext::default()).expect("扫描失败");
+        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+
+        assert_eq!(
+            names,
+            vec!["GameA", "GameB"],
+            "应只保留两个游戏主程序（排除 unins、UnityCrashHandler、非 exe）"
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn missing_root_is_not_an_error() {
         let src = GlobSource::from_spec(

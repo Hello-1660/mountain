@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.mountain.games",
+  "name": "游戏库（Steam / Epic）",
+  "version": "1.0.0",
+  "author": "Mountain",
+  "description": "用声明式 glob 扫描器把 Steam 与 Epic 已安装的游戏收进启动台。不含任何脚本，全部逻辑就是几行路径与通配符。",
+  "kinds": ["scan"],
+  "contributes": {
+    "scan": {
+      "sources": [
+        {
+          "id": "steam",
+          "title": "Steam 游戏",
+          "mode": "glob",
+          "roots": [
+            "%ProgramFiles(x86)%/Steam/steamapps/common/*",
+            "%ProgramFiles%/Steam/steamapps/common/*"
+          ],
+          "match": ["*.exe"],
+          "exclude": [
+            "*unins*",
+            "*UnityCrashHandler*",
+            "*vcredist*",
+            "*dxsetup*",
+            "*DirectX*",
+            "*launcher*"
+          ],
+          "dedupeBy": "path"
+        },
+        {
+          "id": "epic",
+          "title": "Epic 游戏",
+          "mode": "glob",
+          "roots": ["%ProgramFiles%/Epic Games/*"],
+          "match": ["*.exe"],
+          "exclude": [
+            "*unins*",
+            "*CrashReporter*",
+            "*Launcher*",
+            "*vcredist*",
+            "*Prerequisites*"
+          ],
+          "dedupeBy": "path"
+        }
+      ]
+    }
+  }
+}

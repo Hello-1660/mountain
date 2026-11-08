@@ -30,6 +30,36 @@
 |---|---|---|
 | `aurora-skin/` | skin（L0） | 只覆写 CSS 变量换配色，不含脚本，作用于 library + dock；带 `preview.png` 缩略图 |
 | `web-note/` | search（L1） | 最短的外部 JS 插件：输入 `note 买菜` 产出一条可复制的便签 |
+| `games/` | scan（L0） | 声明式 glob 扫描 Steam / Epic 游戏库，不含脚本 |
+
+## 写一个扫描插件（L0）
+
+扫描插件只写 manifest，不需要任何代码：
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "id": "com.yourname.my-games",
+  "name": "我的游戏库",
+  "version": "1.0.0",
+  "kinds": ["scan"],
+  "contributes": {
+    "scan": { "sources": [
+      { "id": "steam", "title": "Steam 游戏", "mode": "glob",
+        "roots": ["%ProgramFiles(x86)%/Steam/steamapps/common/*"],
+        "match": ["*.exe"],
+        "exclude": ["*unins*", "*UnityCrashHandler*"] }
+    ] }
+  }
+}
+```
+
+`roots` 支持 `%ENV%` 环境变量；末尾 `/*` 表示展开一级子目录、`/**` 表示展开所有后代。
+`match` / `exclude` 匹配**文件名**，大小写不敏感。
+
+**已知限制**：Steam 把游戏放在哪个盘由 `libraryfolders.vdf` 决定，
+glob 读不了这个文件。如果你的库在别的盘（如 `D://SteamLibrary`），
+把路径加进 `roots` 即可。
 
 ## 写一个 JS 插件（L1）
 
