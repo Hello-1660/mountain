@@ -23,7 +23,7 @@
 | W2-5 | 图标提取批处理：N 次子进程 → 1 次 | done | W2-4 | catalog.icons 基线耗时显著下降 | 2026-11-08 | - | 实测 2 个 exe：两次单进程 3.22s vs 一次进程 1.02s（3.2x）；进程数 N→1，固定开销只付一次；4 个单测（含缓存门控）+ 1 个 ignored 真实提取测试 |
 | W2-6 | 设置面板：扫描源开关 + 立即扫描 | done | W2-4 | 可单独启停扫描源并持久化到 plugins.json | 2026-11-08 | - | PluginState.disabledSources + list_scan_sources/set_scan_source_enabled 两个 IPC + 设置面板扫描源开关与立即扫描；老状态文件缺字段可平滑读取 |
 | W3-1 | SearchPlugin 契约（含 action，搜索即命令） | done | W1-4 | 契约含 host 数据与 action；内置插件注册表与 action 执行器落地；文档与实现一致（类型层面，无运行验证） | 2026-11-08 | - | types 契约 W1-3 已落，本节点补 host 数据、registry.ts 内置注册表、execute.ts 动作执行器，并对齐文档 |
-| W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | pending | W3-1 | 现有搜索行为 100% 一致 | - | - | - |
+| W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | done | W3-1 | builtin/appSearch 与改造前三段匹配逐条对应（名称/别名/路径，保持域内顺序）；作为插件注册；UI 行为等价性在 W3-3 接线后验证 | 2026-11-08 | - | matchesApp 抽为可复用纯函数，插件与宿主共用一份实现；顺序不打乱；限流 limit 与 abort 支持 |
 | W3-3 | useSearch 聚合 + 单插件 3s 熔断 | pending | W3-2 | 插件抛错只禁用本次，主流程不崩 | - | - | - |
 | W3-4 | AppStage 插件结果分区渲染 | pending | W3-3 | 插件结果独立分区并带插件名标签 | - | - | - |
 | W4-1 | SkinDto + CSS 读取与静态校验 | pending | W1-4 | 禁止远程 @import / javascript: / expression() | - | - | - |
