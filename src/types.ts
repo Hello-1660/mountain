@@ -121,6 +121,23 @@ export interface PluginDto {
   dir: string;
   /** L1 前端模块入口的绝对路径；缺省表示该插件没有前端模块 */
   frontendEntry?: string;
+  /** manifest 声明的可编辑设置项 */
+  settingsSchema: PluginSettingSpec[];
+  /** 当前生效的设置值（已合并默认值） */
+  settings: Record<string, unknown>;
+  /** 随应用发布的内置插件（可卸载、可恢复） */
+  builtin: boolean;
+}
+
+/** 插件在 manifest 里声明的一项自定义设置 */
+export interface PluginSettingSpec {
+  key: string;
+  label: string;
+  description?: string;
+  /** string | boolean | number | select */
+  kind: string;
+  default?: unknown;
+  options?: Array<{ value: string; label: string }>;
 }
 
 /** 装坏了 / 校验不通过的插件目录 */
@@ -135,6 +152,8 @@ export interface PluginListDto {
   ready: boolean;
   plugins: PluginDto[];
   broken: BrokenPluginDto[];
+  /** 被用户卸载的内置插件 id */
+  removedBuiltins: string[];
 }
 
 /** 设置面板里的一个皮肤 */

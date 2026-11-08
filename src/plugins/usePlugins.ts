@@ -20,16 +20,30 @@ export interface PluginsState {
   plugins: PluginDto[];
   /** 装坏的插件目录，用于在设置面板提示用户 */
   broken: BrokenPluginDto[];
+  /** 被用户卸载的内置插件 id */
+  removedBuiltins: string[];
   error: string | null;
 }
 
-const EMPTY: PluginsState = { ready: false, plugins: [], broken: [], error: null };
+const EMPTY: PluginsState = {
+  ready: false,
+  plugins: [],
+  broken: [],
+  removedBuiltins: [],
+  error: null,
+};
 
 export function usePlugins() {
   const [state, setState] = useState<PluginsState>(EMPTY);
 
   const apply = useCallback((dto: PluginListDto) => {
-    setState({ ready: dto.ready, plugins: dto.plugins, broken: dto.broken, error: null });
+    setState({
+      ready: dto.ready,
+      plugins: dto.plugins,
+      broken: dto.broken,
+      removedBuiltins: dto.removedBuiltins ?? [],
+      error: null,
+    });
   }, []);
 
   const refresh = useCallback(() => {

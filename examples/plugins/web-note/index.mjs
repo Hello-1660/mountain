@@ -13,16 +13,24 @@ export const search = {
   title: "便签示例",
   minLength: 4,
 
-  async search(query) {
+  async search(query, ctx) {
     const text = query.trim();
-    if (!/^note\s+/i.test(text)) return [];
-    const body = text.replace(/^note\s+/i, "").trim();
+    // 设置由宿主按 manifest.settings 合并默认值后注入 ctx，
+    // 插件本身不需要（也不应该）自己调 IPC。
+    const settings = ctx?.settings ?? {};
+    const rawPrefix = typeof settings.prefix === "string" ? settings.prefix : "note";
+    const prefix = rawPrefix.trim() || "note";
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`^${escaped}\\s+`, "i");
+    if (!re.test(text)) return [];
+    const body = text.replace(re, "").trim();
     if (!body) return [];
+    const showHint = settings.showHint !== false;
     return [
       {
         id: `note:${body}`,
         title: body,
-        subtitle: "来自外部 L1 插件 · 点击复制",
+        subtitle: showHint ? `来自 ${prefix} 插件 · 点击复制` : "点击复制",
         kind: "note",
       },
     ];

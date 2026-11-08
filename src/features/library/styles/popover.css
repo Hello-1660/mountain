@@ -194,3 +194,165 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------------- 插件管理 ---------------- */
+
+.lib-plugins {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: 0 2px;
+}
+
+.lib-plugins-head,
+.lib-plugin-row-main,
+.lib-plugin-row-tools,
+.lib-plugins-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.lib-plugins-head {
+  justify-content: space-between;
+}
+
+.lib-plugins-actions {
+  flex-wrap: wrap;
+}
+
+.lib-plugins-actions .btn {
+  flex: 1 1 auto;
+  padding: 0 var(--s2);
+  font-size: var(--fs-2xs);
+}
+
+.lib-plugin-name {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.lib-plugin-hint {
+  display: block;
+  font-size: var(--fs-2xs);
+  color: var(--text-4);
+}
+
+.lib-plugin-badge {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.lib-plugins-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lib-plugin-row {
+  padding: 7px 8px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+}
+
+.lib-plugin-row-main {
+  justify-content: space-between;
+}
+
+.lib-plugin-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lib-plugin-row-tools {
+  justify-content: flex-end;
+  margin-top: var(--s1);
+}
+
+.lib-plugin-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+
+.lib-plugin-link:hover {
+  color: var(--text-1);
+}
+
+.lib-plugin-link.is-danger:hover {
+  color: var(--danger);
+}
+
+.lib-plugin-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding: var(--s2);
+  border-radius: var(--r-xs);
+  background: var(--danger-soft);
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+}
+
+.lib-plugin-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--line-hair);
+}
+
+.lib-plugin-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.lib-plugin-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-2);
+}
+
+.lib-plugin-control {
+  flex: 0 0 130px;
+  width: 130px;
+  height: 28px;
+  font-size: var(--fs-2xs);
+}
+
+.lib-plugin-msg {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--mint);
+}
+
+.lib-plugin-msg.is-bad {
+  color: var(--danger);
+}
+
+.lib-plugins-empty,
+.lib-plugins-broken {
+  padding: var(--s1) 2px;
+}

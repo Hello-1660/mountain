@@ -176,6 +176,12 @@ pub struct PluginDto {
     /// L1 前端模块入口的绝对路径；未声明时为 None（前端据此决定能否懒加载）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frontend_entry: Option<String>,
+    /// 插件声明的可编辑设置项（manifest.settings 的序列化结果）
+    pub settings_schema: serde_json::Value,
+    /// 当前生效的设置值（含未配置的默认值）
+    pub settings: serde_json::Value,
+    /// 随应用发布的内置插件（可卸载、可恢复）
+    pub builtin: bool,
 }
 
 /// 装坏了 / 校验不通过的插件目录
@@ -194,6 +200,8 @@ pub struct PluginListDto {
     pub ready: bool,
     pub plugins: Vec<PluginDto>,
     pub broken: Vec<BrokenPluginDto>,
+    /// 被用户卸载、下次启动不再自动复活的内置插件 id
+    pub removed_builtins: Vec<String>,
 }
 
 /// 设置面板里的一个扫描源开关

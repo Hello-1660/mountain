@@ -64,6 +64,69 @@ pub struct PluginManifest {
     pub permissions: Vec<String>,
     #[serde(default)]
     pub engines: Option<Engines>,
+    /// 插件声明的、用户可在设置面板编辑的自定义设置项（L0/L1/L2 通用）
+    #[serde(default)]
+    pub settings: Vec<PluginSettingSpec>,
+}
+
+/// 一个可编辑设置项。kind: string | boolean | number | select
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSettingSpec {
+    pub key: String,
+    pub label: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default = "default_setting_kind")]
+    pub kind: String,
+    /// 缺省值（未设置时使用）
+    #[serde(default)]
+    pub default: serde_json::Value,
+    /// kind=select 时的候选项
+    #[serde(default)]
+    pub options: Vec<PluginSettingOption>,
+}
+
+fn default_setting_kind() -> String {
+    "string".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSettingOption {
+    pub value: String,
+    pub label: String,
+}
+
+impl PluginSettingSpec {
+    pub const KINDS: &'static [&'static str] = &["string", "boolean", "number", "select"];
+
+    /// 校验单个值是否符合本设置项的类型；返回规范化后的值
+    pub fn coerce(&self, v: &serde_json::Value) -> Result<serde_json::Value, String> {
+        match self.kind.as_str() {
+            "boolean" => match v {
+                serde_json::Value::Bool(b) => Ok(serde_json::Value::Bool(*b)),
+                _ => Err(format!("{} 需要布尔值", self.key)),
+            },
+            "number" => match v {
+                serde_json::Value::Number(n) => Ok(serde_json::Value::Number(n.clone())),
+                _ => Err(format!("{} 需要数字", self.key)),
+            },
+            "string" => match v {
+                serde_json::Value::String(t) => Ok(serde_json::Value::String(t.clone())),
+                _ => Err(format!("{} 需要字符串", self.key)),
+            },
+            "select" => match v {
+                serde_json::Value::String(t)
+                    if self.options.iter().any(|o| &o.value == t) =>
+                {
+                    Ok(serde_json::Value::String(t.clone()))
+                }
+                _ => Err(format!("{} 的取值不在候选项内", self.key)),
+            },
+            other => Err(format!("{} 使用了未知类型 {other}", self.key)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -310,6 +373,32 @@ impl PluginManifest {
                 }
                 (Err(e), _) => p.push(format!("engines.mountain 版本需求非法：{e}")),
                 _ => {}
+            }
+        }
+
+        // 自定义设置项：key 唯一、类型合法、select 必须有候选项
+        let mut seen_keys: Vec<&str> = Vec::new();
+        for (i, spec) in self.settings.iter().enumerate() {
+            if spec.key.trim().is_empty() {
+                p.push(format!("settings[{i}].key 不能为空"));
+                continue;
+            }
+            if seen_keys.contains(&spec.key.as_str()) {
+                p.push(format!("settings[{i}].key 重复：{}", spec.key));
+            }
+            seen_keys.push(&spec.key);
+            if !PluginSettingSpec::KINDS.contains(&spec.kind.as_str()) {
+                p.push(format!(
+                    "settings[{i}].kind 非法：{}（只允许 {}）",
+                    spec.kind,
+                    PluginSettingSpec::KINDS.join(" / ")
+                ));
+            }
+            if spec.kind == "select" && spec.options.is_empty() {
+                p.push(format!("settings[{i}] 是 select 但 options 为空"));
+            }
+            if !spec.default.is_null() && spec.coerce(&spec.default).is_err() {
+                p.push(format!("settings[{}].default 与类型 {} 不符", i, spec.kind));
             }
         }
 

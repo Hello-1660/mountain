@@ -127,20 +127,25 @@ export function useSearch(params: {
 
     const timer = setTimeout(() => {
       void (async () => {
-        const ctx: SearchContext = {
+        const baseCtx: SearchContext = {
           signal: ctrl.signal,
           limit: PLUGIN_RESULT_LIMIT,
           host: hostRef.current,
         };
 
+        type BatchItem = {
+          plugin: SearchPlugin;
+          settings: Record<string, unknown>;
+        };
+
         /** 统一跑一批插件，失败只记录不抛出 */
-        const runBatch = async (list: SearchPlugin[]) => {
+        const runBatch = async (list: BatchItem[]) => {
           const settled = await Promise.allSettled(
-            list.map(async (plugin) => {
+            list.map(async ({ plugin, settings }) => {
               const min = plugin.minLength ?? 1;
               if (needle.length < min) return [] as SearchResult[];
               return withTimeout(
-                plugin.search(needle, ctx),
+                plugin.search(needle, { ...baseCtx, settings }),
                 PLUGIN_TIMEOUT_MS,
                 `插件「${plugin.title}」超时（>${PLUGIN_TIMEOUT_MS}ms）`,
               );
@@ -149,7 +154,7 @@ export function useSearch(params: {
           const groups: PluginResultGroup[] = [];
           const fails: SearchOutcome["failures"] = [];
           settled.forEach((r, i) => {
-            const plugin = list[i];
+            const plugin = list[i].plugin;
             if (r.status === "fulfilled") {
               if (r.value.length > 0) {
                 groups.push({
@@ -174,7 +179,9 @@ export function useSearch(params: {
         };
 
         // 1) 内置插件先出结果：无 import 开销，用户几乎立刻能看到
-        const fromBuiltin = await runBatch(builtin);
+        const fromBuiltin = await runBatch(
+          builtin.map((plugin) => ({ plugin, settings: {} })),
+        );
         if (ctrl.signal.aborted) return;
         setGroups(fromBuiltin.groups);
         setFailures(fromBuiltin.fails);
@@ -190,7 +197,12 @@ export function useSearch(params: {
         }
         if (ctrl.signal.aborted) return;
 
-        const fromExternal = await runBatch(loaded.map((x) => x.plugin));
+        const fromExternal = await runBatch(
+          loaded.map((x) => ({
+            plugin: x.plugin,
+            settings: (x.meta.settings ?? {}) as Record<string, unknown>,
+          })),
+        );
         if (ctrl.signal.aborted) return;
 
         setGroups([...fromBuiltin.groups, ...fromExternal.groups]);

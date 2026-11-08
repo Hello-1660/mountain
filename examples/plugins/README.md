@@ -33,6 +33,54 @@
 | `liquid-glass/` | skin（L0） | 液态玻璃：透明清透、轻磨砂、镜面高光、大圆角 |
 | `frosted-glass/` | skin（L0） | 毛玻璃：均匀雾面、更柔的磨砂、无镜面高光、面板略实 |
 | `games/` | scan（L0） | 声明式 glob 扫描 Steam / Epic 游戏库，不含脚本 |
+| `web-note/` | search（L1） | 最短的外部 JS 插件，同时演示 `settings` 自定义设置 |
+
+## 内置插件
+
+以下 5 个插件**随应用发布**，启动时自动播撒到 `%APPDATA%\com.mountain.launcher\plugins\`：
+
+`aurora-skin` · `liquid-glass` · `frosted-glass` · `games` · `web-note`
+
+机制：Rust 用 `include_bytes!` 把文件编进二进制，启动时只在目录缺失或
+内置版本变化时写入；之后与用户安装的插件走**完全相同**的发现/校验/读取链路。
+
+- 内置 ≠ 不可删除：可以停用、卸载、改设置
+- 卸载内置插件会记入 `plugins.json` 的 `removedBuiltins`，避免下次启动复活
+- 设置面板「恢复内置」可一键装回
+- 版本升级会覆盖内置目录，所以自定义请**另存一份并改 id**
+
+> 后续「应用站点」上线后，可以把 seed 来源换成站点下载缓存，
+> 插件契约与管理界面都不用改。
+
+## 插件自定义设置
+
+插件在 `manifest.json` 里声明 `settings`，设置面板会自动渲染表单并持久化到
+`plugins.json` 的 `settings` 字段。支持 `string` / `boolean` / `number` / `select`：
+
+```jsonc
+"settings": [
+  { "key": "prefix", "label": "触发前缀", "kind": "string", "default": "note",
+    "description": "输入「前缀 + 空格 + 内容」才触发" },
+  { "key": "showHint", "label": "显示来源提示", "kind": "boolean", "default": true },
+  { "key": "mode", "label": "模式", "kind": "select", "default": "a",
+    "options": [{ "value": "a", "label": "A" }, { "value": "b", "label": "B" }] }
+]
+```
+
+宿主在调用 L1 插件的 `search(query, ctx)` 时，把该插件当前生效的设置放在
+`ctx.settings` 里（已合并默认值），插件**不需要自己调 IPC**：
+
+```js
+export const search = {
+  async search(query, ctx) {
+    const prefix = ctx?.settings?.prefix ?? "note";
+    // ...
+  },
+};
+```
+
+后端只接受 manifest 声明过的 key，并逐项做类型校验，未声明/类型不符一律拒绝。
+另有 `get_plugin_settings` IPC 供需要主动读取设置的插件使用。
 
 ### 液态玻璃 ↔ 毛玻璃：设置面板一键切换
 

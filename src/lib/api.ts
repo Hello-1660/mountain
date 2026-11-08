@@ -140,6 +140,38 @@ export function setPluginEnabled(
   return invoke<PluginListDto>("set_plugin_enabled", { id, enabled });
 }
 
+/* ---------------- 插件管理 ---------------- */
+
+/** 从文件夹选择并安装插件；用户取消返回 null */
+export function installPluginFromFolder(): Promise<PluginListDto | null> {
+  return invoke<PluginListDto | null>("install_plugin_from_folder");
+}
+
+/** 卸载插件（删除其目录） */
+export function uninstallPlugin(id: string): Promise<PluginListDto> {
+  return invoke<PluginListDto>("uninstall_plugin", { id });
+}
+
+/** 保存插件的自定义设置 */
+export function setPluginSettings(
+  id: string,
+  values: Record<string, unknown>,
+): Promise<PluginListDto> {
+  return invoke<PluginListDto>("set_plugin_settings", { id, values });
+}
+
+/** 读取插件设置（供 L1 插件运行时使用） */
+export function getPluginSettings(
+  id: string,
+): Promise<Record<string, unknown>> {
+  return invoke<Record<string, unknown>>("get_plugin_settings", { id });
+}
+
+/** 恢复全部被卸载的内置插件 */
+export function restoreBuiltinPlugins(): Promise<PluginListDto> {
+  return invoke<PluginListDto>("restore_builtin_plugins");
+}
+
 /** 列出全部扫描源及启停状态 */
 export function listScanSources(): Promise<ScanSourceDto[]> {
   return invoke<ScanSourceDto[]>("list_scan_sources");

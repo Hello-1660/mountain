@@ -9,6 +9,7 @@
 //! （命令层在 W1-2 接入）。启动时由 [`init_async`] 在独立线程里跑，遵循
 //! 「plugins discover 绝不进 setup() 同步路径」的性能红线。
 
+pub mod builtins;
 pub mod commands;
 pub mod dirs;
 pub mod manifest;
@@ -47,6 +48,12 @@ pub struct PluginState {
     /// 与插件级 `enabled` 分开：一个插件可以整体启用，但只关掉其中一个源。
     #[serde(default)]
     pub disabled_sources: Vec<String>,
+    /// 插件自定义设置：pluginId → { key: value }
+    #[serde(default)]
+    pub settings: HashMap<String, serde_json::Value>,
+    /// 被用户卸载的**内置插件** id：阻止下次启动自动复活
+    #[serde(default)]
+    pub removed_builtins: Vec<String>,
 }
 
 impl PluginState {
@@ -112,6 +119,10 @@ pub fn reload(app: &tauri::AppHandle) -> PluginRegistry {
 /// 启动时调用：在**独立线程**做发现，绝不阻塞主循环
 pub fn init_async(app: tauri::AppHandle) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
+        // 先把内置插件播撒到插件目录，再统一发现
+        if let Err(e) = builtins::seed(&app) {
+            eprintln!("[plugins] 预置内置插件失败：{e}");
+        }
         reload(&app);
     });
 }

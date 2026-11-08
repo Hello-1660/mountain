@@ -62,6 +62,11 @@ export interface SearchContext {
   limit: number;
   /** 宿主上下文（可选使用） */
   host: SearchHostData;
+  /**
+   * 本插件当前生效的自定义设置（manifest.settings 的默认值 + 用户保存的值）。
+   * 宿主在聚合时按插件注入，L1 插件无需自己调 IPC。
+   */
+  settings?: Record<string, unknown>;
 }
 
 export interface SearchPlugin {

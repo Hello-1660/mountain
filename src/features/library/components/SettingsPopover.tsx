@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -10,9 +11,9 @@ import { IconCheck, IconDownload } from "../../../components/icons";
 import {
   listScanSources,
   listSkins,
-  reloadPlugins,
   setScanSourceEnabled,
 } from "../../../lib/api";
+import PluginManager from "./PluginManager";
 import type { ScanSourceDto, SkinDto } from "../../../types";
 import type { Settings } from "../hooks/useSettings";
 
@@ -51,36 +52,39 @@ export default function SettingsPopover({
     setUpdatePrompt,
   } = settings;
 
-  /* ---------- 扫描源 ---------- */
+  /* ---------- 扫描源 / 皮肤：都派生自插件注册表，插件变化时一起刷新 ---------- */
   const [sources, setSources] = useState<ScanSourceDto[]>([]);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isTauri()) return;
-    void listScanSources()
-      .then(setSources)
-      .catch((e: unknown) => setSourcesError(String(e)));
-  }, []);
-
-  /* ---------- 皮肤 ---------- */
   const [skins, setSkins] = useState<SkinDto[]>([]);
 
-  useEffect(() => {
+  const refreshPluginDerived = useCallback(async () => {
     if (!isTauri()) return;
-    void listSkins().then(setSkins).catch(() => {});
-  }, []);
-
-  /** 拷入 / 删除插件后重新发现：注册表在启动时扫描，不刷新就看不到新插件 */
-  const rediscover = useCallback(async () => {
     try {
-      await reloadPlugins();
-      setSkins(await listSkins());
-      setSources(await listScanSources());
+      const [nextSkins, nextSources] = await Promise.all([
+        listSkins(),
+        listScanSources(),
+      ]);
+      setSkins(nextSkins);
+      setSources(nextSources);
       setSourcesError(null);
     } catch (e) {
       setSourcesError(String(e));
     }
   }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void refreshPluginDerived();
+    let un: (() => void) | undefined;
+    void listen("plugins-changed", () => {
+      void refreshPluginDerived();
+    }).then((fn) => {
+      un = fn;
+    });
+    return () => {
+      un?.();
+    };
+  }, [refreshPluginDerived]);
 
   const toggleSource = useCallback(async (id: string, enabled: boolean) => {
     try {
@@ -187,22 +191,8 @@ export default function SettingsPopover({
         );
       })}
 
-      <div className="lib-setting-row">
-        <span className="lib-setting-text">
-          <span className="lib-setting-name">插件目录</span>
-          <span className="lib-setting-hint">
-            拷入新插件后点此重新发现（无需重启）
-          </span>
-        </span>
-        <button
-          type="button"
-          className="btn btn--secondary"
-          disabled={!isTauri()}
-          onClick={() => void rediscover()}
-        >
-          重新发现
-        </button>
-      </div>
+      <p className="lib-popover-sub">插件管理</p>
+      <PluginManager />
 
       <p className="lib-popover-sub">扫描源</p>
       {sources.map((s) => (

@@ -5,7 +5,9 @@
   "version": "1.0.0",
   "author": "Mountain",
   "description": "演示最短的外部 JS 插件：输入 note 加空格后跟任意文字，会产出一条可复制的便签结果。",
-  "kinds": ["search"],
+  "kinds": [
+    "search"
+  ],
   "contributes": {
     "search": {
       "id": "web-note",
@@ -15,5 +17,20 @@
   },
   "entry": {
     "frontend": "index.mjs"
-  }
+  },
+  "settings": [
+    {
+      "key": "prefix",
+      "label": "触发前缀",
+      "description": "输入「前缀 + 空格 + 内容」时才产出便签",
+      "kind": "string",
+      "default": "note"
+    },
+    {
+      "key": "showHint",
+      "label": "显示来源提示",
+      "kind": "boolean",
+      "default": true
+    }
+  ]
 }

@@ -1,6 +1,11 @@
 # Mountain 插件式架构
 
-> 状态：**全部完成**（W0~W5 + PL 系列）。IPC 面 25 → 33。示例插件见 `examples/plugins/`。
+> 状态：**全部完成**（W0~W5 + PL 系列）。IPC 面 25 → 38。
+> 示例插件见 `examples/plugins/`；其中 5 个已作为内置插件随应用发布。
+
+设置面板提供完整插件管理（列出 / 安装 / 卸载 / 启停 / 自定义设置）。
+插件通过 `manifest.settings` 声明可编辑项，宿主把当前值注入 L1 插件的
+`SearchContext.settings`；详见 `examples/plugins/README.md`。
 
 ## 内置插件清单（`src/plugins/builtin/`）
 

@@ -515,3 +515,26 @@
 .lib-group-select-tag {
   color: rgba(11, 16, 24, 0.55);
 }
+
+/* 插件管理里的设置表单位于白底浮层内，输入框也要反色 */
+.lib-plugin-control,
+.lib-plugin-control:focus {
+  background: #ffffff;
+  border-color: rgba(11, 16, 24, 0.18);
+  color: #0b1018;
+  box-shadow: none;
+}
+
+.lib-plugin-control::placeholder {
+  color: rgba(11, 16, 24, 0.45);
+}
+
+.lib-plugin-control option {
+  background: #ffffff;
+  color: #0b1018;
+}
+
+.lib-plugin-row {
+  background: rgba(44, 92, 197, 0.05);
+  border-color: rgba(11, 16, 24, 0.1);
+}
