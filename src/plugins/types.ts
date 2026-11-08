@@ -11,7 +11,7 @@
 
 import type { ReactNode } from "react";
 
-import type { PluginDto } from "../types";
+import type { PluginDto, ScannedApp } from "../types";
 
 /** 搜索结果携带的动作 */
 export type SearchAction =
@@ -39,11 +39,29 @@ export interface SearchResult {
   action?: SearchAction;
 }
 
+/**
+ * 宿主提供的搜索上下文数据。
+ *
+ * 内置的「应用搜索」需要当前域内的应用列表与别名表才能工作；
+ * 第三方插件通常用不到，忽略即可。把它放在 ctx 里而不是让插件自己取，
+ * 是为了让插件保持无副作用（纯函数式），也便于宿主做节流与缓存。
+ */
+export interface SearchHostData {
+  /** 当前搜索域（分组）内的应用 */
+  apps: ScannedApp[];
+  /** 当前搜索域 id，如 `all` / `dock` / 分组 id */
+  scopeId: string;
+  /** 别名表：小写路径 → 别名 */
+  aliases: Record<string, string>;
+}
+
 export interface SearchContext {
   /** 插件应在长任务中响应取消，避免阻塞后续输入 */
   signal: AbortSignal;
   /** 单次最多返回条数，默认 20 */
   limit: number;
+  /** 宿主上下文（可选使用） */
+  host: SearchHostData;
 }
 
 export interface SearchPlugin {

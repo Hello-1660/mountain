@@ -22,7 +22,7 @@
 | W2-4 | ScanOrchestrator + catalog.rs 改造 | done | W2-2,W2-3 | 多源并发合并去重；removed 黑名单仍生效 | 2026-11-08 | - | orchestrator.rs：thread::scope 并发 + 按源顺序合并去重 + 黑名单过滤；sources() 由注册表装配内置源与插件源；catalog 改调编排器；5 个单测 + 2 个黄金测试（117 条） |
 | W2-5 | 图标提取批处理：N 次子进程 → 1 次 | done | W2-4 | catalog.icons 基线耗时显著下降 | 2026-11-08 | - | 实测 2 个 exe：两次单进程 3.22s vs 一次进程 1.02s（3.2x）；进程数 N→1，固定开销只付一次；4 个单测（含缓存门控）+ 1 个 ignored 真实提取测试 |
 | W2-6 | 设置面板：扫描源开关 + 立即扫描 | done | W2-4 | 可单独启停扫描源并持久化到 plugins.json | 2026-11-08 | - | PluginState.disabledSources + list_scan_sources/set_scan_source_enabled 两个 IPC + 设置面板扫描源开关与立即扫描；老状态文件缺字段可平滑读取 |
-| W3-1 | SearchPlugin 契约（含 action，搜索即命令） | pending | W1-4 | 契约类型落地，文档与实现一致 | - | - | - |
+| W3-1 | SearchPlugin 契约（含 action，搜索即命令） | done | W1-4 | 契约含 host 数据与 action；内置插件注册表与 action 执行器落地；文档与实现一致（类型层面，无运行验证） | 2026-11-08 | - | types 契约 W1-3 已落，本节点补 host 数据、registry.ts 内置注册表、execute.ts 动作执行器，并对齐文档 |
 | W3-2 | builtin/appSearch 迁移（name / alias / path 三段匹配） | pending | W3-1 | 现有搜索行为 100% 一致 | - | - | - |
 | W3-3 | useSearch 聚合 + 单插件 3s 熔断 | pending | W3-2 | 插件抛错只禁用本次，主流程不崩 | - | - | - |
 | W3-4 | AppStage 插件结果分区渲染 | pending | W3-3 | 插件结果独立分区并带插件名标签 | - | - | - |

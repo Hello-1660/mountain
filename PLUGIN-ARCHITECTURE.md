@@ -101,9 +101,29 @@ interface SearchResult {
   id: string; title: string; subtitle?: string;
   iconPath?: string; kind: string; score?: number;
   /** 携带动作 —— "搜索即命令"，计算器/网页/系统命令都落在这个扩展点上 */
-  action?: { type: "launch" | "openUrl" | "run"; payload: unknown };
+  action?: { type: "launch" | "openUrl" | "custom"; /* … */ };
+}
+
+interface SearchContext {
+  signal: AbortSignal;   // 用于取消过长任务
+  limit: number;         // 单次最多条数
+  host: {                // 宿主上下文：内置应用搜索用，其它插件可忽略
+    apps: ScannedApp[];  // 当前搜索域内的应用
+    scopeId: string;
+    aliases: Record<string, string>;
+  };
 }
 ```
+
+前端模块分工（`src/plugins/`）：
+
+| 文件 | 职责 |
+|---|---|
+| `types.ts` | 上述契约 + `SkinPlugin` / `LoadedPlugin` |
+| `registry.ts` | 内置插件注册表（内置与外部对调用方同构） |
+| `loader.ts` | 外部插件懒加载 + 失败隔离 |
+| `execute.ts` | `SearchAction` 执行器 —— 插件只产出动作，不直接调后端 |
+| `usePlugins.ts` | 插件元数据 + `plugins-changed` 订阅 |
 
 - 内置 `builtin-app-search` 迁移自 `useLibraryDerived.filtered`
   （现逻辑：name / alias / path 三段 `includes`）
