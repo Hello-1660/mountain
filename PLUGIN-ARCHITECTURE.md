@@ -1,7 +1,16 @@
 # Mountain 插件式架构
 
-> 状态：**W0~W4 全部完成**。IPC 面 25 → 32；下一步进入插件实现（PL-1 计算器）。
-> 示例插件见 `examples/plugins/`。
+> 状态：**全部完成**（W0~W5 + PL 系列）。IPC 面 25 → 33。示例插件见 `examples/plugins/`。
+
+## 内置插件清单（`src/plugins/builtin/`）
+
+| 插件 | 能力 | 触发方式 |
+|---|---|---|
+| `app-search` | 应用搜索（名称/别名/路径） | 任意关键词 |
+| `calculator` | 表达式求值、温度换算、金额格式化 | `= 12*3+8` / `37C` / `100USD` |
+| `web-search` | 网页搜索、URL 直达 | `g xxx` / `bd xxx` / `bing xxx` / `bilibili.com` |
+| `easter-egg` | 彩蛋图 | 完全匹配名单中的名字 |
+| `system-commands` | 锁屏/睡眠/关机/重启/清空回收站 | 精确输入「锁屏」「关机」等 |
 > 本文档是插件改造的唯一权威说明，实施以本文为准。
 
 ---
