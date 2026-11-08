@@ -138,6 +138,25 @@ my-skin/
 | 整窗底色 | `--bg-void`（设成带 alpha 的 rgba 即可透出桌面） |
 | **磨砂玻璃**（轻，推荐） | `--window-frost: blur(14px)` + `--window-frost-os: none` |
 | 更强：连桌面一起模糊 | 把 `--window-frost-os` 改成 `acrylic`（DWM 系统级、无强度可调，偏重；仅库窗口） |
+
+### 颜色混合配方
+
+CSS 混合**不跨窗口边界**：`mix-blend-mode` 只混合 DOM 内部图层，碰不到桌面像素；
+唯一能读到窗口背后像素的是 `backdrop-filter`，所以调色要写在 `--window-frost`
+的滤镜链里（可串 `saturate` / `hue-rotate` / `sepia` / `brightness` /
+`contrast` / `grayscale`）。
+
+| 想要的效果 | 写法 |
+|---|---|
+| 冷色调（液态玻璃默认） | `--window-frost: blur(14px) saturate(128%) hue-rotate(-5deg)` |
+| 暖色调 | `blur(14px) sepia(.10) hue-rotate(-12deg)` |
+| 低饱和高级灰 | `blur(14px) saturate(.65) brightness(1.03)` |
+| 给壁纸染一层冷色 | `--window-frost-tint: rgba(96,140,235,.06)` |
+| 色罩与窗口内图层混合 | `--window-frost-tint-blend: soft-light` / `overlay` / `color` |
+| 光斑与底色混合 | 开 `--ambient-1/2/3` 后设 `--window-blend-mode: screen` |
+
+> 如果滤镜链看起来没作用，说明 WebView2 没采样窗口外像素：
+> 把 `--window-frost-os` 设为 `acrylic`，让 DWM 把模糊桌面绘进窗口后再叠滤镜。
 | 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette`、`--ambient-logo`（全设 `transparent` / `0` 即得零背景色） |
 | 标题栏 | `--titlebar-h`、`--titlebar-bg`、`--titlebar-fg`、`--titlebar-close-hover` |
 

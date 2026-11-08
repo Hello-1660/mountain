@@ -121,6 +121,13 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
   与 CSS 层叠加容易糊过头。默认只用可精细调节的 CSS 轻磨砂；确实需要
   "连窗口背后的桌面一起模糊"时才显式写 `acrylic`。
   Windows 11 22H2 以下不支持时静默降级，CSS 磨砂仍然有效。
+
+  **颜色混合**：`--window-frost` 接受完整滤镜链（`saturate` / `hue-rotate` /
+  `sepia` / `brightness` / `contrast` / `grayscale`），这是唯一能与窗口背后
+  像素发生色彩运算的 CSS 机制；另有 `--window-frost-tint` +
+  `--window-frost-tint-blend`（`mix-blend-mode`）与 `--window-blend-mode`
+  （`background-blend-mode`）负责 DOM 内部各层混合。注意 CSS blend mode
+  **不跨窗口边界**，不与桌面壁纸做运算。
 - 变量表达不了的材质（`backdrop-filter` / `inset` 高光 / 圆角阴影）允许写成
   限定在 `.lib-*` / `.dock-*` 的规则；**裸元素选择器（html / body / *）一律拒绝**
 - 性能纪律：皮肤**不得新增玻璃层数**。应用本身已在四个面板各有一层

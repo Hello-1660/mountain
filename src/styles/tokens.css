@@ -74,6 +74,12 @@
      皮肤设成 `blur(30px) saturate(150%)` 即得到"透出桌面但看不清"的磨砂。 */
   --window-frost: none;
   --window-frost-tint: transparent;
+  /* 色罩与窗口内其它层的混合模式（normal / multiply / screen / overlay /
+     soft-light / color / hue…）。注意：CSS 混合不跨窗口边界，它混合的是
+     同一 stacking context 内的 DOM 内容，不会与桌面壁纸做运算。 */
+  --window-frost-tint-blend: normal;
+  /* .app-bg 自身多个背景层之间的混合（--bg-void 与 --ambient-* 光斑） */
+  --window-blend-mode: normal;
 
   /* ---------- 自绘标题栏（decorations:false） ---------- */
   --titlebar-h: 34px;
@@ -243,7 +249,12 @@ button:disabled {
   overflow: hidden;
   pointer-events: none;
   background: var(--bg-void);
-  /* 透明窗口下模糊桌面；不透明窗口下这层不产生可见差异 */
+  /* 多个背景层之间的颜色混合 */
+  background-blend-mode: var(--window-blend-mode);
+  /* 唯一能读到"窗口背后像素"的 CSS 机制：除 blur 外还可以串
+     saturate / hue-rotate / sepia / brightness / contrast / grayscale，
+     用它们给透出的桌面调色，这才是与桌面发生的"颜色混合"。
+     前提：WebView2 采样窗口外像素，或已开启 DWM 亚克力。 */
   backdrop-filter: var(--window-frost);
   -webkit-backdrop-filter: var(--window-frost);
 }
@@ -254,6 +265,7 @@ button:disabled {
   position: absolute;
   inset: 0;
   background: var(--window-frost-tint);
+  mix-blend-mode: var(--window-frost-tint-blend);
   pointer-events: none;
 }
 

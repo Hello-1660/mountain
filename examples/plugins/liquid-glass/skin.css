@@ -27,9 +27,13 @@
    * 默认 none：想要更朦胧时改成 acrylic 即可。
    * 仍不引入任何底色、色罩或光斑。 */
   --bg-void: transparent;
-  --window-frost: blur(14px);
+  /* 滤镜链：模糊 + 轻提饱和 + 微微偏冷的色相，作用在透出的壁纸上 */
+  --window-frost: blur(14px) saturate(128%) hue-rotate(-5deg);
   --window-frost-os: none;
-  --window-frost-tint: transparent;
+  /* 色罩：极淡冷蓝，alpha 混合给桌面染一层色调（并不遮挡图案） */
+  --window-frost-tint: rgba(96, 140, 235, 0.055);
+  --window-frost-tint-blend: normal;
+  --window-blend-mode: normal;
 
   /* ---------- 表面：以白为主、极低不透明度；靠 blur 与高光成形 ---------- */
   --bg-surface: rgba(255, 255, 255, 0.055);
