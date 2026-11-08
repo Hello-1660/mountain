@@ -13,7 +13,12 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
-import { listSkins, loadStore, readSkinCss } from "../lib/api";
+import {
+  listSkins,
+  loadStore,
+  readSkinCss,
+  setWindowBackdrop,
+} from "../lib/api";
 import type { AppStore } from "../types";
 
 const STYLE_ATTR = "data-plugin-skin";
@@ -23,6 +28,22 @@ function currentWindowLabel(): string {
     return getCurrentWebviewWindow().label || "web";
   } catch {
     return "web";
+  }
+}
+
+/** 皮肤里声明了非 none 的 --window-frost 就认为"想要磨砂" */
+function wantsFrost(css: string): boolean {
+  return /--window-frost\s*:\s*(?!none\b)[^;]+;/i.test(css);
+}
+
+/** 只在库窗口调用：dock 按用户要求保持纯透明，不施加 OS 材质 */
+async function applyBackdrop(css: string | null): Promise<void> {
+  if (currentWindowLabel() !== "library") return;
+  try {
+    await setWindowBackdrop(css && wantsFrost(css) ? "acrylic" : "none");
+  } catch (e) {
+    // 旧版 Windows 或材质不可用时降级，CSS 层磨砂仍然生效
+    console.warn("[skin] OS 背景材质不可用：", String(e));
   }
 }
 
@@ -59,6 +80,7 @@ export function useActiveSkin(): void {
 
     if (!skinId) {
       clearInjected();
+      void applyBackdrop(null);
       return;
     }
 
@@ -75,12 +97,15 @@ export function useActiveSkin(): void {
         if (!meta.scopes.includes(currentWindowLabel())) {
           // 本窗口不在作用域内：保持内置外观
           clearInjected();
+          void applyBackdrop(null);
           return;
         }
 
         const css = await readSkinCss(skinId);
         if (cancelled) return;
         clearInjected();
+        // 把 CSS 里的磨砂意图翻译成 DWM 亚克力（仅库窗口）
+        void applyBackdrop(css);
         if (!css.trim()) return;
         const el = document.createElement("style");
         el.setAttribute(STYLE_ATTR, skinId);

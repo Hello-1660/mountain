@@ -23,6 +23,7 @@
 //! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
 //! | [`plugins`] | 运行期插件系统：目录发现 + 清单校验 + 注册表（W1 骨架） |
 
+mod backdrop;
 mod catalog;
 mod files;
 mod icons;
@@ -107,6 +108,7 @@ pub fn run() {
             picker::pick_executables,
             windows::show_library_window,
             windows::window_action,
+            windows::set_window_backdrop,
             usage::load_usage_snapshot,
             usage::remove_usage_record,
             usage::remove_usage_records,

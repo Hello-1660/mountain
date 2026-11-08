@@ -117,3 +117,55 @@ pub fn window_action(app: tauri::AppHandle, action: String) -> Result<(), String
         other => Err(format!("未知的窗口动作：{other}")),
     }
 }
+
+/// 设置库窗口的 OS 级背景材质（acrylic / mica / none）。
+///
+/// 皮肤是纯 CSS、不能自己调 IPC，所以由前端 `useActiveSkin` 读取皮肤里的
+/// `--window-frost` 声明，把"想要磨砂"这个意图翻译成这里的窗口能力。
+/// HWND 通过原始指针值传递，避开 tauri 与本项目可能使用不同 `windows` crate
+/// 小版本导致的类型不一致。
+fn normalize_backdrop_kind(raw: &str) -> Option<String> {
+    let k = raw.trim().to_lowercase();
+    matches!(k.as_str(), "acrylic" | "mica" | "none" | "").then_some(k)
+}
+
+#[tauri::command]
+pub fn set_window_backdrop(app: tauri::AppHandle, kind: String) -> Result<(), String> {
+    let kind = normalize_backdrop_kind(&kind)
+        .ok_or_else(|| format!("未知的窗口背景材质：{kind}"))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::c_void;
+        use tauri::Manager;
+
+        let w = app
+            .get_webview_window("library")
+            .ok_or_else(|| "找不到 library 窗口".to_string())?;
+        let raw = w.hwnd().map_err(|e| format!("获取 HWND 失败: {e}"))?.0 as isize;
+        let hwnd = windows::Win32::Foundation::HWND(raw as *mut c_void);
+        crate::backdrop::apply(hwnd, &kind);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (&app, &kind);
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backdrop_kind_whitelist() {
+        assert_eq!(normalize_backdrop_kind("ACRYLIC").as_deref(), Some("acrylic"));
+        assert_eq!(normalize_backdrop_kind(" mica ").as_deref(), Some("mica"));
+        assert_eq!(normalize_backdrop_kind("none").as_deref(), Some("none"));
+        assert_eq!(normalize_backdrop_kind("").as_deref(), Some(""));
+        assert_eq!(normalize_backdrop_kind("blur(20px)"), None);
+        assert_eq!(normalize_backdrop_kind("acrylic; DROP TABLE"), None);
+    }
+}

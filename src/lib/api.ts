@@ -162,6 +162,11 @@ export function systemAction(kind: string): Promise<void> {
 
 /* ---------------- 自绘标题栏 ---------------- */
 
+/** 设置库窗口的 OS 级背景材质：acrylic（亚克力磨砂）/ mica / none */
+export function setWindowBackdrop(kind: "acrylic" | "mica" | "none"): Promise<void> {
+  return invoke("set_window_backdrop", { kind });
+}
+
 /** 最小化 / 切换最大化 / 关闭（后端白名单，未知动作会被拒） */
 export function windowAction(action: string): Promise<void> {
   return invoke("window_action", { action });
