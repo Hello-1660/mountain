@@ -12,6 +12,7 @@ use crate::models::ScannedApp;
 use crate::util::sort_by_name;
 
 pub mod glob;
+pub mod orchestrator;
 pub mod process;
 #[cfg(target_os = "windows")]
 use crate::platform::hide_console_for_child;
@@ -54,7 +55,8 @@ impl ScanSource for StartMenuSource {
     }
 }
 
-/// 便捷入口：`catalog` 与黄金快照测试共用，省去每次构造上下文的样板
+/// 便捷入口：仅黄金快照测试使用（生产路径统一走 orchestrator）
+#[cfg(test)]
 pub fn start_menu_scan() -> Result<Vec<ScannedApp>, String> {
     StartMenuSource.scan(&ScanContext::default())
 }
@@ -243,5 +245,36 @@ mod golden {
             assert_eq!(w, g, "第 {i} 条不一致");
         }
         eprintln!("[golden] 与快照一致，共 {} 条", got.len());
+    }
+
+    /// 接入编排器后结果必须与同一份快照一致。
+    ///
+    /// 证明的是：当只有内置源时，`orchestrator::run` 的合并 / 跨源去重 /
+    /// 黑名单过滤对 `StartMenuSource` 的输出是**恒等变换** —— 即 W2-4 的改造
+    /// 没有改变用户看到的应用列表。
+    #[test]
+    #[ignore = "会真实扫描本机开始菜单，需显式 --ignored 运行"]
+    fn orchestrator_matches_golden() {
+        use crate::plugins::scan::orchestrator;
+        use crate::plugins::scan::{ScanSource, StartMenuSource};
+        use std::collections::HashSet;
+
+        // 快照缺失时必须失败，不能静默跳过 —— 否则这条测试会变成"假绿"
+        let p = golden_path();
+        let golden: Vec<Entry> = serde_json::from_str(
+            &std::fs::read_to_string(&p)
+                .expect("缺少黄金快照：先运行 MT_WRITE_GOLDEN=1 cargo test --lib golden -- --ignored"),
+        )
+        .expect("快照格式损坏");
+
+        let sources: Vec<Box<dyn ScanSource>> = vec![Box::new(StartMenuSource)];
+        let report = orchestrator::run(&sources, &HashSet::new(), "test");
+        let got = snapshot(&report.apps);
+
+        assert_eq!(got.len(), golden.len(), "条目数不一致");
+        for (i, (g, w)) in golden.iter().zip(got.iter()).enumerate() {
+            assert_eq!(g, w, "第 {i} 条不一致");
+        }
+        eprintln!("[golden] 编排器输出与快照一致，共 {} 条", got.len());
     }
 }

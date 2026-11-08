@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::icons;
 use crate::models::{AppCatalogDto, ScannedApp};
 use crate::paths;
-use crate::plugins::scan::start_menu_scan;
+use crate::plugins::scan::orchestrator::{app_key, run as run_sources, sources};
 use crate::store;
 use crate::usage;
 use crate::util::{now_unix_ms, read_json_file, sort_by_name, write_json_file};
@@ -152,28 +152,21 @@ pub fn remove_app(app: tauri::AppHandle, path: String) -> Result<AppCatalogDto, 
     Ok(dto)
 }
 
-/// 同一应用的去重标识：快捷方式用目标 exe，否则用自身路径
-fn key_of(a: &ScannedApp) -> String {
-    a.target
-        .as_deref()
-        .unwrap_or(a.path.as_str())
-        .to_lowercase()
-}
-
 fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, String> {
     let prev = load(&app).unwrap_or_else(|_| AppCatalogDto::empty());
     // 移除黑名单：用户手动移除过的应用，重新扫描不再拉回
     let removed: HashSet<String> = prev.removed.iter().cloned().collect();
     let mut apps = {
         let _span = crate::timing::span("catalog.scan");
-        start_menu_scan()?
+        // 并发跑全部启用的扫描源；黑名单与跨源去重都在编排器里完成
+        let all = sources();
+        let report = run_sources(&all, &removed, "manual");
+        report.apps
     };
-    // key = 目标 exe：快捷方式条目与旧 exe 条目/manual 条目同目标视为同一应用
-    apps.retain(|a| !removed.contains(&key_of(a)));
-    let mut paths: HashSet<String> = apps.iter().map(key_of).collect();
+    let mut paths: HashSet<String> = apps.iter().map(app_key).collect();
     let mut path_set: HashSet<String> = apps.iter().map(|a| a.path.to_lowercase()).collect();
     for a in &prev.apps {
-        let k = key_of(a);
+        let k = app_key(a);
         let p = a.path.to_lowercase();
         // 同目标 exe 或同路径都视为重复：快捷方式条目胜出，manual 不追加
         if a.manual && !paths.contains(&k) && !path_set.contains(&p) && !removed.contains(&k) {

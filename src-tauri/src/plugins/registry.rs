@@ -25,7 +25,6 @@ impl PluginEntry {
     }
 
     /// W2 扫描 / W3 搜索 / W4 皮肤按能力取插件时使用
-    #[allow(dead_code)]
     pub fn has_kind(&self, kind: PluginKind) -> bool {
         self.manifest.kinds.contains(&kind)
     }
@@ -149,7 +148,6 @@ impl PluginRegistry {
     }
 
     /// 某类能力下所有**已启用**的插件（W2/W3/W4 的能力分发入口）
-    #[allow(dead_code)]
     pub fn enabled_of(&self, kind: PluginKind) -> Vec<&PluginEntry> {
         self.plugins
             .iter()
