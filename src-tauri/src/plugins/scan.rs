@@ -12,6 +12,7 @@ use crate::models::ScannedApp;
 use crate::util::sort_by_name;
 
 pub mod glob;
+pub mod process;
 #[cfg(target_os = "windows")]
 use crate::platform::hide_console_for_child;
 
