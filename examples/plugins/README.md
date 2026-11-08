@@ -136,7 +136,8 @@ my-skin/
 | 想改 | 改这些令牌 |
 |---|---|
 | 整窗底色 | `--bg-void`（设成带 alpha 的 rgba 即可透出桌面） |
-| **磨砂玻璃**（透桌面但看不清） | `--window-frost: blur(26px) saturate(120%)` + `--window-frost-tint`。非 `none` 时宿主会自动启用 DWM 亚克力（仅库窗口） |
+| **磨砂玻璃**（轻，推荐） | `--window-frost: blur(14px)` + `--window-frost-os: none` |
+| 更强：连桌面一起模糊 | 把 `--window-frost-os` 改成 `acrylic`（DWM 系统级、无强度可调，偏重；仅库窗口） |
 | 背景光斑/扫光/颗粒/暗角 | `--ambient-1/2/3`、`--ambient-sheen`、`--ambient-grain`、`--ambient-vignette`、`--ambient-logo`（全设 `transparent` / `0` 即得零背景色） |
 | 标题栏 | `--titlebar-h`、`--titlebar-bg`、`--titlebar-fg`、`--titlebar-close-hover` |
 

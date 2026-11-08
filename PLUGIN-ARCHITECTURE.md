@@ -111,6 +111,16 @@ struct SkinDto { id: String, name: String, css_text: String, preview_url: Option
   **带 alpha 的 rgba** 就能透出桌面壁纸；再配 `--window-frost`（默认 `none`）
   与 `--window-frost-tint` 即可得到"透出桌面但看不清"的磨砂玻璃。
   默认皮肤仍用不透明 `--bg-void`，所以不开磨砂时观感与改造前一致。
+
+  OS 级磨砂是**可选能力**，由 `--window-frost-os` 显式控制：
+  `none`（默认）/ `acrylic` / `mica`。宿主用 `set_window_backdrop` 调
+  `DWMWA_SYSTEMBACKDROP_TYPE`，**只对 library 生效，dock 保持纯透明**。
+  皮肤是纯 CSS 不能调 IPC，由 `useActiveSkin` 读这个声明再翻译成 IPC。
+
+  为什么不默认开：DWM 亚克力由系统合成器提供，**没有强度参数、一开就偏重**，
+  与 CSS 层叠加容易糊过头。默认只用可精细调节的 CSS 轻磨砂；确实需要
+  "连窗口背后的桌面一起模糊"时才显式写 `acrylic`。
+  Windows 11 22H2 以下不支持时静默降级，CSS 磨砂仍然有效。
 - 变量表达不了的材质（`backdrop-filter` / `inset` 高光 / 圆角阴影）允许写成
   限定在 `.lib-*` / `.dock-*` 的规则；**裸元素选择器（html / body / *）一律拒绝**
 - 性能纪律：皮肤**不得新增玻璃层数**。应用本身已在四个面板各有一层
