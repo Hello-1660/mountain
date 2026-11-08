@@ -16,14 +16,14 @@
  * ===================================================================== */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* ---------- 窗口背景：雾面 ----------
    * 不引入底色，靠 blur + 一层中性雾白色罩把桌面"打散"。 */
   --bg-void: transparent;
   --window-frost: blur(28px) saturate(85%) brightness(0.96);
   --window-frost-os: none;
-  --window-frost-tint: rgba(228, 236, 250, 0.1);
+  --window-frost-tint: rgba(4, 8, 16, 0.2);
   --window-frost-tint-blend: normal;
   --window-blend-mode: normal;
 
@@ -39,25 +39,25 @@
   --ambient-grain: 0;
 
   /* ---------- 表面：比液态玻璃实一档，仍是半透明 ---------- */
-  --bg-surface: rgba(255, 255, 255, 0.5);
-  --bg-panel: rgba(255, 255, 255, 0.46);
-  --bg-raise: rgba(255, 255, 255, 0.6);
-  --bg-inset: rgba(255, 255, 255, 0.34);
-  --bg-hover: rgba(255, 255, 255, 0.66);
-  --bg-active: rgba(255, 255, 255, 0.76);
+  --bg-surface: rgba(255, 255, 255, 0.07);
+  --bg-panel: rgba(255, 255, 255, 0.065);
+  --bg-raise: rgba(255, 255, 255, 0.1);
+  --bg-inset: rgba(255, 255, 255, 0.04);
+  --bg-hover: rgba(255, 255, 255, 0.12);
+  --bg-active: rgba(255, 255, 255, 0.18);
   /* 浮层 / 下拉 / 菜单统一浅玻璃底，承载黑字 */
-  --bg-pop: rgba(250, 252, 255, 0.86);
+  --bg-pop: linear-gradient(158deg, #ffffff 0%, #f3f6fc 55%, #e8eef8 100%);
 
   /* ---------- 描边：柔、低对比 ---------- */
-  --line-hair: rgba(11, 16, 24, 0.08);
-  --line: rgba(11, 16, 24, 0.12);
-  --line-strong: rgba(11, 16, 24, 0.2);
+  --line-hair: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.15);
+  --line-strong: rgba(255, 255, 255, 0.26);
 
   /* ---------- 文字 ---------- */
-  --text-1: #0b1018;
-  --text-2: rgba(11, 16, 24, 0.9);
-  --text-3: rgba(11, 16, 24, 0.66);
-  --text-4: rgba(11, 16, 24, 0.48);
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.66);
+  --text-4: rgba(255, 255, 255, 0.46);
 
   /* ---------- 强调：中性冷灰蓝，不抢眼 ---------- */
   --accent: #cddcf2;
@@ -86,7 +86,7 @@
 
   --titlebar-bg: transparent;
   --titlebar-border: transparent;
-  --titlebar-fg: rgba(11, 16, 24, 0.62);
+  --titlebar-fg: rgba(255, 255, 255, 0.62);
   --titlebar-hover-bg: rgba(255, 255, 255, 0.12);
 }
 
@@ -105,11 +105,11 @@
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .lib-top {
-  background: rgba(255, 255, 255, 0.44);
+  background: rgba(255, 255, 255, 0.075);
 }
 
 /* 交互：柔和提亮，不做内缩、不做镜面 */
@@ -136,8 +136,8 @@
 .lib-modal {
   backdrop-filter: blur(30px) saturate(110%);
   -webkit-backdrop-filter: blur(30px) saturate(110%);
-  border: 1px solid rgba(11, 16, 24, 0.12);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
 }
 
 .lib-modal {
@@ -210,23 +210,99 @@
  * 宿主默认是深色底 + 白色 hover，放在浅玻璃 + 黑字的皮肤里很突兀。
  * 改成同材质的浅玻璃底与提亮 hover，危险态用深红保证可读。 */
 .lib-tool-btn {
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--text-3);
-  border: 1px solid rgba(11, 16, 24, 0.08);
+  background: rgba(10, 16, 28, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .lib-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--text-1);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
 
 .lib-tool-btn.danger:hover {
-  background: rgba(190, 45, 55, 0.14);
-  color: #96222b;
+  background: rgba(230, 90, 90, 0.24);
+  color: #ffd9d4;
 }
 
 /* 搜索域下拉的选中项：浅底上不能用浅冰蓝文字 */
 .lib-scope-item.active {
   color: #1f3f7a;
   background: rgba(70, 110, 190, 0.14);
+}
+
+/* =====================================================================
+ * 暗罩 + 白字：搜索框适配
+ * ===================================================================== */
+.lib-search-field {
+  background: rgba(6, 11, 22, 0.34);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.lib-search-field:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.lib-search-field:focus-within {
+  background: rgba(6, 11, 22, 0.52);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 4px rgba(183, 208, 255, 0.12);
+}
+
+.lib-search-field > svg {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.lib-search-input,
+.lib-search-input::placeholder {
+  color: #ffffff;
+}
+
+.lib-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.lib-scope {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+/* =====================================================================
+ * 所有弹窗：不透明白磨砂 + 局部深色文字
+ * --bg-pop 是不透明渐变，所以下层内容完全透不过来；
+ * 白底上必须反色，否则白字看不见。
+ * ===================================================================== */
+.lib-scope-pop,
+.lib-menu,
+.lib-modal,
+.lib-popover,
+.lib-toast {
+  --text-1: #0b1018;
+  --text-2: rgba(11, 16, 24, 0.9);
+  --text-3: rgba(11, 16, 24, 0.66);
+  --text-4: rgba(11, 16, 24, 0.48);
+  --line: rgba(11, 16, 24, 0.13);
+  --line-hair: rgba(11, 16, 24, 0.08);
+  --line-strong: rgba(11, 16, 24, 0.2);
+  --accent: #2c5cc5;
+  --accent-line: rgba(44, 92, 197, 0.34);
+  --accent-soft: rgba(44, 92, 197, 0.1);
+  /* 白底浮层：边框与滚动条也要反色，否则白边框消失、深色滚动条突兀 */
+  color-scheme: light;
+  border-color: rgba(11, 16, 24, 0.14);
+  background: var(--bg-pop);
+  backdrop-filter: blur(24px) saturate(120%);
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+}
+
+/* 四块区域容器：阴影加强，让玻璃面板从暗罩上浮起来 */
+.lib-top,
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.2);
 }
