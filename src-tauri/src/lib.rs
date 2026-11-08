@@ -19,6 +19,7 @@
 //! | [`updater`] | GitHub Release 检查 / 下载 / 静默安装 |
 //! | [`windows`] | 窗口控制（便捷栏自适应、库窗口显示） |
 //! | [`tray`] | 系统托盘图标与菜单 |
+//! | [`system`] | 系统级动作：锁屏 / 睡眠 / 关机 / 重启 / 清空回收站 |
 //! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
 //! | [`plugins`] | 运行期插件系统：目录发现 + 清单校验 + 注册表（W1 骨架） |
 
@@ -32,6 +33,7 @@ mod picker;
 mod platform;
 mod plugins;
 mod store;
+mod system;
 mod timing;
 mod tray;
 mod updater;
@@ -121,6 +123,7 @@ pub fn run() {
             plugins::commands::set_scan_source_enabled,
             plugins::commands::list_skins,
             plugins::commands::read_skin_css,
+            system::system_action,
         ])
         .build(context)
         .expect("error while building tauri application");

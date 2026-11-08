@@ -153,6 +153,13 @@ export function setScanSourceEnabled(
   return invoke<ScanSourceDto[]>("set_scan_source_enabled", { id, enabled });
 }
 
+/* ---------------- 系统动作 ---------------- */
+
+/** 锁屏 / 睡眠 / 关机 / 重启 / 清空回收站（后端有白名单，未知 kind 会被拒） */
+export function systemAction(kind: string): Promise<void> {
+  return invoke("system_action", { kind });
+}
+
 /* ---------------- 皮肤 ---------------- */
 
 /** 列出全部可用皮肤（内置 + 插件） */

@@ -31,7 +31,7 @@
 | W4-3 | 示例皮肤插件（端到端验证） | done | W4-2 | 装一个样例皮肤即可切换并持久化 | 2026-11-08 | - | examples/plugins/aurora-skin 示例皮肤（只覆写 CSS 变量）+ README 说明安装与约束；新增单测用同一套校验验证示例清单与 CSS 通过 |
 | PL-1 | 样板插件：计算器 + 单位换算 | done | W3-4 | 纯函数 14 项断言通过（node --experimental-strip-types 直跑）；= 12*3+8 → 44；37C → 98.6°F；100USD → $100.00（仅格式化，不做汇率换算） | 2026-11-08 | - | 内置插件 builtin.calculator：expr.ts 纯函数 + calculator.ts 插件壳；currency 只格式化，汇率刻意不实现（避免给错数字） |
 | PL-2 | 网页 / URL 直达 | done | PL-1 | `g <关键词>` 与裸域名均可打开 | 2026-11-08 | - | builtin.web-search：g/bd/bing 前缀 + 裸域名/URL 直达，全部走 openUrl 动作；9 项断言通过（含 1.2.3、abc.notatld 误判防护） |
-| PL-3 | 系统命令（锁屏 / 休眠 / 关机 / 重启 / 清回收站） | pending | PL-1 | 各项执行结果与系统原生一致 | - | - | - |
+| PL-3 | 系统命令（锁屏 / 休眠 / 关机 / 重启 / 清回收站） | done | PL-1 | 各项执行结果与系统原生一致 | 2026-11-08 | - | system.rs 白名单 5 个动作（参数数组、不经 shell）+ 2 个单测；builtin.system-commands 精确匹配 + 破坏性动作二次确认弹层；10 项断言通过 |
 | PL-4 | 彩蛋迁移为内置插件 | done | W3-4 | 搜名字弹图行为与现状一致 | 2026-11-08 | - | builtin.easter-egg：名单与匹配迁入插件，弹层由插件 activate 用 DOM 实现（不扩展宿主契约）；宿主侧的 EASTER_NAMES/easterImg/EasterModal 全部删除；行为变化：回车改为点击结果 |
 | PL-5 | Steam / Epic / Xbox 游戏扫描（L0 glob） | done | W2-6 | 游戏出现在目录且可启动 | 2026-11-08 | - | examples/plugins/games：Steam+Epic 两个 glob 源（match/exclude）；新增单测用示例 manifest 的真实 pattern 扫模拟库结构，排除 unins/UnityCrashHandler 生效；本机无 Steam 故实际 0 结果 |
 | PL-6 | 亮色 / 高对比皮肤（L0 CSS） | dropped | W4-3 | 两套皮肤均可切换且无样式残留 | - | - | 已取消：用户决定砍掉：亮色主题不只是覆写变量，浅底下半透明表面与阴影需重新设计，工作量高于其余三项之和 |

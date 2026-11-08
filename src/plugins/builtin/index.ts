@@ -8,6 +8,7 @@
 import * as appSearch from "./appSearch";
 import * as calculator from "./calculator";
 import * as easterEgg from "./easterEgg";
+import * as systemCommands from "./systemCommands";
 import * as webSearch from "./webSearch";
 
 let registered = false;
@@ -20,4 +21,5 @@ export function registerBuiltinPlugins(): void {
   calculator.register();
   webSearch.register();
   easterEgg.register();
+  systemCommands.register();
 }
