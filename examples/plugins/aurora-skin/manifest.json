@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.mountain.aurora",
+  "name": "Aurora 极光（示例皮肤）",
+  "version": "1.0.0",
+  "author": "Mountain",
+  "description": "示例皮肤插件：只覆写 tokens.css 的 CSS 变量换一套配色，不含任何脚本。可整目录拷到插件目录试用。",
+  "kinds": ["skin"],
+  "contributes": {
+    "skin": {
+      "css": "skin.css",
+      "scopes": ["library", "dock"]
+    }
+  }
+}

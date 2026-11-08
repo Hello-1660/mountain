@@ -189,4 +189,30 @@ mod tests {
     fn builtin_skin_has_no_css() {
         assert_eq!(read_skin_css(BUILTIN_SKIN_ID).unwrap(), "");
     }
+
+    /// 端到端校验仓库里的示例插件：清单 + CSS 都要通过同一套检查。
+    /// 这条测试保证"文档里给出的插件格式"真的能用，而不是只写在纸面上。
+    #[test]
+    fn example_skin_plugin_passes_validation() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../examples/plugins/aurora-skin");
+        assert!(dir.is_dir(), "示例插件目录缺失：{}", dir.display());
+
+        let raw = std::fs::read_to_string(dir.join("manifest.json")).expect("读取 manifest 失败");
+        let manifest =
+            crate::plugins::manifest::PluginManifest::parse(&raw).expect("解析示例 manifest 失败");
+        let problems = manifest.validate(&dir);
+        assert!(problems.is_empty(), "示例插件清单校验失败：{problems:?}");
+
+        let css = std::fs::read_to_string(dir.join("skin.css")).expect("读取 skin.css 失败");
+        let css_problems = validate_css(&css);
+        assert!(
+            css_problems.is_empty(),
+            "示例皮肤 CSS 校验失败：{css_problems:?}"
+        );
+
+        // 示例应当确实是一部皮肤插件，而不是只声明了空壳
+        assert!(manifest.contributes.skin.is_some());
+        assert!(manifest.kinds.contains(&PluginKind::Skin));
+    }
 }

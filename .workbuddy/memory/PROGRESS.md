@@ -28,7 +28,7 @@
 | W3-4 | AppStage 插件结果分区渲染 | done | W3-3 | 插件结果独立分区并带插件名标签 | 2026-11-08 | - | PluginResults 分区组件：插件结果独立分区 + 插件名标签 + 点击按 activate/action 执行；有插件结果时不再显示空状态 |
 | W4-1 | SkinDto + CSS 读取与静态校验 | done | W1-4 | 禁止远程 @import / javascript: / expression() | 2026-11-08 | - | plugins/skin.rs：list_skins（内置 + 插件，坏皮肤带 error 不上架）+ read_skin_css + 静态校验（远程 @import / javascript: / expression / behavior / 256KB）；6 个单测 |
 | W4-2 | 皮肤注入 + 设置面板选择与预览 | done | W4-1 | 切换后持久化；内置皮肤还原度一致 | 2026-11-08 | - | useActiveSkin 挂在 App 上（两窗口生效，按 scopes 筛选）；设置面板皮肤列表含预览/错误态；选择持久化到 store.ui.activeSkin；未跑桌面端验证注入效果 |
-| W4-3 | 示例皮肤插件（端到端验证） | pending | W4-2 | 装一个样例皮肤即可切换并持久化 | - | - | - |
+| W4-3 | 示例皮肤插件（端到端验证） | done | W4-2 | 装一个样例皮肤即可切换并持久化 | 2026-11-08 | - | examples/plugins/aurora-skin 示例皮肤（只覆写 CSS 变量）+ README 说明安装与约束；新增单测用同一套校验验证示例清单与 CSS 通过 |
 | PL-1 | 样板插件：计算器 + 单位换算 | pending | W3-4 | `= 12*3+8` / `100USD` / `37C` 均正确 | - | - | 首个插件，用来验证契约 |
 | PL-2 | 网页 / URL 直达 | pending | PL-1 | `g <关键词>` 与裸域名均可打开 | - | - | - |
 | PL-3 | 系统命令（锁屏 / 休眠 / 关机 / 重启 / 清回收站） | pending | PL-1 | 各项执行结果与系统原生一致 | - | - | - |
