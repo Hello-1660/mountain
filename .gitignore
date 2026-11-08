@@ -28,5 +28,5 @@ dist-ssr
 # PROGRESS.md 是节点台账（进度的唯一事实来源）
 !.workbuddy/skills/
 !.workbuddy/memory/
-# 迁移验证用的本机快照：含用户名与已装软件清单，不入库（每次本地生成）
+# 扫描源等价性快照（含本机软件清单摘要，不入库；缺失时测试会自动生成）
 src-tauri/tests/fixtures/

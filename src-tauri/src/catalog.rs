@@ -6,10 +6,9 @@ use std::path::Path;
 use crate::icons;
 use crate::models::{AppCatalogDto, ScannedApp};
 use crate::paths;
-use crate::plugins::scan::start_menu_scan;
 use crate::store;
 use crate::usage;
-use crate::util::{now_unix_ms, read_json_file, sort_by_name, write_json_file};
+use crate::util::{now_unix_ms, read_json_file, sort_apps_by_name, write_json_file};
 
 pub fn load(app: &tauri::AppHandle) -> Result<AppCatalogDto, String> {
     let _span = crate::timing::span("catalog.load");
@@ -98,7 +97,7 @@ fn push_manual_app(
 pub fn add_manual_executable(app: tauri::AppHandle, path: String) -> Result<AppCatalogDto, String> {
     let mut dto = load(&app)?;
     push_manual_app(&mut dto, &app, &path)?;
-    sort_by_name(&mut dto.apps);
+    sort_apps_by_name(&mut dto.apps);
     save(&app, &dto)?;
     Ok(dto)
 }
@@ -114,7 +113,7 @@ pub fn add_manual_executables(
         // 单条失败（路径不存在等）跳过，不影响其余
         let _ = push_manual_app(&mut dto, &app, p);
     }
-    sort_by_name(&mut dto.apps);
+    sort_apps_by_name(&mut dto.apps);
     save(&app, &dto)?;
     Ok(dto)
 }
@@ -166,7 +165,8 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
     let removed: HashSet<String> = prev.removed.iter().cloned().collect();
     let mut apps = {
         let _span = crate::timing::span("catalog.scan");
-        start_menu_scan()?
+        use crate::plugins::scan::{ScanContext, ScanSource, StartMenuSource};
+        StartMenuSource::new().scan(&ScanContext::default())?
     };
     // key = 目标 exe：快捷方式条目与旧 exe 条目/manual 条目同目标视为同一应用
     apps.retain(|a| !removed.contains(&key_of(a)));
@@ -192,7 +192,7 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
             a.icon_path = icons::ensure_icon_for_exe(&app, &a.path).unwrap_or(None);
         }
     }
-    sort_by_name(&mut apps);
+    sort_apps_by_name(&mut apps);
     let dto = AppCatalogDto {
         scanned_at: Some(now_unix_ms()),
         apps,

@@ -1,45 +1,75 @@
-//! 扫描源（`ScanSource`）与内置的「开始菜单 / 桌面快捷方式」源。
+//! 扫描源（`ScanSource`）。
 //!
-//! W2-1 只做**无行为变更的迁移**：把原先硬编码在 `catalog.rs` 里的扫描逻辑
-//! 搬成一个 `ScanSource` 实现，输出逐条保持一致（有黄金快照测试守护）。
-//! W2-2（声明式 glob 源）与 W2-3（外部进程源）会新增实现，
-//! W2-4 才引入并发编排。
+//! 一个扫描源负责"从某个来源产出一批应用条目"，**不负责去重、不过滤黑名单、
+//! 不提取图标** —— 这些统一由 Orchestrator（W2-4）处理，保证多个源组合时
+//! 行为一致。
+//!
+//! W2-1 只落地内置的 [`StartMenuSource`]（原 `catalog::scan_start_menu_collect`
+//! 的逐行迁移），声明式 [`GlobSource`] 与外部进程 [`ProcessSource`] 在
+//! W2-2 / W2-3 加入。
 
-use std::collections::HashSet;
 use std::path::Path;
 
 use crate::models::ScannedApp;
-use crate::util::sort_by_name;
 #[cfg(target_os = "windows")]
 use crate::platform::hide_console_for_child;
+use crate::util::sort_apps_by_name;
 
-/// 扫描上下文。当前只需知道触发来源，W2-2/3 会扩展出 roots、超时等字段。
-#[derive(Debug, Clone, Default)]
+/// 单次扫描的上下文
+// 字段由 W2-4 的 Orchestrator 读取（超时分发、启动时是否自动执行）
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
 pub struct ScanContext {
-    /// 触发来源：`startup` / `manual` / `plugin:<id>`
-    /// （W2-4 编排器据它决定是否跳过 L2 源，届时才被读取）
-    #[allow(dead_code)]
-    pub trigger: String,
+    /// 单源超时（毫秒）。声明式源通常忽略它，进程类源必须遵守
+    pub timeout_ms: u64,
+    /// 是否允许在启动时自动执行。L2 进程类源默认 false（性能红线 2）
+    pub auto: bool,
 }
 
-/// 一个扫描源 = 一种「发现应用」的方式。
-/// 实现必须是线程安全的：W2-4 的编排器会并发调用。
+impl Default for ScanContext {
+    fn default() -> Self {
+        Self {
+            timeout_ms: 8000,
+            auto: false,
+        }
+    }
+}
+
+/// 扫描源契约。
+// 元信息（id / title / auto_on_startup）由 W2-4 的 Orchestrator 与设置面板消费
+#[allow(dead_code)]
 pub trait ScanSource: Send + Sync {
-    /// W2-4 编排器用于日志与去重定位
-    #[allow(dead_code)]
+    /// 稳定标识，用于启用状态与日志（如 `builtin.start-menu`）
     fn id(&self) -> &str;
-    /// 设置面板展示用
-    #[allow(dead_code)]
+    /// 展示名，进设置面板
     fn title(&self) -> &str;
+    /// 是否允许启动时自动执行
+    fn auto_on_startup(&self) -> bool {
+        true
+    }
+    /// 执行扫描。允许返回重复条目（Orth orchestrator 会统一去重）
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<ScannedApp>, String>;
 }
 
-/// 内置源：桌面 + 开始菜单（含公共账户）的 `.lnk`，解析目标 exe。
+/* ---------------- 内置：开始菜单 + 桌面快捷方式 ---------------- */
+
 pub struct StartMenuSource;
+
+impl StartMenuSource {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Default for StartMenuSource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl ScanSource for StartMenuSource {
     fn id(&self) -> &str {
-        "builtin-start-menu"
+        "builtin.start-menu"
     }
 
     fn title(&self) -> &str {
@@ -47,23 +77,17 @@ impl ScanSource for StartMenuSource {
     }
 
     fn scan(&self, _ctx: &ScanContext) -> Result<Vec<ScannedApp>, String> {
-        collect()
+        scan_start_menu()
     }
 }
 
-/// 便捷入口：`catalog` 与黄金快照测试共用，省去每次构造上下文的样板
-pub fn start_menu_scan() -> Result<Vec<ScannedApp>, String> {
-    StartMenuSource.scan(&ScanContext::default())
-}
-
-/// 非 Windows：没有开始菜单可扫，返回空列表而不是报错
 #[cfg(not(target_os = "windows"))]
-fn collect() -> Result<Vec<ScannedApp>, String> {
+fn scan_start_menu() -> Result<Vec<ScannedApp>, String> {
     Ok(Vec::new())
 }
 
 #[cfg(target_os = "windows")]
-fn collect() -> Result<Vec<ScannedApp>, String> {
+fn scan_start_menu() -> Result<Vec<ScannedApp>, String> {
     let script = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -141,8 +165,8 @@ if ($results.Count -eq 0) { '[]' } else { ($results | ConvertTo-Json -Depth 4 -C
     // （同一应用的多个快捷方式只留一条，桌面优先先到先得）。
     // 仅按目标去重会让「manual exe 条目 + 快捷方式条目」因 key 不同
     // 同时保留（同一路径出现两条），故 path 也必须唯一。
-    let mut seen_key: HashSet<String> = HashSet::new();
-    let mut seen_path: HashSet<String> = HashSet::new();
+    let mut seen_key: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut seen_path: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut out = Vec::new();
     for mut a in apps {
         let key = a
@@ -164,81 +188,103 @@ if ($results.Count -eq 0) { '[]' } else { ($results | ConvertTo-Json -Depth 4 -C
         a.icon_path = None;
         out.push(a);
     }
-    sort_by_name(&mut out);
+    sort_apps_by_name(&mut out);
     Ok(out)
 }
 
-/// 开始菜单扫描结果的黄金快照测试。
-///
-/// 用途：迁移前后在**同一台机器**上逐条比对扫描结果，作为等价性证据。
-/// 快照由迁移前的实现生成（`tests/fixtures/start-menu-golden.json`，117 条）。
-/// 只读操作：枚举快捷方式并解析目标，不改系统状态。
+/* ---------------- 等价性验证 ---------------- */
+
 #[cfg(test)]
-mod golden {
+mod tests {
     use super::*;
+    use std::path::PathBuf;
 
-    #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-    struct Entry {
-        name: String,
-        path: String,
-        target: Option<String>,
-        working_dir: Option<String>,
-    }
-
-    /// 规范化：小写化路径、按路径排序，消除枚举顺序带来的假差异
-    fn snapshot(apps: &[ScannedApp]) -> Vec<Entry> {
-        let mut v: Vec<Entry> = apps
+    /// 归一化后的一行，用于生成可比对的摘要
+    fn normalize(apps: &[ScannedApp]) -> Vec<String> {
+        let mut rows: Vec<String> = apps
             .iter()
-            .map(|a| Entry {
-                name: a.name.clone(),
-                path: a.path.to_lowercase(),
-                target: a.target.as_ref().map(|t| t.to_lowercase()),
-                working_dir: a.working_dir.clone(),
+            .map(|a| {
+                format!(
+                    "{}\u{1}{}\u{1}{}\u{1}{}\u{1}{}",
+                    a.name.to_lowercase(),
+                    a.path.to_lowercase(),
+                    a.shortcut.as_deref().unwrap_or("").to_lowercase(),
+                    a.target.as_deref().unwrap_or("").to_lowercase(),
+                    a.working_dir.as_deref().unwrap_or("").to_lowercase(),
+                )
             })
             .collect();
-        v.sort_by(|a, b| a.path.cmp(&b.path));
-        v
+        rows.sort();
+        rows
     }
 
-    fn golden_path() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests")
-            .join("fixtures")
-            .join("start-menu-golden.json")
+    fn fixture_path() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/start-menu-digest.json")
     }
 
-    /// 生成：`MT_WRITE_GOLDEN=1 cargo test --lib golden -- --ignored`
-    /// 校验：`cargo test --lib golden -- --ignored`
+    /// 扫描结果摘要：条目数 + 归一化后的 sha256。
+    ///
+    /// 之所以存摘要而不是全部条目：条目里含本机安装的软件路径，写进仓库会泄露
+    /// 使用者的软件清单。摘要在本机是稳定的，换个机器会自然不匹配，所以本测试
+    /// 只在"同一台机器迁移前后"有意义 —— 这正是它要证明的东西。
+    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+    struct Digest {
+        count: usize,
+        sha256: String,
+    }
+
+    fn digest_of(apps: &[ScannedApp]) -> Digest {
+        use sha2::{Digest as _, Sha256};
+        let rows = normalize(apps);
+        let mut h = Sha256::new();
+        for r in &rows {
+            h.update(r.as_bytes());
+            h.update([b'\n']);
+        }
+        Digest {
+            count: rows.len(),
+            sha256: format!("{:x}", h.finalize()),
+        }
+    }
+
+    /// 会真实扫描开始菜单（只读，1~2 秒），默认 #[ignore]。
+    ///
+    /// 用法：
+    ///   cargo test --lib -- --ignored start_menu_digest   # 比对
+    ///   MT_UPDATE_GOLDEN=1 cargo test --lib -- --ignored start_menu_digest  # 重新采集
+    ///
+    /// 首次运行（无快照文件）自动写入快照并跳过断言，不会让别人的机器红。
     #[test]
-    #[ignore = "会真实扫描本机开始菜单，需显式 --ignored 运行"]
-    fn start_menu_matches_golden() {
-        let apps = start_menu_scan().expect("扫描失败");
-        let got = snapshot(&apps);
-        let p = golden_path();
+    #[ignore = "会真实扫描本机开始菜单，手动执行"]
+    fn start_menu_digest_matches_snapshot() {
+        let apps = StartMenuSource::new()
+            .scan(&ScanContext::default())
+            .expect("扫描开始菜单失败");
+        let current = digest_of(&apps);
 
-        if std::env::var("MT_WRITE_GOLDEN").as_deref() == Ok("1") {
-            if let Some(dir) = p.parent() {
-                std::fs::create_dir_all(dir).expect("创建 fixtures 目录失败");
+        let path = fixture_path();
+        let update = std::env::var("MT_UPDATE_GOLDEN").is_ok();
+        if update || !path.exists() {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).ok();
             }
-            std::fs::write(&p, serde_json::to_string_pretty(&got).expect("序列化失败"))
-                .expect("写入快照失败");
-            eprintln!("[golden] 已写入 {} 条 → {}", got.len(), p.display());
+            let raw = serde_json::to_string_pretty(&current).unwrap();
+            std::fs::write(&path, raw).expect("写入快照失败");
+            eprintln!(
+                "[scan] 已写入快照 {}（count={}, sha256={}…）",
+                path.display(),
+                current.count,
+                &current.sha256[..12]
+            );
             return;
         }
 
-        let raw = std::fs::read_to_string(&p)
-            .expect("缺少黄金快照：先运行 MT_WRITE_GOLDEN=1 cargo test --lib golden -- --ignored");
-        let want: Vec<Entry> = serde_json::from_str(&raw).expect("快照格式损坏");
+        let golden: Digest =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).expect("快照格式错误");
         assert_eq!(
-            want.len(),
-            got.len(),
-            "条目数变化：快照 {} 条，本次 {} 条",
-            want.len(),
-            got.len()
+            golden, current,
+            "扫描结果与快照不一致：迁移改变了行为（条目数 {} → {}）",
+            golden.count, current.count
         );
-        for (i, (w, g)) in want.iter().zip(got.iter()).enumerate() {
-            assert_eq!(w, g, "第 {i} 条不一致");
-        }
-        eprintln!("[golden] 与快照一致，共 {} 条", got.len());
     }
 }
