@@ -7,7 +7,6 @@
 
 import { useEffect, type RefObject } from "react";
 
-import { EASTER_NAMES } from "../constants";
 import type { ContextMenuState, ScopeId, Sel } from "../types";
 import type { ScannedApp } from "../../../types";
 
@@ -29,7 +28,6 @@ interface KeyboardArgs {
   setSettingsOpen: (v: boolean) => void;
   setScopeOpen: (v: boolean) => void;
   setRowContextMenu: (v: ContextMenuState | null) => void;
-  setEasterImg: (src: string | null) => void;
 }
 
 export function useLibraryKeyboard(args: KeyboardArgs): void {
@@ -51,7 +49,6 @@ export function useLibraryKeyboard(args: KeyboardArgs): void {
     setSettingsOpen,
     setScopeOpen,
     setRowContextMenu,
-    setEasterImg,
   } = args;
 
   useEffect(() => {
@@ -166,11 +163,6 @@ export function useLibraryKeyboard(args: KeyboardArgs): void {
         }
         if (e.key === "Enter") {
           e.preventDefault();
-          const hit = EASTER_NAMES.find((n) => n === query.trim());
-          if (hit) {
-            setEasterImg(`${import.meta.env.BASE_URL}easter/${hit}.jpg`);
-            return;
-          }
           const a = filtered[i];
           if (a) launch(a);
           return;
@@ -184,15 +176,6 @@ export function useLibraryKeyboard(args: KeyboardArgs): void {
           return;
         }
         return;
-      }
-      // 无选中时 Enter：命中彩蛋则弹图
-      if (e.key === "Enter") {
-        const hit = EASTER_NAMES.find((n) => n === query.trim());
-        if (hit) {
-          e.preventDefault();
-          setEasterImg(`${import.meta.env.BASE_URL}easter/${hit}.jpg`);
-          return;
-        }
       }
       // 无选中：↑↓ 直接进入应用列表（首项/末项）
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -225,6 +208,5 @@ export function useLibraryKeyboard(args: KeyboardArgs): void {
     setSettingsOpen,
     setScopeOpen,
     setRowContextMenu,
-    setEasterImg,
   ]);
 }

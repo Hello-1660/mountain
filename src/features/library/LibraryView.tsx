@@ -29,7 +29,7 @@ import AppStage from "./components/AppStage";
 import GroupRail from "./components/GroupRail";
 import Inspector from "./components/Inspector";
 import LibraryHeader from "./components/LibraryHeader";
-import { EasterModal, UpdatePromptModal } from "./components/LibraryModals";
+import { UpdatePromptModal } from "./components/LibraryModals";
 import RecentStrip from "./components/RecentStrip";
 import RowContextMenu from "./components/RowContextMenu";
 import { useFileDetail } from "./hooks/useFileDetail";
@@ -200,7 +200,6 @@ export default function LibraryView() {
     setSettingsOpen: ui.setSettingsOpen,
     setScopeOpen: ui.setScopeOpen,
     setRowContextMenu: ui.setRowContextMenu,
-    setEasterImg: ui.setEasterImg,
   });
 
   if (!data.store) {
@@ -372,10 +371,6 @@ export default function LibraryView() {
             onCancel={() => settings.setUpdatePrompt(null)}
             onConfirm={() => void settings.startUpdate()}
           />
-        )}
-
-        {ui.easterImg && (
-          <EasterModal src={ui.easterImg} onClose={() => ui.setEasterImg(null)} />
         )}
 
         <Toaster items={toasts} />

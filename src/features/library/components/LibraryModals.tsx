@@ -55,27 +55,3 @@ export function UpdatePromptModal({
     </div>
   );
 }
-
-export function EasterModal({
-  src,
-  onClose,
-}: {
-  src: string;
-  onClose: () => void;
-}) {
-  return (
-    <div
-      className="lib-modal-mask"
-      onClick={onClose}
-      role="dialog"
-      aria-label="彩蛋图片"
-    >
-      <img
-        className="lib-easter-img"
-        src={src}
-        alt="彩蛋"
-        onClick={(e) => e.stopPropagation()}
-      />
-    </div>
-  );
-}

@@ -60,7 +60,6 @@ export function useLibraryUi() {
   /* ---------- 使用记录勾选 / 图标主色 / 彩蛋 ---------- */
   const [checkedRecords, setCheckedRecords] = useState<Set<string>>(new Set());
   const [tints, setTints] = useState<Record<string, string>>({});
-  const [easterImg, setEasterImg] = useState<string | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const settingsWrapRef = useRef<HTMLDivElement>(null);
@@ -181,8 +180,6 @@ export function useLibraryUi() {
     tints,
     rememberTint,
     toggleRecordCheck,
-    easterImg,
-    setEasterImg,
     searchRef,
     settingsWrapRef,
     rowContextMenuRef,
