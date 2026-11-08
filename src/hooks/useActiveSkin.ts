@@ -31,16 +31,24 @@ function currentWindowLabel(): string {
   }
 }
 
-/** 皮肤里声明了非 none 的 --window-frost 就认为"想要磨砂" */
-function wantsFrost(css: string): boolean {
-  return /--window-frost\s*:\s*(?!none\b)[^;]+;/i.test(css);
+/**
+ * OS 级材质是**可选**的：DWM 亚克力没有强度参数，一开就偏重。
+ * 皮肤必须显式写 `--window-frost-os: acrylic | mica` 才会启用；
+ * 不写或写 none 时只用 CSS 那层可精细调节的轻磨砂。
+ */
+function osBackdropKind(css: string | null): "acrylic" | "mica" | "none" {
+  if (!css) return "none";
+  const m = /--window-frost-os\s*:\s*([^;]+);/i.exec(css);
+  if (!m) return "none";
+  const v = m[1].trim().toLowerCase();
+  return v === "acrylic" || v === "mica" ? v : "none";
 }
 
 /** 只在库窗口调用：dock 按用户要求保持纯透明，不施加 OS 材质 */
 async function applyBackdrop(css: string | null): Promise<void> {
   if (currentWindowLabel() !== "library") return;
   try {
-    await setWindowBackdrop(css && wantsFrost(css) ? "acrylic" : "none");
+    await setWindowBackdrop(osBackdropKind(css));
   } catch (e) {
     // 旧版 Windows 或材质不可用时降级，CSS 层磨砂仍然生效
     console.warn("[skin] OS 背景材质不可用：", String(e));
