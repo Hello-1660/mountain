@@ -191,3 +191,14 @@ pub struct PluginListDto {
     pub plugins: Vec<PluginDto>,
     pub broken: Vec<BrokenPluginDto>,
 }
+
+/// 设置面板里的一个扫描源开关
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanSourceDto {
+    pub id: String,
+    pub title: String,
+    /// 内置源：只能停用，不能删除
+    pub builtin: bool,
+    pub enabled: bool,
+}

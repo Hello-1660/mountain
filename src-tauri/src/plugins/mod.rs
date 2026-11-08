@@ -42,6 +42,10 @@ pub struct PluginState {
     #[allow(dead_code)]
     #[serde(default)]
     pub authorized: HashMap<String, Vec<String>>,
+    /// 被单独停用的**扫描源** id（`builtin-start-menu` 或 `pluginId::sourceId`）。
+    /// 与插件级 `enabled` 分开：一个插件可以整体启用，但只关掉其中一个源。
+    #[serde(default)]
+    pub disabled_sources: Vec<String>,
 }
 
 impl PluginState {
@@ -121,4 +125,35 @@ pub fn with_registry<R>(f: impl FnOnce(&PluginRegistry) -> R) -> R {
 
 pub fn is_ready() -> bool {
     READY.load(Ordering::SeqCst)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_state_round_trips_disabled_sources() {
+        let json = r#"{
+          "enabled": { "com.example.a": false },
+          "disabledSources": ["builtin-start-menu", "com.example.b::steam"]
+        }"#;
+        let st: PluginState = serde_json::from_str(json).expect("应能解析");
+        assert_eq!(st.enabled.get("com.example.a"), Some(&false));
+        assert_eq!(st.disabled_sources.len(), 2);
+        assert!(st.disabled_sources.iter().any(|s| s == "builtin-start-menu"));
+
+        // 写回后再读一遍，字段名必须是 camelCase（前端与旧文件都要认）
+        let out = serde_json::to_string(&st).expect("应能序列化");
+        assert!(out.contains("\"disabledSources\""));
+        let again: PluginState = serde_json::from_str(&out).unwrap();
+        assert_eq!(again.disabled_sources, st.disabled_sources);
+    }
+
+    #[test]
+    fn old_state_file_without_new_field_still_loads() {
+        // 老版本写下的 plugins.json 没有 disabledSources，必须能平滑读取
+        let json = r#"{ "enabled": {}, "authorized": {} }"#;
+        let st: PluginState = serde_json::from_str(json).expect("旧文件应可读");
+        assert!(st.disabled_sources.is_empty());
+    }
 }

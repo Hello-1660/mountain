@@ -1,9 +1,12 @@
 /** 设置浮层：开机自启、最近/启动最多开关、版本与更新 */
 
+import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { IconCheck, IconDownload } from "../../../components/icons";
+import { listScanSources, setScanSourceEnabled } from "../../../lib/api";
+import type { ScanSourceDto } from "../../../types";
 import type { Settings } from "../hooks/useSettings";
 
 interface Props {
@@ -11,6 +14,9 @@ interface Props {
   showRecent: boolean;
   showFrequent: boolean;
   onToggleUiSetting: (key: "showRecent" | "showFrequent", v: boolean) => void;
+  /** 立即触发一次全量扫描（复用库窗口的 runScan） */
+  onScanNow: () => void;
+  scanning: boolean;
 }
 
 export default function SettingsPopover({
@@ -18,6 +24,8 @@ export default function SettingsPopover({
   showRecent,
   showFrequent,
   onToggleUiSetting,
+  onScanNow,
+  scanning,
 }: Props) {
   const {
     autostartOn,
@@ -30,6 +38,26 @@ export default function SettingsPopover({
     updateInstalling,
     setUpdatePrompt,
   } = settings;
+
+  /* ---------- 扫描源 ---------- */
+  const [sources, setSources] = useState<ScanSourceDto[]>([]);
+  const [sourcesError, setSourcesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void listScanSources()
+      .then(setSources)
+      .catch((e: unknown) => setSourcesError(String(e)));
+  }, []);
+
+  const toggleSource = useCallback(async (id: string, enabled: boolean) => {
+    try {
+      setSources(await setScanSourceEnabled(id, enabled));
+      setSourcesError(null);
+    } catch (e) {
+      setSourcesError(String(e));
+    }
+  }, []);
 
   return (
     <div className="lib-popover" role="dialog" aria-label="设置">
@@ -93,6 +121,45 @@ export default function SettingsPopover({
           <span className="lib-setting-hint">随时呼出「全部应用」</span>
         </span>
         <span className="lib-kbd">Alt Shift M</span>
+      </div>
+
+      <p className="lib-popover-sub">扫描源</p>
+      {sources.map((s) => (
+        <div className="lib-setting-row" key={s.id}>
+          <span className="lib-setting-text">
+            <span className="lib-setting-name">{s.title}</span>
+            <span className="lib-setting-hint">
+              {s.builtin ? `内置 · ${s.id}` : s.id}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="lib-switch"
+            role="switch"
+            aria-checked={s.enabled}
+            aria-label={`启用扫描源 ${s.title}`}
+            disabled={!isTauri()}
+            onClick={() => void toggleSource(s.id, !s.enabled)}
+          />
+        </div>
+      ))}
+      {sourcesError && <p className="lib-warn-text">{sourcesError}</p>}
+
+      <div className="lib-setting-row">
+        <span className="lib-setting-text">
+          <span className="lib-setting-name">立即扫描</span>
+          <span className="lib-setting-hint">
+            按当前启用的源重新扫描并更新图标
+          </span>
+        </span>
+        <button
+          type="button"
+          className="btn btn--secondary"
+          disabled={scanning || !isTauri()}
+          onClick={onScanNow}
+        >
+          {scanning ? "扫描中…" : "开始"}
+        </button>
       </div>
 
       <div className="lib-setting-row">

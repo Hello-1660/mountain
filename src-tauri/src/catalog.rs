@@ -159,7 +159,7 @@ fn refresh_catalog_blocking(app: tauri::AppHandle) -> Result<AppCatalogDto, Stri
     let mut apps = {
         let _span = crate::timing::span("catalog.scan");
         // 并发跑全部启用的扫描源；黑名单与跨源去重都在编排器里完成
-        let all = sources();
+        let all = sources(&app);
         let report = run_sources(&all, &removed, "manual");
         report.apps
     };

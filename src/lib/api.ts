@@ -13,6 +13,7 @@ import type {
   DockItem,
   FileDetail,
   PluginListDto,
+  ScanSourceDto,
   StartupPhase,
   UpdateCheckDto,
   UsageSnapshot,
@@ -136,6 +137,19 @@ export function setPluginEnabled(
   enabled: boolean,
 ): Promise<PluginListDto> {
   return invoke<PluginListDto>("set_plugin_enabled", { id, enabled });
+}
+
+/** 列出全部扫描源及启停状态 */
+export function listScanSources(): Promise<ScanSourceDto[]> {
+  return invoke<ScanSourceDto[]>("list_scan_sources");
+}
+
+/** 单独启停某个扫描源，返回刷新后的列表 */
+export function setScanSourceEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<ScanSourceDto[]> {
+  return invoke<ScanSourceDto[]>("set_scan_source_enabled", { id, enabled });
 }
 
 /** 前端把自测阶段并进启动耗时报告（原点为 WebView 导航起点） */

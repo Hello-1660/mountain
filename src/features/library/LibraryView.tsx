@@ -204,6 +204,7 @@ export default function LibraryView() {
               showRecent={derived.uiRecent}
               showFrequent={derived.uiFrequent}
               onToggleUiSetting={actions.toggleUiSetting}
+              onScanNow={actions.runScan}
             />
 
             <GroupRail

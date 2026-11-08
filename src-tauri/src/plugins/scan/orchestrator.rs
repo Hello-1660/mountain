@@ -155,9 +155,9 @@ pub fn run(sources: &[Box<dyn ScanSource>], removed: &HashSet<String>, trigger: 
     }
 }
 
-/// 当前启用的全部扫描源。
+/// 全部可用的扫描源（**不考虑**用户在设置面板里的启停）。
 /// 顺序即优先级：内置开始菜单源永远第一，插件源按注册表顺序（目录名排序）追加。
-pub fn sources() -> Vec<Box<dyn ScanSource>> {
+pub fn all_sources() -> Vec<Box<dyn ScanSource>> {
     let mut out: Vec<Box<dyn ScanSource>> = vec![Box::new(StartMenuSource)];
 
     crate::plugins::with_registry(|reg| {
@@ -195,6 +195,17 @@ pub fn sources() -> Vec<Box<dyn ScanSource>> {
     });
 
     out
+}
+
+/// 本次扫描真正要跑的源：在 [`all_sources`] 基础上剔除被用户停用的。
+pub fn sources(app: &tauri::AppHandle) -> Vec<Box<dyn ScanSource>> {
+    let state = crate::plugins::load_state(app);
+    let mut all = all_sources();
+    if !state.disabled_sources.is_empty() {
+        let disabled: HashSet<&str> = state.disabled_sources.iter().map(|s| s.as_str()).collect();
+        all.retain(|s| !disabled.contains(s.id()));
+    }
+    all
 }
 
 #[cfg(test)]

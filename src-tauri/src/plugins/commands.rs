@@ -6,9 +6,10 @@
 
 use tauri::Emitter;
 
-use crate::models::{BrokenPluginDto, PluginDto, PluginListDto};
+use crate::models::{BrokenPluginDto, PluginDto, PluginListDto, ScanSourceDto};
 
 use super::registry::PluginRegistry;
+use super::scan::orchestrator;
 use super::{load_state, reload, save_state, with_registry};
 
 /// 注册表快照 → DTO
@@ -89,4 +90,51 @@ pub fn set_plugin_enabled(
     let dto = to_dto(&reg, true);
     let _ = app.emit("plugins-changed", dto.clone());
     Ok(dto)
+}
+
+/* ---------------- 扫描源 ---------------- */
+
+fn scan_sources_dto(app: &tauri::AppHandle) -> Vec<ScanSourceDto> {
+    let state = load_state(app);
+    orchestrator::all_sources()
+        .iter()
+        .map(|s| ScanSourceDto {
+            id: s.id().to_string(),
+            title: s.title().to_string(),
+            builtin: s.id() == "builtin-start-menu",
+            enabled: !state.disabled_sources.iter().any(|d| d == s.id()),
+        })
+        .collect()
+}
+
+/// 列出全部扫描源及其启停状态（含内置开始菜单源）
+#[tauri::command]
+pub fn list_scan_sources(app: tauri::AppHandle) -> Vec<ScanSourceDto> {
+    scan_sources_dto(&app)
+}
+
+/// 单独启停某个扫描源，落盘到 `plugins.json` 的 `disabledSources`
+#[tauri::command]
+pub fn set_scan_source_enabled(
+    app: tauri::AppHandle,
+    id: String,
+    enabled: bool,
+) -> Result<Vec<ScanSourceDto>, String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err("扫描源 id 为空".into());
+    }
+    // 只允许操作真实存在的源，避免往状态文件里写垃圾 id
+    let known = orchestrator::all_sources().iter().any(|s| s.id() == id);
+    if !known {
+        return Err(format!("找不到扫描源：{id}"));
+    }
+
+    let mut state = load_state(&app);
+    state.disabled_sources.retain(|d| d != &id);
+    if !enabled {
+        state.disabled_sources.push(id);
+    }
+    save_state(&app, &state)?;
+    Ok(scan_sources_dto(&app))
 }

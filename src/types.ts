@@ -135,6 +135,15 @@ export interface PluginListDto {
   broken: BrokenPluginDto[];
 }
 
+/** 设置面板里的一个扫描源开关 */
+export interface ScanSourceDto {
+  id: string;
+  title: string;
+  /** 内置源只能停用，不能删除 */
+  builtin: boolean;
+  enabled: boolean;
+}
+
 /**
  * 启动耗时分段（与 Rust `timing.rs` 的 Phase 对应）。
  *
