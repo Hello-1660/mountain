@@ -12,7 +12,6 @@ import {
   DOCK_GROUP_ID,
   FREQUENT_GROUP_ID,
   RECENT_GROUP_ID,
-  aliasOf,
   type ScannedApp,
 } from "../../../types";
 import type { LibraryData } from "./useLibraryData";
@@ -120,21 +119,6 @@ export function useLibraryDerived(data: LibraryData, ui: LibraryUi) {
     [usage, store, dockAppsList, scanned, resolvePathToApp, removedSet],
   );
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    // 有搜索词 → 按搜索域过滤；无输入 → 浏览当前分组
-    const list = listForScope(q ? searchScope : groupId);
-    if (!q) return list;
-    return list.filter((a) => {
-      const alias = aliasOf(store, a.path) ?? "";
-      return (
-        a.name.toLowerCase().includes(q) ||
-        alias.toLowerCase().includes(q) ||
-        a.path.toLowerCase().includes(q)
-      );
-    });
-  }, [query, groupId, searchScope, listForScope, store]);
-
   /* ---------- 各种判定与计数 ---------- */
 
   const frequentCount = useMemo(() => {
@@ -193,7 +177,6 @@ export function useLibraryDerived(data: LibraryData, ui: LibraryUi) {
     scopeName,
     resolvePathToApp,
     listForScope,
-    filtered,
     frequentCount,
     isCustomGroupView,
     isHistoryScope,

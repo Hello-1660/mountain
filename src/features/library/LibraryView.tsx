@@ -5,7 +5,7 @@
  * 再把各区块交给 `components/` 下的展示组件渲染。
  */
 
-import { useCallback, useMemo, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, type MouseEvent } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -36,10 +36,13 @@ import { useFileDetail } from "./hooks/useFileDetail";
 import { useLibraryActions } from "./hooks/useLibraryActions";
 import { useLibraryData } from "./hooks/useLibraryData";
 import { useLibraryDerived } from "./hooks/useLibraryDerived";
+import { useSearch } from "./hooks/useSearch";
 import { useLibraryKeyboard } from "./hooks/useLibraryKeyboard";
 import { useLibraryUi } from "./hooks/useLibraryUi";
 import { useScopeSync } from "./hooks/useScopeSync";
 import { useSettings } from "./hooks/useSettings";
+import { registerBuiltinPlugins } from "../../plugins/builtin";
+import { usePlugins } from "../../plugins/usePlugins";
 import "./styles/library.css";
 
 export default function LibraryView() {
@@ -49,6 +52,31 @@ export default function LibraryView() {
   const detail = useFileDetail(ui.selectedPath);
   const actions = useLibraryActions(data, ui, push);
   const derived = useLibraryDerived(data, ui);
+
+  /* ---------- 搜索聚合（内置应用搜索 + 第三方插件） ---------- */
+
+  // 内置插件只注册一次；外部插件由 loader 懒加载
+  useEffect(() => {
+    registerBuiltinPlugins();
+  }, []);
+
+  /** 主列表看哪个域：有搜索词看搜索域，无搜索词看当前分组 */
+  const scopeForList = ui.query.trim() ? ui.searchScope : ui.groupId;
+  const hostApps = useMemo(
+    () => derived.listForScope(scopeForList),
+    [derived.listForScope, scopeForList],
+  );
+  const aliases = useMemo(() => data.store?.aliases ?? {}, [data.store]);
+  const plugins = usePlugins();
+  const searchPlugins = plugins.enabledOf("search");
+
+  const { apps: filtered } = useSearch({
+    query: ui.query,
+    hostApps,
+    scopeId: scopeForList,
+    aliases,
+    plugins: searchPlugins,
+  });
   const settings = useSettings(push);
 
   useScopeSync(ui.groupId, derived.scopeOptions, ui.setSearchScope);
@@ -135,7 +163,7 @@ export default function LibraryView() {
 
   useLibraryKeyboard({
     sel: ui.sel,
-    filtered: derived.filtered,
+    filtered,
     navIds: derived.navIds,
     groupId: ui.groupId,
     query: ui.query,
@@ -247,11 +275,11 @@ export default function LibraryView() {
                     ? derived.scopeName(ui.searchScope)
                     : currentGroupName
                 }
-                count={derived.filtered.length}
+                count={filtered.length}
                 view={ui.view}
                 onViewChange={ui.setView}
                 store={data.store}
-                apps={derived.filtered}
+                apps={filtered}
                 groupId={ui.groupId}
                 sel={ui.sel}
                 tints={ui.tints}
