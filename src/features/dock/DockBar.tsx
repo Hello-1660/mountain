@@ -20,6 +20,7 @@ import {
   showLibraryWindow,
 } from "../../lib/api";
 import { bootStore } from "../../lib/bootData";
+import { markDockSized } from "../../lib/readyGate";
 import { markStartup } from "../../lib/startupMark";
 import { debounce } from "../../lib/format";
 import { displayName, type AppStore, type DockItem } from "../../types";
@@ -180,15 +181,29 @@ export default function DockBar() {
     // offsetWidth 会坍缩到窗口宽，导致永远撑不大的死锁
     const contentW = items.scrollWidth;
     if (contentW <= 0) return;
-    void fitDockSize(contentW).catch((e) =>
-      console.error(String(e)),
-    );
+    // 尺寸设置完成后才放行窗口显示（见 readyGate）：
+    // 否则窗口会先以配置宽度出现，再被撑到真实宽度，视觉上就是跳一下。
+    void fitDockSize(contentW)
+      .then(() => markDockSized())
+      .catch((e) => {
+        // 失败也必须放行，绝不能卡住窗口显示
+        markDockSized();
+        console.error(String(e));
+      });
   }, []);
 
   const fitDockDebounced = useRef(debounce(fitDock, 120));
+  const fitOnce = useRef(false);
 
   // store 变化（增删便捷项）后适配
   useEffect(() => {
+    // 首屏那次必须立刻测：防抖是给"连续变更"用的，不该拖慢启动。
+    // 测完才能放行窗口显示（readyGate 在等这个信号）。
+    if (!fitOnce.current) {
+      fitOnce.current = true;
+      fitDock();
+      return;
+    }
     fitDockDebounced.current();
   }, [store, fitDock]);
 

@@ -197,26 +197,61 @@ fn boot_script(boot: &Value) -> String {
   if(label&&Array.isArray(d.scopes)&&d.scopes.length&&d.scopes.indexOf(label)<0){{
     diag["init.skip"]="scope";return;
   }}
-  var s=document.createElement("style");
-  s.setAttribute("data-plugin-skin","boot");
-  s.textContent=d.css;
+  var s=document.querySelector("style[data-plugin-skin]");
+  if(!s){{
+    s=document.createElement("style");
+    s.setAttribute("data-plugin-skin","boot");
+  }}
+  // 内容以宿主读到的为准（可能是内联脚本抢先按缓存注入的旧版本）
+  if(s.textContent!==d.css){{s.textContent=d.css;}}
   function attach(){{
-    if(document.querySelector("style[data-plugin-skin]")){{return true;}}
     var h=document.head||document.documentElement;
     if(!h){{return false;}}
-    h.appendChild(s);
-    diag["init.injectedAt"]=now();
+    if(!s.parentNode){{
+      h.appendChild(s);
+      diag["init.injectedAt"]=now();
+    }}
     return true;
   }}
-  if(attach()){{return;}}
+  // 皮肤必须永远排在 head 的最后一个。
+  // index.css 的 :root 默认值、Vite 在 dev 下动态注入的样式表、生产构建的 <link>，
+  // 全都会往 head 追加；而 CSS 变量层叠只看插入顺序，同特异性下后者胜。
+  // 我们注入得比它们早（这正是为了首帧），如果不把自己保持到末尾，
+  // 默认主题就会把整套皮肤盖掉——表现就是"闪一下原皮肤"。
+  function keepLast(){{
+    var h=document.head;
+    if(h&&s.parentNode&&h.lastElementChild!==s){{h.appendChild(s);}}
+  }}
+  function watchHead(){{
+    var h=document.head;
+    if(!h){{return false;}}
+    try{{
+      var mo2=new MutationObserver(keepLast);
+      mo2.observe(h,{{childList:true}});
+      // 启动期结束后不再需要盯着：之后只有 HMR 才会动 head
+      window.setTimeout(function(){{mo2.disconnect();}},12000);
+    }}catch(e){{}}
+    return true;
+  }}
+  if(attach()){{
+    if(!watchHead()){{
+      try{{
+        var mo3=new MutationObserver(function(){{
+          if(watchHead()){{mo3.disconnect();}}
+        }});
+        mo3.observe(document,{{childList:true,subtree:true}});
+      }}catch(e){{}}
+    }}
+    return;
+  }}
   // <html> 还没解析出来：监听 document，元素一出现就挂样式（早于首次 paint）
   try{{
-    var mo=new MutationObserver(function(){{ if(attach()){{mo.disconnect();}} }});
+    var mo=new MutationObserver(function(){{ if(attach()){{mo.disconnect(); if(!watchHead()){{watchHead();}}}} }});
     mo.observe(document,{{childList:true,subtree:true}});
     diag["init.pending"]="observer";
   }}catch(e){{
     // 极端情况下没有 MutationObserver：退回 DOMContentLoaded，聊胜于无
-    document.addEventListener("DOMContentLoaded",attach);
+    document.addEventListener("DOMContentLoaded",function(){{ if(attach()){{watchHead();}} }});
     diag["init.pending"]="dcl";
   }}
 }})();"#
@@ -357,6 +392,7 @@ mod tests {
         let script = boot_script(&boot);
         assert!(script.contains("document.createElement(\"style\")"));
         assert!(script.contains("data-plugin-skin"));
+        assert!(script.contains("keepLast"), "必须守住 head 末尾");
         assert!(!script.contains("</script>"), "不得出现裸闭合标签");
 
         let first = script.lines().next().unwrap();

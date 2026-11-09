@@ -27,6 +27,7 @@ import {
 } from "../lib/api";
 import { bootDiag, markDiag } from "../lib/bootDiag";
 import { bootSkinId } from "../lib/bootData";
+import { whenDockSized } from "../lib/readyGate";
 import type { AppStore } from "../types";
 
 const STYLE_ATTR = "data-plugin-skin";
@@ -106,9 +107,12 @@ function useFrontendReady() {
     markDiag("ready.at", performance.now());
 
     let fired = false;
-    const fire = () => {
+    const fire = async () => {
       if (fired) return;
       fired = true;
+      // dock 的窗口宽度要等磁贴量完才知道。若此刻就 show，会先窄后宽跳一下——
+      // 那是"闪"里最容易被当成皮肤问题的一种，其实与样式无关。
+      if (label === "dock") await whenDockSized();
       markDiag("ready.sentAt", performance.now());
       void frontendReady(label, bootDiag()).catch((e: unknown) => {
         console.warn("[skin] 就绪信号发送失败：", String(e));
