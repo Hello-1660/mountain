@@ -19,6 +19,11 @@
        * 同时刷新缓存；缓存损坏或插件被卸载时异步路径会清掉它。
        */
       (function () {
+        var diag = window.__MT_BOOT_DIAG__ || (window.__MT_BOOT_DIAG__ = {});
+        var now = function () {
+          return window.performance && performance.now ? performance.now() : Date.now();
+        };
+        diag["html.at"] = now();
         try {
           // 首选：宿主在创建本 WebView 时通过 initialization_script 注入的
           // 皮肤资源（每次创建窗口都重新读盘，不依赖 WebView 持久化）。
@@ -31,6 +36,7 @@
             source = "localStorage";
           }
           if (!cache || typeof cache.css !== "string" || !cache.css) {
+            diag["html.skip"] = "no-css";
             console.log("[skin-boot:html] 无可用首帧 CSS（boot/localStorage 均为空）");
             return;
           }
@@ -42,11 +48,13 @@
             ? scopes.indexOf(label) !== -1
             : scopes.indexOf("library") !== -1 && scopes.indexOf("dock") !== -1;
           if (!applies) {
+            diag["html.skip"] = "scope";
             console.log("[skin-boot:html] scopes 不匹配，跳过 label=" + (label || "?"));
             return;
           }
-          // init script 已直接注入 <style>，这里只作回退，避免重复
+          // init script 已注入 <style>，这里只作回退，避免重复
           if (document.querySelector("style[data-plugin-skin]")) {
+            diag["html.skip"] = "already-injected";
             console.log("[skin-boot:html] init script 已注入，跳过");
             return;
           }
@@ -54,11 +62,14 @@
           style.setAttribute("data-plugin-skin", cache.id || "cached");
           style.textContent = cache.css; /* 用 textContent，不解析 HTML */
           document.head.appendChild(style);
+          diag["html.source"] = source;
+          diag["html.injectedAt"] = now();
           console.log(
             "[skin-boot:html] source=" + source + " id=" + cache.id +
             " css_len=" + cache.css.length + " label=" + (label || "?")
           );
         } catch (e) {
+          diag["html.error"] = String(e);
           console.log("[skin-boot:html] 注入异常：" + String(e));
         }
       })();

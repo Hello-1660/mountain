@@ -10,6 +10,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import * as api from "../../../lib/api";
+import { bootCatalog, bootStore } from "../../../lib/bootData";
 import { markStartup } from "../../../lib/startupMark";
 import { useDebouncedSave } from "../../../hooks/useDebouncedSave";
 import {
@@ -23,13 +24,24 @@ import {
 const EMPTY_USAGE: UsageSnapshot = { recentPaths: [], frequentPaths: [] };
 
 export function useLibraryData() {
-  const [store, setStore] = useState<AppStore | null>(null);
-  const [scanned, setScanned] = useState<ScannedApp[]>([]);
-  const [scannedAt, setScannedAt] = useState<number | null>(null);
+  const [store, setStore] = useState<AppStore | null>(() => {
+    // 首屏快照：宿主在 WebView 创建前注入（bootData）。同步初始化意味着
+    // 第一次 render 就是完整界面，不会先画一屏空列表再"啪"地填满。
+    const boot = bootStore();
+    return boot ? normalizeLibraryStore(boot) : null;
+  });
+  const [scanned, setScanned] = useState<ScannedApp[]>(() => bootCatalog()?.apps ?? []);
+  const [scannedAt, setScannedAt] = useState<number | null>(
+    () => bootCatalog()?.scannedAt ?? null,
+  );
   /** 「从启动台移除」黑名单：历史视图（最近/启动最多）据此过滤 */
-  const [removedSet, setRemovedSet] = useState<Set<string>>(new Set());
+  const [removedSet, setRemovedSet] = useState<Set<string>>(
+    () => new Set((bootCatalog()?.removed ?? []).map((r) => r.toLowerCase())),
+  );
   const [scanning, setScanning] = useState(false);
-  const [catalogBootstrapping, setCatalogBootstrapping] = useState(true);
+  const [catalogBootstrapping, setCatalogBootstrapping] = useState(
+    () => bootCatalog() === null,
+  );
   const [usage, setUsage] = useState<UsageSnapshot>(EMPTY_USAGE);
 
   const debouncedSave = useDebouncedSave();
@@ -45,8 +57,10 @@ export function useLibraryData() {
   /* ---------------- store ---------------- */
 
   useEffect(() => {
+    // 首屏数据已在初始化时同步就位，没有待补的 IPC
+    if (store !== null) return;
     void api.loadStore().then((s) => setStore(normalizeLibraryStore(s)));
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -70,10 +84,16 @@ export function useLibraryData() {
 
   useEffect(() => {
     const t0 = performance.now();
+    const booted = bootCatalog();
     let alive = true;
     (async () => {
       try {
-        const dto = await api.loadAppCatalog();
+        // 首屏目录已由宿主注入且非空：不必再问后端要一遍
+        if (booted && booted.apps.length > 0) {
+          applyCatalog(booted);
+          return;
+        }
+        const dto = booted ?? (await api.loadAppCatalog());
         if (!alive) return;
         applyCatalog(dto);
         if (dto.apps.length === 0) {

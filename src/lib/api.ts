@@ -192,9 +192,9 @@ export function systemAction(kind: string): Promise<void> {
   return invoke("system_action", { kind });
 }
 
-/** 前端首帧皮肤已注入，通知后端可以显示窗口了 */
-export function frontendReady(label: string): Promise<void> {
-  return invoke("frontend_ready", { label });
+/** 前端首帧皮肤已注入，通知后端可以显示窗口了；`diag` 是首帧时间点（纯诊断） */
+export function frontendReady(label: string, diag?: unknown): Promise<void> {
+  return invoke("frontend_ready", { label, diag: diag ?? null });
 }
 
 /* ---------------- 自绘标题栏 ---------------- */

@@ -21,7 +21,6 @@ use std::sync::OnceLock;
 use serde_json::{json, Value};
 use tauri::{plugin::Plugin, Wry};
 
-const APP_IDENTIFIER: &str = "com.mountain.launcher";
 /// 固定配置文件名
 const CONFIG_FILE: &str = "active-skin.json";
 /// 指定路径找不到时的兜底皮肤
@@ -31,21 +30,6 @@ pub struct SkinBoot {
     app: OnceLock<tauri::AppHandle>,
     /// 构造阶段（AppHandle 尚不存在）预读的脚本，作为时序兜底
     bootstrap: String,
-}
-
-fn bootstrap_data_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        Some(PathBuf::from(std::env::var("APPDATA").ok()?).join(APP_IDENTIFIER))
-    }
-    #[cfg(not(windows))]
-    {
-        Some(
-            PathBuf::from(std::env::var("HOME").ok()?)
-                .join(".config")
-                .join(APP_IDENTIFIER),
-        )
-    }
 }
 
 fn empty_boot() -> Value {
@@ -181,8 +165,18 @@ fn write_config(root: &Path, value: &Value) {
 }
 
 /// 生成一段 init script：**直接创建 `<style>`**，不再依赖 index.html 的内联脚本。
-/// init script 在 HTML 解析前执行；若此时 documentElement 还不存在，
-/// 退化到 DOMContentLoaded（仍在首次 paint 之前）。
+///
+/// 时序是这件事的全部难点。init script 在 document 刚创建、任何页面脚本之前执行，
+/// 但此刻 `<html>` 往往还不存在（`document.documentElement === null`）。
+/// 旧实现此时退化到 `DOMContentLoaded`——**那是错的**：
+/// ES module 是 defer 语义，React 在 `DOMContentLoaded` 之前就完成了首次渲染，
+/// 于是样式总是在第一帧之后才进 DOM，窗口显示出来就是「闪一下原皮肤」。
+///
+/// 现在改用 `MutationObserver` 监听 `document`：一旦 `<html>` 被解析器插入就立刻
+/// append（微任务，仍在首次 paint 之前）。这条路径比 `DOMContentLoaded` 早整整一个阶段。
+///
+/// 同时把关键时间点记到 `window.__MT_BOOT_DIAG__`，随 `frontend_ready` 上报落盘，
+/// 让「样式到底在哪一刻进的 DOM」可以自证（见 `boot_diag` 模块）。
 fn boot_script(boot: &Value) -> String {
     let js = serde_json::to_string(boot).unwrap_or_else(|_| "null".to_string());
     // serde_json 不转义 `<`，CSS 里的 `</script>` 需要变成合法 JSON 转义
@@ -191,20 +185,40 @@ fn boot_script(boot: &Value) -> String {
         r#"window.__MT_BOOT_SKIN__={js};
 (function(){{
   var d=window.__MT_BOOT_SKIN__;
-  if(!d||typeof d.css!=="string"||!d.css){{return;}}
+  var now=function(){{return window.performance&&performance.now?performance.now():Date.now();}};
+  var diag=window.__MT_BOOT_DIAG__||(window.__MT_BOOT_DIAG__={{}});
+  diag["init.at"]=now();
+  diag["init.docEl"]=!!document.documentElement;
+  diag["init.head"]=!!document.head;
+  if(!d||typeof d.css!=="string"||!d.css){{diag["init.skip"]="no-css";return;}}
   var m=window.__TAURI_INTERNALS__&&window.__TAURI_INTERNALS__.metadata;
   var label=m&&m.currentWindow&&m.currentWindow.label;
-  if(label&&Array.isArray(d.scopes)&&d.scopes.length&&d.scopes.indexOf(label)<0){{return;}}
+  diag["init.label"]=label||"?";
+  if(label&&Array.isArray(d.scopes)&&d.scopes.length&&d.scopes.indexOf(label)<0){{
+    diag["init.skip"]="scope";return;
+  }}
   var s=document.createElement("style");
   s.setAttribute("data-plugin-skin","boot");
   s.textContent=d.css;
   function attach(){{
-    if(document.querySelector('style[data-plugin-skin]'))return;
+    if(document.querySelector("style[data-plugin-skin]")){{return true;}}
     var h=document.head||document.documentElement;
-    if(h)h.appendChild(s);
+    if(!h){{return false;}}
+    h.appendChild(s);
+    diag["init.injectedAt"]=now();
+    return true;
   }}
-  if(document.documentElement)attach();
-  else document.addEventListener("DOMContentLoaded",attach);
+  if(attach()){{return;}}
+  // <html> 还没解析出来：监听 document，元素一出现就挂样式（早于首次 paint）
+  try{{
+    var mo=new MutationObserver(function(){{ if(attach()){{mo.disconnect();}} }});
+    mo.observe(document,{{childList:true,subtree:true}});
+    diag["init.pending"]="observer";
+  }}catch(e){{
+    // 极端情况下没有 MutationObserver：退回 DOMContentLoaded，聊胜于无
+    document.addEventListener("DOMContentLoaded",attach);
+    diag["init.pending"]="dcl";
+  }}
 }})();"#
     )
 }
@@ -212,7 +226,7 @@ fn boot_script(boot: &Value) -> String {
 pub fn plugin() -> SkinBoot {
     // 构造发生在 Builder 阶段（早于 initialize / 窗口创建）：
     // 确保固定配置存在（老版本没有它），并预读一次脚本兜底。
-    let bootstrap = match bootstrap_data_dir() {
+    let bootstrap = match crate::paths::boot_app_data_dir() {
         Some(root) => {
             if !root.join(CONFIG_FILE).exists() {
                 let current = std::fs::read_to_string(root.join("store.json"))

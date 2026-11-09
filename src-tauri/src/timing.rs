@@ -52,6 +52,13 @@ fn elapsed_ms() -> f64 {
     T0.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
 }
 
+/// 当前时刻（相对进程起点的毫秒数），供诊断类代码使用。
+///
+/// 和前端 `performance.now()` 不是同一个原点，跨端只能比先后顺序，不能比差值。
+pub fn now_ms() -> f64 {
+    elapsed_ms()
+}
+
 fn phases() -> &'static Mutex<Vec<Phase>> {
     PHASES.get_or_init(|| Mutex::new(Vec::new()))
 }

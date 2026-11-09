@@ -23,8 +23,12 @@
 //! | [`timing`] | 启动耗时分段打点（插件化改造的回归基线） |
 //! | [`plugins`] | 运行期插件系统：目录发现 + 清单校验 + 注册表（W1 骨架） |
 //! | [`skin_boot`] | 宿主侧皮肤首帧注入（每个 WebView 创建时提供 CSS） |
+//! | [`boot_diag`] | 首帧诊断落盘（`boot-diag.json`，定位"闪一下原皮肤"） |
+//! | [`boot_data`] | 首屏数据注入（`window.__MT_BOOT_DATA__`，让首帧就有内容） |
 
 mod backdrop;
+mod boot_data;
+mod boot_diag;
 mod skin_boot;
 mod catalog;
 mod files;
@@ -72,6 +76,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         // 必须放在最前：插件 initialize 早于任何窗口创建，
         // 之后每个 WebView 的 initialization_script 都会带上当前皮肤 CSS
+        .plugin(boot_data::plugin())
         .plugin(skin_boot::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())

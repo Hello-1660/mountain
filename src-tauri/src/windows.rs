@@ -70,6 +70,11 @@ fn spawn_show_fallback(app: tauri::AppHandle, label: &'static str, delay_ms: u64
         std::thread::sleep(Duration::from_millis(delay_ms));
         if let Some(w) = app.get_webview_window(label) {
             if !is_ready(label) || take_pending(label) {
+                // 走到这里说明前端没在时限内发出就绪信号：皮肤可能还没注入，
+                // 这一帧大概率会闪。日志留下痕迹，便于区分「正常显示」与「兜底显示」。
+                eprintln!(
+                    "[skin-boot] 兜底显示 label={label}（未按时就绪，可能闪一帧；查 boot-diag.json）"
+                );
                 let _ = w.show();
             }
         }
@@ -80,11 +85,21 @@ fn spawn_show_fallback(app: tauri::AppHandle, label: &'static str, delay_ms: u64
 ///
 /// dock 在启动时就该显示；library 只在用户已经请求打开（pending）时才显示，
 /// 否则会违反"按快捷键才弹出"的行为。
+///
+/// `diag` 是前端收集的首帧时间点，落盘到 `boot-diag.json`（见 [`crate::boot_diag`]）。
+/// 它是纯诊断数据，缺失或格式不对都不影响显示。
 #[tauri::command]
-pub fn frontend_ready(app: tauri::AppHandle, label: String) -> Result<(), String> {
+pub fn frontend_ready(
+    app: tauri::AppHandle,
+    label: String,
+    diag: Option<serde_json::Value>,
+) -> Result<(), String> {
     let label = label.trim();
     if label.is_empty() {
         return Err("窗口 label 为空".into());
+    }
+    if let Some(d) = diag {
+        crate::boot_diag::record(&app, label, d);
     }
     let should_show = label == "dock" || take_pending(label);
     mark_ready(label);

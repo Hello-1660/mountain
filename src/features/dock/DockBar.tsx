@@ -19,6 +19,7 @@ import {
   saveStore,
   showLibraryWindow,
 } from "../../lib/api";
+import { bootStore } from "../../lib/bootData";
 import { markStartup } from "../../lib/startupMark";
 import { debounce } from "../../lib/format";
 import { displayName, type AppStore, type DockItem } from "../../types";
@@ -67,7 +68,7 @@ async function openLibrary() {
 }
 
 export default function DockBar() {
-  const [store, setStore] = useState<AppStore | null>(null);
+  const [store, setStore] = useState<AppStore | null>(() => bootStore());
   const [launchedId, setLaunchedId] = useState<string | null>(null);
   const [moreLaunching, setMoreLaunching] = useState(false);
   const [scales, setScales] = useState<Record<string, number>>({});
@@ -150,6 +151,12 @@ export default function DockBar() {
 
   useEffect(() => {
     const t0 = performance.now();
+    // 首屏数据已由宿主在 WebView 创建前注入（boot_data）：第一次 render 就是完整界面，
+    // 这里不再发起 IPC。只有注入缺席（首次运行 / 浏览器预览）时才走异步链路。
+    if (store !== null) {
+      markStartup("fe.dock.ready", t0, 0);
+      return;
+    }
     void loadStore()
       .then(setStore)
       .finally(() => {
@@ -157,7 +164,7 @@ export default function DockBar() {
         const at = performance.now();
         markStartup("fe.dock.ready", at, at - t0);
       });
-  }, []);
+  }, [store]);
 
   /* ---------------- 窗口宽度自适应 ----------------
    * 宽度不设固定值：按条体内容宽度设置窗口（高度固定 132）。

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { markDiag } from "./lib/bootDiag";
 import { markStartup } from "./lib/startupMark";
 import "./index.css";
 
@@ -9,6 +10,7 @@ import "./index.css";
  * 上报时自动带窗口前缀（dock:/library:），避免两个 WebView 的阶段混在一起。 */
 const FE_T0 = performance.now();
 markStartup("fe.module-eval", FE_T0);
+markDiag("react.moduleEvalAt", FE_T0);
 
 /* 页面不可见（窗口隐藏/最小化）时暂停所有 CSS 动画：
  * AmbientBackground 的 blur(70px) 无限动画在隐藏窗口里仍渲染，
@@ -25,9 +27,11 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <App />
   </React.StrictMode>,
 );
+markDiag("react.renderAt", performance.now());
 
 /* 首帧渲染完成：等一帧，确保布局已经发生 */
 requestAnimationFrame(() => {
   const at = performance.now();
   markStartup("fe.first-frame", at, at - FE_T0);
+  markDiag("react.firstFrameAt", at);
 });
