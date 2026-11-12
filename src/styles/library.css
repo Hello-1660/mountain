@@ -108,7 +108,7 @@
 .lib-brand-name {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text-1);
 }
@@ -326,7 +326,7 @@
 }
 
 .btn--primary {
-  font-weight: 600;
+  font-weight: 550;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(180deg, var(--accent-strong), var(--accent-deep));
@@ -428,7 +428,7 @@
 .lib-rail-title {
   padding: var(--s1) var(--s2) var(--s2);
   font-size: var(--fs-2xs);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-4);
@@ -505,7 +505,7 @@
 }
 
 .lib-nav-item.is-focused .lib-nav-label {
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .lib-nav-count {
@@ -724,7 +724,7 @@
 
 .lib-recent-title {
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
 }
 
@@ -777,7 +777,7 @@
   display: grid;
   place-items: center;
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
 }
 
@@ -826,7 +826,7 @@
 .lib-canvas-title {
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--text-1);
 }
@@ -949,7 +949,7 @@
 .is-focused .lib-group-name,
 .is-focused .lib-nav-count {
   color: var(--text-1);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .lib-card-icon {
@@ -976,7 +976,7 @@
   display: grid;
   place-items: center;
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
 }
 
@@ -1107,7 +1107,7 @@
   display: grid;
   place-items: center;
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
 }
 
@@ -1177,7 +1177,7 @@
 .lib-empty-title {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 550;
   color: var(--text-2);
 }
 
@@ -1263,14 +1263,14 @@
   display: grid;
   place-items: center;
   font-size: var(--fs-xl);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
 }
 
 .lib-hero-name {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
   text-align: center;
   word-break: break-word;
@@ -1297,7 +1297,7 @@
   display: block;
   margin-bottom: var(--s2);
   font-size: var(--fs-2xs);
-  font-weight: 600;
+  font-weight: 550;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-4);
@@ -1486,7 +1486,7 @@
   margin: 0 0 var(--s2);
   padding: 0 var(--s1);
   font-size: var(--fs-2xs);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-4);
@@ -1729,7 +1729,7 @@ body.is-dragging-sort .lib-group-row {
 .lib-modal-title {
   margin: 0 0 var(--s3);
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 550;
   color: var(--text-1);
 }
 
@@ -1977,10 +1977,10 @@ body.is-dragging-sort .lib-group-row {
 .lib-modal,
 .lib-popover,
 .lib-toast {
-  --text-1: #0b1018;
-  --text-2: rgba(11, 16, 24, 0.9);
-  --text-3: rgba(11, 16, 24, 0.66);
-  --text-4: rgba(11, 16, 24, 0.48);
+  --text-1: #2b3444;
+  --text-2: rgba(43, 52, 68, 0.84);
+  --text-3: rgba(43, 52, 68, 0.56);
+  --text-4: rgba(43, 52, 68, 0.4);
   --line: rgba(11, 16, 24, 0.13);
   --line-hair: rgba(11, 16, 24, 0.08);
   --line-strong: rgba(11, 16, 24, 0.2);
@@ -2048,7 +2048,7 @@ body.is-dragging-sort .lib-group-row {
  * 用与 --bg-pop 一致的配色，让它看起来和其它浮层是同一套。 */
 .lib-select option {
   background: #f7f9fd;
-  color: #0b1018;
+  color: #2b3444;
 }
 
 .lib-select option:checked {
@@ -2092,7 +2092,7 @@ body.is-dragging-sort .lib-group-row {
 
 .lib-tool-btn:hover {
   background: #ffffff;
-  color: #0b1018;
+  color: #2b3444;
 }
 
 .lib-tool-btn.danger:hover {

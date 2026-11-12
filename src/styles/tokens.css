@@ -47,12 +47,13 @@
   --line: rgba(11, 16, 24, 0.12);
   --line-strong: rgba(11, 16, 24, 0.22);
 
-  /* ---------- 文字：深色四级 ----------
-   * 面板被提亮成白玻璃，文字必须转深，否则白字落在白底上。 */
-  --text-1: #0b1018;
-  --text-2: rgba(11, 16, 24, 0.86);
-  --text-3: rgba(11, 16, 24, 0.62);
-  --text-4: rgba(11, 16, 24, 0.45);
+  /* ---------- 文字：带冷调的深灰，不是纯黑 ----------
+   * 纯黑压在会透光的玻璃上会显得"硬"、像文档排版；
+   * 偏蓝的深灰更贴玻璃的材质感，也压得住白底的对比度（约 11:1）。 */
+  --text-1: #2b3444;
+  --text-2: rgba(43, 52, 68, 0.84);
+  --text-3: rgba(43, 52, 68, 0.56);
+  --text-4: rgba(43, 52, 68, 0.4);
 
   /* ---------- 强调色：深蓝（浅底上浅冰蓝会糊掉） ---------- */
   --accent: #2c5cc5;
@@ -80,8 +81,8 @@
   --titlebar-h: 34px;
   --titlebar-bg: transparent;
   --titlebar-border: transparent;
-  --titlebar-fg: rgba(11, 16, 24, 0.55);
-  --titlebar-fg-hover: #0b1018;
+  --titlebar-fg: rgba(43, 52, 68, 0.5);
+  --titlebar-fg-hover: #2b3444;
   --titlebar-hover-bg: rgba(11, 16, 24, 0.08);
   --titlebar-close-hover: #e5484d;
 
