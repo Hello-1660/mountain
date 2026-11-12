@@ -31,7 +31,7 @@
 }
 
 /* 装饰与标题让事件穿透到拖拽层，拖任意空白处都能移动窗口 */
-.lib-titlebar-dot,
+.lib-titlebar-app,
 .lib-titlebar-title,
 .lib-titlebar-spacer {
   position: relative;
@@ -45,14 +45,13 @@
   pointer-events: auto;
 }
 
-/* 左侧小圆点：纯装饰，给标题栏一点"活物"感 */
-.lib-titlebar-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent-glow);
-  opacity: 0.85;
+/* 左侧应用图标：与 dock 磁贴里的图标同源，只做窗口身份标识 */
+.lib-titlebar-app {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  object-fit: contain;
+  -webkit-user-drag: none;
 }
 
 .lib-titlebar-title {

@@ -2071,6 +2071,8 @@ body.is-dragging-sort .lib-group-row {
 
 .lib-nav-indicator {
   width: 3px;
+  /* 选中行如今是白色胶囊底，会把它整条盖住；浮到行之上才看得见 */
+  z-index: 2;
   border-radius: var(--r-pill);
   background: linear-gradient(
     180deg,

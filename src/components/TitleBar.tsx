@@ -30,7 +30,7 @@ const ICON_STROKE = {
 
 type Action = "minimize" | "toggle-maximize" | "close";
 
-export default function TitleBar({ title = "全部应用" }: { title?: string }) {
+export default function TitleBar({ title = "启动台" }: { title?: string }) {
   const win = useMemo(() => getCurrentWindow(), []);
 
   // 挂载时兜底关掉系统装饰：配置是编译期嵌入的，
@@ -65,7 +65,13 @@ export default function TitleBar({ title = "全部应用" }: { title?: string })
         aria-hidden
       />
 
-      <span className="lib-titlebar-dot" aria-hidden />
+      {/* 应用图标（原来是个纯装饰圆点）：标题栏左侧放窗口身份，比一个点更有信息 */}
+      <img
+        className="lib-titlebar-app"
+        src="/mountain-icon.png"
+        alt=""
+        aria-hidden
+      />
       <span className="lib-titlebar-title">{title}</span>
       <span className="lib-titlebar-spacer" aria-hidden />
 
