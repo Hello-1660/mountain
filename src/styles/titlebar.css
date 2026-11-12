@@ -1,0 +1,104 @@
+/* =====================================================================
+ * 自绘标题栏（library 窗口 decorations: false）
+ *
+ * 全部由 --titlebar-* 令牌驱动，改 tokens.css 即可换配色 / 高度，
+ * 这里不写死任何颜色。
+ * ===================================================================== */
+
+.lib-titlebar {
+  position: relative;
+  z-index: 40; /* 高于 .lib-top(20)，避免被工具栏浮层盖住 */
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--titlebar-h);
+  padding: 0 6px 0 14px;
+  background: var(--titlebar-bg);
+  border-bottom: 1px solid var(--titlebar-border);
+  color: var(--titlebar-fg);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* 独立拖拽层：铺满整条栏、垫在内容下面。
+   按钮不是它的后代，所以 Tauri 的 mousedown 拖拽逻辑绝不会吞掉按钮点击。 */
+.lib-titlebar-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* 装饰与标题让事件穿透到拖拽层，拖任意空白处都能移动窗口 */
+.lib-titlebar-dot,
+.lib-titlebar-title,
+.lib-titlebar-spacer {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.lib-titlebar-actions {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+/* 左侧小圆点：纯装饰，给标题栏一点"活物"感 */
+.lib-titlebar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  opacity: 0.85;
+}
+
+.lib-titlebar-title {
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  color: var(--titlebar-fg);
+  white-space: nowrap;
+}
+
+.lib-titlebar-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.lib-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.lib-titlebar-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: calc(var(--titlebar-h) - 4px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--titlebar-fg);
+  cursor: pointer;
+  transition:
+    background var(--t2) var(--e-out),
+    color var(--t2) var(--e-out);
+}
+
+.lib-titlebar-btn:hover {
+  background: var(--titlebar-hover-bg);
+  color: var(--titlebar-fg-hover);
+}
+
+.lib-titlebar-btn:active {
+  transform: scale(0.94);
+}
+
+.lib-titlebar-btn.is-close:hover {
+  background: var(--titlebar-close-hover);
+  color: #fff;
+}

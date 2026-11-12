@@ -1324,10 +1324,47 @@ async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
             .map_err(|e| e.to_string())?
     };
 
+    // 运行时兜底：旧二进制 / 开发态的窗口配置可能仍带系统标题栏，
+    // 与自绘标题栏叠成两条。配置里已是 decorations:false，重复一次是幂等的。
+    // 放在 show 之前：先显示原生栏再消失会闪一帧。
+    if let Err(e) = w.set_decorations(false) {
+        eprintln!("Mountain: 关闭系统标题栏失败：{e}");
+    }
+
     w.show().map_err(|e| e.to_string())?;
     let _ = w.unminimize();
     w.set_focus().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// 自绘标题栏的窗口控制。
+///
+/// 窗口在配置里已是 `decorations: false`，但仍在这里兜底关一次：
+/// 配置是编译期嵌入二进制的，旧二进制 / 开发态可能残留原生标题栏，
+/// 叠上自绘条就是两条横杠。重复调用是幂等的。
+///
+/// 走项目自己的 IPC 而不是前端 `@tauri-apps/api/window`：与其余命令同构，
+/// 出问题时日志和后端在同一条链路上。
+#[tauri::command]
+fn window_action(app: tauri::AppHandle, action: String) -> Result<(), String> {
+    let w = app
+        .get_webview_window("library")
+        .ok_or_else(|| "找不到 library 窗口".to_string())?;
+
+    match action.trim() {
+        "minimize" => w.minimize().map_err(|e| format!("最小化失败: {e}")),
+        "toggle-maximize" => {
+            if w.is_maximized().map_err(|e| format!("读取最大化状态失败: {e}"))? {
+                w.unmaximize().map_err(|e| format!("还原失败: {e}"))
+            } else {
+                w.maximize().map_err(|e| format!("最大化失败: {e}"))
+            }
+        }
+        // 关闭 = 真正销毁窗口，释放 WebView 进程；
+        // 快捷键 / 托盘再次唤出时 show_library_window 会按配置重建。
+        "close" => w.close().map_err(|e| format!("关闭失败: {e}")),
+        other => Err(format!("未知的窗口动作：{other}")),
+    }
 }
 
 /// 手动添加：允许任意类型的可执行文件 / 脚本 / 链接文件（.lnk、硬链接、符号链接等），
@@ -1495,6 +1532,7 @@ pub fn run() {
             pick_executable,
             pick_executables,
             show_library_window,
+            window_action,
             load_usage_snapshot,
             remove_usage_record,
             remove_usage_records,

@@ -37,7 +37,8 @@
         "visible": false,
         "center": true,
         "theme": "Dark",
-        "backgroundColor": "#0a0b0e"
+        "decorations": false,
+        "transparent": true
       }
     ],
     "security": {

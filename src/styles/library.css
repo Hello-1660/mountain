@@ -9,6 +9,8 @@
 
 .lib-root {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   color: var(--text-2);
@@ -25,7 +27,8 @@
 .lib-shell {
   position: relative;
   z-index: 1;
-  height: 100%;
+  /* 父级是 flex 列：标题栏占固定高度，外壳吃掉剩余空间 */
+  flex: 1 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr) 256px;
@@ -1773,4 +1776,257 @@ body.is-dragging-sort .lib-group-row {
   box-shadow: var(--sh-pop);
   animation: pop-in 180ms var(--e-out) both;
   cursor: default;
+}
+
+/* =====================================================================
+ * 液态玻璃材质层
+ *
+ * 材质原理（翻译自 iOS 26 Liquid Glass）：
+ *   1. 背景模糊 + 提饱和 + 微提亮   → backdrop-filter
+ *   2. 顶部镜面高光                → inset 0 1px 0 rgba(255,255,255,.28)
+ *   3. 边缘折射：极淡内描边         → inset 0 0 0 1px rgba(255,255,255,.04)
+ *   4. 层次：越靠近用户（浮层）越亮越实，越远（面板）越透
+ *   5. 交互：hover 提亮、active 轻微内缩（按在玻璃上）
+ *
+ * 性能纪律：**不新增 blur 层**。原本 .lib-top / .lib-rail / .lib-canvas /
+ * .lib-inspector 各有一层 blur，这里只是调强；卡片与列表项一律用
+ * 「半透明 + 高光」而不加 blur —— 一屏几十个卡片各带一层模糊会打满 GPU。
+ * ===================================================================== */
+
+/* ---------- 一、面板层：只改材质，不新增 blur 层数 ---------- */
+
+.lib-top,
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  backdrop-filter: blur(16px) saturate(115%);
+  -webkit-backdrop-filter: blur(16px) saturate(115%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.045),
+    0 18px 46px rgba(0, 0, 0, 0.46);
+}
+
+/* 面板不压任何深色底，靠斜向渐变给出"玻璃厚度"的方向感 */
+.lib-rail,
+.lib-canvas,
+.lib-inspector {
+  background:
+    linear-gradient(
+        158deg,
+        rgba(255, 255, 255, 0.09) 0%,
+        rgba(255, 255, 255, 0.02) 38%,
+        transparent 62%,
+        rgba(255, 255, 255, 0.05) 100%
+      )
+      no-repeat,
+    rgba(255, 255, 255, 0.055);
+}
+
+/* 顶栏换成另一条角度的掠射光，与三块面板区分开 */
+.lib-top {
+  background:
+    linear-gradient(
+        104deg,
+        rgba(255, 255, 255, 0.1) 0%,
+        rgba(255, 255, 255, 0.03) 44%,
+        transparent 52%,
+        rgba(255, 255, 255, 0.08) 100%
+      )
+      no-repeat,
+    rgba(255, 255, 255, 0.06);
+  background-size: auto;
+}
+
+/* ---------- 二、交互层：半透明 + 顶部高光，不加 blur（性能） ---------- */
+
+.lib-card,
+.lib-row,
+.lib-recent-item,
+.lib-nav-item,
+.lib-group-row,
+.lib-segment button,
+.btn {
+  transition:
+    background var(--t2) var(--e-out),
+    box-shadow var(--t2) var(--e-out),
+    transform 120ms var(--e-out);
+}
+
+.lib-card:hover,
+.lib-row:hover,
+.lib-recent-item:hover,
+.lib-nav-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* 按下时轻微内缩 + 更亮，像按在玻璃上 */
+.lib-card:active,
+.lib-row:active,
+.lib-recent-item:active,
+.btn:active {
+  transform: scale(0.985);
+  background: rgba(255, 255, 255, 0.17);
+}
+
+/* 选中态：环形高光代替实心填充 */
+.lib-nav-item.is-focused,
+.lib-group-row.is-focused,
+.lib-row-wrap.is-focused .lib-card,
+.lib-row-wrap.is-focused .lib-row {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 6px 18px rgba(0, 0, 0, 0.26);
+}
+
+/* ---------- 三、浮层层：最靠近用户，最亮最实 ---------- */
+
+.lib-popover,
+.lib-menu,
+.lib-modal {
+  backdrop-filter: blur(22px) saturate(125%);
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.32);
+}
+
+.lib-modal {
+  border-radius: var(--r-xl);
+}
+
+/* =====================================================================
+ * 浮层反色：--bg-pop 是不透明浅玻璃，下层内容完全透不过来，
+ * 深色字 + 浅色描边必须在这里整组切换，否则白字落在白底上。
+ * ===================================================================== */
+
+.lib-scope-pop,
+.lib-menu,
+.lib-modal,
+.lib-popover,
+.lib-toast {
+  --text-1: #0b1018;
+  --text-2: rgba(11, 16, 24, 0.9);
+  --text-3: rgba(11, 16, 24, 0.66);
+  --text-4: rgba(11, 16, 24, 0.48);
+  --line: rgba(11, 16, 24, 0.13);
+  --line-hair: rgba(11, 16, 24, 0.08);
+  --line-strong: rgba(11, 16, 24, 0.2);
+  --accent: #2c5cc5;
+  --accent-line: rgba(44, 92, 197, 0.34);
+  --accent-soft: rgba(44, 92, 197, 0.1);
+  color-scheme: light;
+  border-color: rgba(11, 16, 24, 0.14);
+  background: var(--bg-pop);
+  backdrop-filter: blur(24px) saturate(120%);
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+}
+
+/* 浮层内的下拉选中项：浅底上不能用浅冰蓝文字 */
+.lib-scope-item.active {
+  color: #1f3f7a;
+  background: rgba(70, 110, 190, 0.14);
+}
+
+/* ---------- 四、输入类控件：凹陷玻璃 ---------- */
+
+.lib-search-field,
+.lib-input,
+.lib-select {
+  background: rgba(6, 11, 22, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.lib-search-field:hover,
+.lib-input:hover,
+.lib-select:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.lib-search-field:focus-within,
+.lib-input:focus,
+.lib-select:focus {
+  background: rgba(6, 11, 22, 0.52);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 4px rgba(183, 208, 255, 0.12);
+}
+
+.lib-search-field > svg {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.lib-search-input,
+.lib-search-input::placeholder {
+  color: #ffffff;
+}
+
+.lib-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.lib-input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+/* 原生 <select> 展开的选项列表由 OS 渲染，只能控制到 option 这一层；
+ * 用与 --bg-pop 一致的配色，让它看起来和其它浮层是同一套。 */
+.lib-select option {
+  background: #f3f6fc;
+  color: #0b1018;
+}
+
+.lib-select option:checked {
+  background: #dbe6fb;
+  color: #173a86;
+}
+
+.lib-scope,
+.lib-chip {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.lib-chip-text {
+  color: #ffffff;
+}
+
+/* ---------- 五、细节：导航指示条 / 分割线 / 工具按钮 ---------- */
+
+.lib-nav-indicator {
+  width: 3px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(183, 208, 255, 0.7)
+  );
+  box-shadow: 0 0 12px rgba(183, 208, 255, 0.55);
+}
+
+/* 左侧分组列表的修改 / 删除按钮：宿主默认深色底 + 白色 hover，
+ * 放在浅玻璃面板里很突兀，改成同材质 */
+.lib-tool-btn {
+  background: rgba(10, 16, 28, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lib-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.lib-tool-btn.danger:hover {
+  background: rgba(230, 90, 90, 0.24);
+  color: #ffd9d4;
 }

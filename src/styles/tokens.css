@@ -22,47 +22,64 @@
    * JS 侧 contextMenu 边界计算的常量与之同步（LibraryView 内 UI_SCALE）。 */
   --ui-scale: 1.15;
 
-  /* ---------- 表面：全部半透明，叠在环境背景上 ---------- */
-  --bg-void: #07080c;
-  /* 面板略降不透明度，让环境背景的光斑流动能透出来 */
-  --bg-surface: rgba(19, 22, 31, 0.54);
-  --bg-panel: rgba(24, 28, 39, 0.48);
-  --bg-raise: rgba(33, 38, 52, 0.72);
-  --bg-inset: rgba(6, 8, 13, 0.45);
-  --bg-hover: rgba(255, 255, 255, 0.055);
-  --bg-active: rgba(255, 255, 255, 0.085);
+  /* ---------- 表面：以白为主、极低不透明度 ----------
+   * 窗口底层零背景色（桌面直接透出），表面靠 backdrop-filter 与
+   * 顶部内高光成形，不靠色块堆叠。 */
+  --bg-void: transparent;
+  /* 窗口滤镜链（作用在透出的桌面上）：模糊 + 轻提饱和 + 微微偏冷 */
+  --window-frost: blur(14px) saturate(128%) hue-rotate(-5deg);
+  --bg-surface: rgba(255, 255, 255, 0.055);
+  --bg-panel: rgba(255, 255, 255, 0.05);
+  --bg-raise: rgba(255, 255, 255, 0.09);
+  --bg-inset: rgba(255, 255, 255, 0.035);
+  --bg-hover: rgba(255, 255, 255, 0.11);
+  --bg-active: rgba(255, 255, 255, 0.17);
+  /* 浮层 / 下拉 / 菜单统一浅玻璃底，承载深色文字（见 library.css 反色段） */
+  --bg-pop: linear-gradient(158deg, #ffffff 0%, #f3f6fc 55%, #e8eef8 100%);
 
-  /* ---------- 描边：细、低对比，靠阴影分层而非粗线 ---------- */
-  --line-hair: rgba(255, 255, 255, 0.055);
-  --line: rgba(255, 255, 255, 0.085);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  /* ---------- 描边：白色系，模拟玻璃边缘 ---------- */
+  --line-hair: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.28);
 
-  /* ---------- 文字：四级权重，对比拉开 ---------- */
-  --text-1: #f5f7fc; /* 核心内容 / 标题 */
-  --text-2: #c9cee0; /* 正文 */
-  --text-3: #8b93a9; /* 次要信息 */
-  --text-4: #626a7d; /* 弱提示、标签 */
+  /* ---------- 文字：白色四级 ----------
+   * 面板本身几乎无色，黑字落在深色桌面上会看不见，
+   * 因此面板底同步提亮成"浅玻璃"，文字始终用白系。 */
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.66);
+  --text-4: rgba(255, 255, 255, 0.46);
 
-  /* ---------- 强调色：柔紫蓝 + 青（次） ---------- */
-  --accent: #93a6ff;
-  --accent-strong: #5b74f0;
-  --accent-deep: #4358d8;
-  --accent-soft: rgba(147, 166, 255, 0.13);
-  --accent-soft-2: rgba(147, 166, 255, 0.2);
-  --accent-line: rgba(147, 166, 255, 0.32);
-  --accent-glow: rgba(147, 166, 255, 0.42);
-  --mint: #79dfd0;
-  --danger: #f2787f;
-  --danger-soft: rgba(242, 120, 127, 0.15);
-  --warn: #e8b667;
+  /* ---------- 强调色：冰蓝 + 极光青 ---------- */
+  --accent: #b7d0ff;
+  --accent-strong: #7ea6ff;
+  --accent-deep: #4f77e8;
+  --accent-soft: rgba(183, 208, 255, 0.14);
+  --accent-soft-2: rgba(183, 208, 255, 0.22);
+  --accent-line: rgba(183, 208, 255, 0.36);
+  --accent-glow: rgba(183, 208, 255, 0.45);
+  --mint: #8ff0e2;
+  --danger: #ff9a91;
+  --danger-soft: rgba(255, 154, 145, 0.16);
+  --warn: #f6cf85;
 
-  /* ---------- 圆角（嵌套规则见文件头） ---------- */
-  --r-xl: 28px;
-  --r-lg: 20px;
-  --r-md: 14px;
-  --r-sm: 10px;
-  --r-xs: 8px;
+  /* ---------- 圆角（嵌套规则见文件头）----------
+   * 玻璃要"厚"，圆角比暗色版更大一档，直角会显得像塑料片。 */
+  --r-xl: 34px;
+  --r-lg: 26px;
+  --r-md: 18px;
+  --r-sm: 14px;
+  --r-xs: 10px;
   --r-pill: 999px;
+
+  /* ---------- 自绘标题栏 ---------- */
+  --titlebar-h: 34px;
+  --titlebar-bg: transparent;
+  --titlebar-border: transparent;
+  --titlebar-fg: rgba(255, 255, 255, 0.62);
+  --titlebar-fg-hover: #ffffff;
+  --titlebar-hover-bg: rgba(255, 255, 255, 0.1);
+  --titlebar-close-hover: #e5484d;
 
   /* ---------- 间距 ---------- */
   --s1: 4px;
@@ -74,19 +91,20 @@
   --s8: 32px;
   --s10: 40px;
 
-  /* ---------- 环境阴影：暗部用深蓝调而非纯黑 ---------- */
-  --sh-1: 0 1px 2px rgba(4, 6, 12, 0.4), 0 4px 10px -4px rgba(4, 6, 12, 0.5);
-  --sh-2: 0 2px 6px rgba(4, 6, 12, 0.35), 0 12px 28px -12px rgba(4, 6, 12, 0.6);
-  --sh-3: 0 4px 14px rgba(4, 6, 12, 0.4), 0 26px 60px -22px rgba(4, 6, 12, 0.72);
-  --sh-pop: 0 10px 24px rgba(4, 6, 12, 0.5),
-    0 36px 72px -28px rgba(4, 6, 12, 0.85);
+  /* ---------- 阴影：外阴影压深 + 顶部内高光 ----------
+   * inset 那一道白光就是"玻璃边缘"，是质感的关键一笔，别删。 */
+  --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.28);
+  --sh-2: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 10px 30px rgba(0, 0, 0, 0.4);
+  --sh-3: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 18px 44px rgba(0, 0, 0, 0.44);
+  --sh-pop: inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 24px 60px rgba(0, 0, 0, 0.58);
   /* 环境色投影：由组件自身色调驱动，默认取强调色 */
-  --glow: 0 12px 32px -12px var(--accent-glow);
-  --glow-soft: 0 8px 22px -12px rgba(147, 166, 255, 0.32);
-  --glow-mint: 0 10px 28px -12px rgba(121, 223, 208, 0.35);
+  --glow: 0 0 24px rgba(183, 208, 255, 0.18);
+  --glow-soft: 0 0 14px rgba(183, 208, 255, 0.1);
+  --glow-mint: 0 0 18px rgba(143, 240, 226, 0.14);
 
   /* ---------- 焦点 ---------- */
-  --ring: 0 0 0 2px rgba(7, 8, 12, 0.9), 0 0 0 4px rgba(147, 166, 255, 0.55);
+  --ring: 0 0 0 2px rgba(6, 11, 22, 0.9), 0 0 0 4px rgba(183, 208, 255, 0.55);
 
   /* ---------- 动效 ---------- */
   --e-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -205,7 +223,11 @@ button:disabled {
 }
 
 /* =====================================================================
- * 环境背景层：极光 + 颗粒 + 暗角 + 描边 logo（绝不用纯色）
+ * 窗口磨砂层：桌面壁纸经模糊后直接成为背景
+ *
+ * 这一层不做任何"画"，只负责把窗口后面的桌面磨砂化。
+ * 原来那套光斑 / 光扫 / 颗粒 / 暗角 / 水印全部关掉 ——
+ * 液态玻璃的层次来自真实桌面的模糊，而不是叠加上去的颜色。
  * ===================================================================== */
 
 .app-bg {
@@ -214,7 +236,19 @@ button:disabled {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: var(--bg-void);
+  /* 极淡冷蓝色罩：只给桌面染一层调子，不遮挡图案。
+   * 没有它，白字落在浅色壁纸上会糊成一片。 */
+  background: rgba(4, 8, 16, 0.24);
+  backdrop-filter: var(--window-frost);
+  -webkit-backdrop-filter: var(--window-frost);
+}
+
+.app-bg__blob,
+.app-bg__sheen,
+.app-bg__grain,
+.app-bg__vignette,
+.app-bg__logo {
+  display: none;
 }
 
 /* 三团独立游走的光斑：不同周期、不同方向，避免整层同步位移导致看不出动 */

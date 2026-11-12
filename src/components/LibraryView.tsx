@@ -15,6 +15,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import CachedAppIcon from "./CachedAppIcon";
 import Toaster, { useToasts } from "./Toaster";
 import { AmbientBackground, MarkLogo } from "./BrandMark";
+import TitleBar from "./TitleBar";
 import {
   DndContext,
   KeyboardSensor,
@@ -69,6 +70,8 @@ import {
   type UsageSnapshot,
 } from "../types";
 import "../styles/library.css";
+// 放在 library.css 之后：标题栏只由 --titlebar-* 令牌驱动，不参与面板层叠
+import "../styles/titlebar.css";
 
 type ViewMode = "grid" | "list";
 const VIEW_STORAGE_KEY = "mountain.library.view";
@@ -1637,6 +1640,7 @@ export default function LibraryView() {
       >
       <AmbientBackground logoSize={420} />
       <div className="lib-root">
+        <TitleBar />
         <div className="lib-shell">
           {/* ================= 顶栏 ================= */}
           <header className="lib-top">
