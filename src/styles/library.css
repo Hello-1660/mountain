@@ -1232,9 +1232,9 @@
     ),
     linear-gradient(
       158deg,
-      rgba(255, 255, 255, 0.7) 0%,
-      rgba(255, 255, 255, 0.44) 55%,
-      rgba(255, 255, 255, 0.54) 100%
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0.24) 55%,
+      rgba(255, 255, 255, 0.32) 100%
     );
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
@@ -1819,21 +1819,21 @@ body.is-dragging-sort .lib-group-row {
     0 14px 34px rgba(11, 16, 24, 0.1);
 }
 
-/* 面板底是实打实的白玻璃：淡白背景上只有靠"更白"才浮得起来，
- * 斜向渐变给的是玻璃厚度的方向感，不是颜色 */
+/* 面板底是薄玻璃：壁纸的颜色必须能透上来，
+ * 只留斜向渐变给一点"厚度方向"，不再用大块白色压底 */
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
   background:
     linear-gradient(
         158deg,
-        rgba(255, 255, 255, 0.74) 0%,
-        rgba(255, 255, 255, 0.54) 38%,
-        rgba(255, 255, 255, 0.44) 62%,
-        rgba(255, 255, 255, 0.58) 100%
+        rgba(255, 255, 255, 0.36) 0%,
+        rgba(255, 255, 255, 0.14) 38%,
+        rgba(255, 255, 255, 0.1) 62%,
+        rgba(255, 255, 255, 0.26) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.5);
+    rgba(255, 255, 255, 0.16);
 }
 
 /* 顶栏换成另一条角度的掠射光，与三块面板区分开 */
@@ -1841,13 +1841,13 @@ body.is-dragging-sort .lib-group-row {
   background:
     linear-gradient(
         104deg,
-        rgba(255, 255, 255, 0.82) 0%,
-        rgba(255, 255, 255, 0.56) 44%,
-        rgba(255, 255, 255, 0.48) 52%,
-        rgba(255, 255, 255, 0.68) 100%
+        rgba(255, 255, 255, 0.44) 0%,
+        rgba(255, 255, 255, 0.18) 44%,
+        rgba(255, 255, 255, 0.14) 52%,
+        rgba(255, 255, 255, 0.3) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.56);
+    rgba(255, 255, 255, 0.2);
   background-size: auto;
 }
 
@@ -1875,13 +1875,13 @@ body.is-dragging-sort .lib-group-row {
  * 玻璃感靠「内高光 + 边缘折射 + 落影」三件套，不靠模糊。
  */
 .lib-card {
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   background:
     linear-gradient(
       158deg,
-      rgba(255, 255, 255, 0.62) 0%,
-      rgba(255, 255, 255, 0.34) 52%,
-      rgba(255, 255, 255, 0.44) 100%
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(255, 255, 255, 0.16) 52%,
+      rgba(255, 255, 255, 0.24) 100%
     )
     no-repeat;
   box-shadow:
@@ -1902,20 +1902,20 @@ body.is-dragging-sort .lib-group-row {
 /* 悬停/选中：玻璃片整体变实、边缘收紧，像被按压靠近；
  * 卡片单列一条，因为它的底色比原来的"透明"高，提亮幅度要更小 */
 .lib-card:hover {
-  border-color: rgba(255, 255, 255, 0.98);
-  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.62);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
     0 8px 20px rgba(11, 16, 24, 0.09);
 }
 
 .lib-row:hover,
 .lib-recent-item:hover,
 .lib-nav-item:hover {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.6);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 6px 16px rgba(11, 16, 24, 0.08);
 }
 
@@ -1925,7 +1925,7 @@ body.is-dragging-sort .lib-group-row {
 .lib-recent-item:active,
 .btn:active {
   transform: scale(0.985);
-  background: rgba(255, 255, 255, 0.98);
+  background: rgba(255, 255, 255, 0.72);
 }
 
 /* 选中态：白色本身在浅底上分不出层次，用一圈深蓝细线 + 外扩光晕标出来。
@@ -1944,10 +1944,10 @@ body.is-dragging-sort .lib-group-row {
 .lib-nav-item.is-focused,
 .lib-group-row.is-focused,
 .lib-row-wrap.is-focused .lib-row {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.78);
   box-shadow:
     inset 0 0 0 1px rgba(44, 92, 197, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 4px 14px rgba(11, 16, 24, 0.08);
 }
 
@@ -2005,7 +2005,7 @@ body.is-dragging-sort .lib-group-row {
 .lib-search-field,
 .lib-input,
 .lib-select {
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(11, 16, 24, 0.1);
   color: var(--text-1);
   box-shadow:
@@ -2022,7 +2022,7 @@ body.is-dragging-sort .lib-group-row {
 .lib-search-field:focus-within,
 .lib-input:focus,
 .lib-select:focus {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.85);
   border-color: var(--accent-line);
   box-shadow: 0 0 0 4px rgba(44, 92, 197, 0.14);
 }

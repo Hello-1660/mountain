@@ -23,7 +23,7 @@
   padding: 0 var(--s2);
   border-radius: var(--r-sm);
   border: 1px solid rgba(11, 16, 24, 0.1);
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.55);
   color: var(--text-1);
   font-size: var(--fs-md);
   text-align: left;
@@ -52,7 +52,7 @@
 }
 
 .lib-group-select-trigger[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.85);
   border-color: var(--accent-line);
   box-shadow: 0 0 0 3px rgba(44, 92, 197, 0.14);
 }
