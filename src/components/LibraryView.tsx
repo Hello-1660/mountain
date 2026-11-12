@@ -16,6 +16,7 @@ import CachedAppIcon from "./CachedAppIcon";
 import Toaster, { useToasts } from "./Toaster";
 import { AmbientBackground, MarkLogo } from "./BrandMark";
 import TitleBar from "./TitleBar";
+import GroupSelect from "./GroupSelect";
 import {
   DndContext,
   KeyboardSensor,
@@ -72,6 +73,8 @@ import {
 import "../styles/library.css";
 // 放在 library.css 之后：标题栏只由 --titlebar-* 令牌驱动，不参与面板层叠
 import "../styles/titlebar.css";
+// 复用 .lib-scope-pop / .lib-scope-item，必须排在 library.css 之后
+import "../styles/group-select.css";
 
 type ViewMode = "grid" | "list";
 const VIEW_STORAGE_KEY = "mountain.library.view";
@@ -2460,30 +2463,12 @@ export default function LibraryView() {
 
                   <div className="lib-field">
                     <span className="lib-field-label">加入分组</span>
-                    <select
-                      className="lib-select"
-                      value=""
-                      onChange={(e) => {
-                        const v = e.currentTarget.value;
-                        if (v) addSelectedToGroup(v);
-                        e.currentTarget.value = "";
-                      }}
-                      aria-label="加入分组"
-                    >
-                      <option value="">选择分组…</option>
-                      <option value={DOCK_GROUP_ID}>
-                        {`便捷启动${isInDock(selectedPath) ? " ✓ 已加入" : ""}`}
-                      </option>
-                      {store.groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {`${g.name}${
-                            joinedGroups.some((x) => x.id === g.id)
-                              ? " ✓ 已加入"
-                              : ""
-                          }`}
-                        </option>
-                      ))}
-                    </select>
+                    <GroupSelect
+                      groups={store.groups}
+                      joinedIds={joinedGroups.map((g) => g.id)}
+                      isInDock={isInDock(selectedPath)}
+                      onSelect={addSelectedToGroup}
+                    />
 
                     {joinedGroups.length > 0 && (
                       <div className="lib-chips">

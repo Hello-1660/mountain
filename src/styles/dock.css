@@ -215,10 +215,11 @@
 .dock-tile.launching::before {
   content: "";
   position: absolute;
-  inset: -4px;
+  /* 贴着磁贴走：外扩 1px 就够，再往外会盖到相邻图标上 */
+  inset: 0;
   z-index: 2;
-  border-radius: calc(var(--r-lg) + 4px);
-  border: 2px solid var(--accent);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--accent);
   animation: pulse-ring 560ms var(--e-out) forwards;
   pointer-events: none;
 }
