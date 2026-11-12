@@ -2107,7 +2107,7 @@ export default function LibraryView() {
                     type="button"
                     className="lib-recent-item"
                     style={{ "--tint": tints[a.path] } as React.CSSProperties}
-                    onClick={() => setSelectedPath(a.path)}
+                    onClick={() => selectApp(a.path)}
                     onDoubleClick={() => launch(a)}
                     title={a.name}
                   >
@@ -2232,7 +2232,7 @@ export default function LibraryView() {
                               type="button"
                               className="lib-card"
                               onClick={() => {
-                                setSelectedPath(a.path);
+                                selectApp(a.path);
                               }}
                               onDoubleClick={() => launch(a)}
                               title={`${a.name}\n${a.path}`}
@@ -2325,7 +2325,7 @@ export default function LibraryView() {
                               type="button"
                               className="lib-row"
                               onClick={() => {
-                                setSelectedPath(a.path);
+                                selectApp(a.path);
                               }}
                               onDoubleClick={() => launch(a)}
                             >
