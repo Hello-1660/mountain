@@ -1801,27 +1801,28 @@ body.is-dragging-sort .lib-group-row {
 .lib-inspector {
   backdrop-filter: blur(16px) saturate(115%);
   -webkit-backdrop-filter: blur(16px) saturate(115%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.62);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.045),
-    0 18px 46px rgba(0, 0, 0, 0.46);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 14px 34px rgba(11, 16, 24, 0.1);
 }
 
-/* 面板不压任何深色底，靠斜向渐变给出"玻璃厚度"的方向感 */
+/* 面板底是实打实的白玻璃：淡白背景上只有靠"更白"才浮得起来，
+ * 斜向渐变给的是玻璃厚度的方向感，不是颜色 */
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
   background:
     linear-gradient(
         158deg,
-        rgba(255, 255, 255, 0.09) 0%,
-        rgba(255, 255, 255, 0.02) 38%,
-        transparent 62%,
-        rgba(255, 255, 255, 0.05) 100%
+        rgba(255, 255, 255, 0.74) 0%,
+        rgba(255, 255, 255, 0.54) 38%,
+        rgba(255, 255, 255, 0.44) 62%,
+        rgba(255, 255, 255, 0.58) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.055);
+    rgba(255, 255, 255, 0.5);
 }
 
 /* 顶栏换成另一条角度的掠射光，与三块面板区分开 */
@@ -1829,13 +1830,13 @@ body.is-dragging-sort .lib-group-row {
   background:
     linear-gradient(
         104deg,
-        rgba(255, 255, 255, 0.1) 0%,
-        rgba(255, 255, 255, 0.03) 44%,
-        transparent 52%,
-        rgba(255, 255, 255, 0.08) 100%
+        rgba(255, 255, 255, 0.82) 0%,
+        rgba(255, 255, 255, 0.56) 44%,
+        rgba(255, 255, 255, 0.48) 52%,
+        rgba(255, 255, 255, 0.68) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.06);
+    rgba(255, 255, 255, 0.56);
   background-size: auto;
 }
 
@@ -1858,31 +1859,31 @@ body.is-dragging-sort .lib-group-row {
 .lib-row:hover,
 .lib-recent-item:hover,
 .lib-nav-item:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.88);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 8px 20px rgba(0, 0, 0, 0.3);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 16px rgba(11, 16, 24, 0.08);
 }
 
-/* 按下时轻微内缩 + 更亮，像按在玻璃上 */
+/* 按下时轻微内缩 + 更白，像按在玻璃上 */
 .lib-card:active,
 .lib-row:active,
 .lib-recent-item:active,
 .btn:active {
   transform: scale(0.985);
-  background: rgba(255, 255, 255, 0.17);
+  background: rgba(255, 255, 255, 0.98);
 }
 
-/* 选中态：环形高光代替实心填充 */
+/* 选中态：更实的白 + 一圈深色细线，浅底上白色本身分不出层次 */
 .lib-nav-item.is-focused,
 .lib-group-row.is-focused,
 .lib-row-wrap.is-focused .lib-card,
 .lib-row-wrap.is-focused .lib-row {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.95);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 6px 18px rgba(0, 0, 0, 0.26);
+    inset 0 0 0 1px rgba(44, 92, 197, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 14px rgba(11, 16, 24, 0.08);
 }
 
 /* ---------- 三、浮层层：最靠近用户，最亮最实 ---------- */
@@ -1892,8 +1893,8 @@ body.is-dragging-sort .lib-group-row {
 .lib-modal {
   backdrop-filter: blur(22px) saturate(125%);
   -webkit-backdrop-filter: blur(22px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 44px rgba(11, 16, 24, 0.14);
 }
 
 .lib-modal {
@@ -1901,8 +1902,9 @@ body.is-dragging-sort .lib-group-row {
 }
 
 /* =====================================================================
- * 浮层反色：--bg-pop 是不透明浅玻璃，下层内容完全透不过来，
- * 深色字 + 浅色描边必须在这里整组切换，否则白字落在白底上。
+ * 浮层层令牌：--bg-pop 是接近不透明的白，下层内容基本透不过来，
+ * 所以浮层的字与描边单独锁一套（浅色主题下与全局一致，
+ * 保留这段是为了浮层万一被放进深底容器时仍然可读）。
  * ===================================================================== */
 
 .lib-scope-pop,
@@ -1933,54 +1935,54 @@ body.is-dragging-sort .lib-group-row {
   background: rgba(70, 110, 190, 0.14);
 }
 
-/* ---------- 四、输入类控件：凹陷玻璃 ---------- */
+/* ---------- 四、输入类控件：更实的白，略凹陷 ---------- */
 
 .lib-search-field,
 .lib-input,
 .lib-select {
-  background: rgba(6, 11, 22, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(11, 16, 24, 0.1);
+  color: var(--text-1);
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+    inset 0 1px 2px rgba(11, 16, 24, 0.06),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .lib-search-field:hover,
 .lib-input:hover,
 .lib-select:hover {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(11, 16, 24, 0.2);
 }
 
 .lib-search-field:focus-within,
 .lib-input:focus,
 .lib-select:focus {
-  background: rgba(6, 11, 22, 0.52);
+  background: rgba(255, 255, 255, 0.96);
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 4px rgba(183, 208, 255, 0.12);
+  box-shadow: 0 0 0 4px rgba(44, 92, 197, 0.14);
 }
 
 .lib-search-field > svg {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(11, 16, 24, 0.45);
 }
 
 .lib-search-input,
 .lib-search-input::placeholder {
-  color: #ffffff;
+  color: var(--text-1);
 }
 
 .lib-search-input::placeholder {
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(11, 16, 24, 0.4);
 }
 
 .lib-input::placeholder {
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(11, 16, 24, 0.4);
 }
 
 /* 原生 <select> 展开的选项列表由 OS 渲染，只能控制到 option 这一层；
  * 用与 --bg-pop 一致的配色，让它看起来和其它浮层是同一套。 */
 .lib-select option {
-  background: #f3f6fc;
+  background: #f7f9fd;
   color: #0b1018;
 }
 
@@ -1991,42 +1993,42 @@ body.is-dragging-sort .lib-group-row {
 
 .lib-scope,
 .lib-chip {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(11, 16, 24, 0.12);
+  color: var(--text-1);
 }
 
 .lib-chip-text {
-  color: #ffffff;
+  color: var(--text-1);
 }
 
-/* ---------- 五、细节：导航指示条 / 分割线 / 工具按钮 ---------- */
+/* ---------- 五、细节：导航指示条 / 工具按钮 ---------- */
 
 .lib-nav-indicator {
   width: 3px;
   border-radius: var(--r-pill);
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.9),
-    rgba(183, 208, 255, 0.7)
+    rgba(44, 92, 197, 0.9),
+    rgba(44, 92, 197, 0.55)
   );
-  box-shadow: 0 0 12px rgba(183, 208, 255, 0.55);
+  box-shadow: 0 0 10px rgba(44, 92, 197, 0.35);
 }
 
 /* 左侧分组列表的修改 / 删除按钮：宿主默认深色底 + 白色 hover，
- * 放在浅玻璃面板里很突兀，改成同材质 */
+ * 放在白玻璃面板里很突兀，改成同材质 */
 .lib-tool-btn {
-  background: rgba(10, 16, 28, 0.55);
-  color: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(11, 16, 24, 0.65);
+  border: 1px solid rgba(11, 16, 24, 0.1);
 }
 
 .lib-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: #ffffff;
+  color: #0b1018;
 }
 
 .lib-tool-btn.danger:hover {
-  background: rgba(230, 90, 90, 0.24);
-  color: #ffd9d4;
+  background: rgba(214, 69, 69, 0.14);
+  color: #a32b2b;
 }
