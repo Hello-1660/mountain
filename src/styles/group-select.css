@@ -59,12 +59,14 @@
   transform: rotate(180deg);
 }
 
-/* 在 .lib-scope-pop 基础上：撑满触发器宽度、限高可滚 */
+/* 浮层 portal 到 body：详情面板是 overflow 容器，浮层留在里面会被裁掉。
+ * 坐标、宽高、最大高度全部由 JS 按触发器剩余空间算好写成内联样式，
+ * 这里只负责把 .lib-scope-pop 的绝对定位让开。 */
 .lib-group-select-pop {
-  left: 0;
-  right: 0;
+  position: fixed;
+  inset: auto;
+  z-index: 80;
   min-width: 0;
-  max-height: 220px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
