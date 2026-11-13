@@ -239,7 +239,8 @@
   text-align: left;
   transition:
     background var(--t1) ease,
-    color var(--t1) ease;
+    color var(--t1) ease,
+    opacity var(--t1) ease;
 }
 
 .lib-scope-item:hover {
@@ -572,7 +573,11 @@
   opacity: 1;
 }
 
-.lib-group-row:hover .lib-nav-count {
+/* 工具按钮在 hover 和 focus-within 两种情况下都会出现，
+ * 计数的让位条件必须与之一致 —— 否则点击后鼠标移开，
+ * 按钮还留着（焦点），数字也回来了，两层叠在一起。 */
+.lib-group-row:hover .lib-nav-count,
+.lib-group-row:focus-within .lib-nav-count {
   opacity: 0;
 }
 
