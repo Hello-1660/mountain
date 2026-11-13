@@ -54,7 +54,6 @@
 .lib-group-select-trigger[aria-expanded="true"] {
   background: rgba(10, 15, 24, 0.45);
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px rgba(169, 198, 255, 0.14);
 }
 
 .lib-group-select-trigger[aria-expanded="true"] > svg {
