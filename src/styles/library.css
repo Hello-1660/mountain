@@ -1897,8 +1897,8 @@ body.is-dragging-sort .lib-group-row {
 .lib-toast {
   --text-1: #ffffff;
   --text-2: rgba(255, 255, 255, 0.9);
-  --text-3: rgba(255, 255, 255, 0.66);
-  --text-4: rgba(255, 255, 255, 0.48);
+  --text-3: rgba(255, 255, 255, 0.82);
+  --text-4: rgba(255, 255, 255, 0.68);
   --line: rgba(255, 255, 255, 0.14);
   --line-hair: rgba(255, 255, 255, 0.09);
   --line-strong: rgba(255, 255, 255, 0.24);
@@ -1953,11 +1953,11 @@ body.is-dragging-sort .lib-group-row {
 }
 
 .lib-search-input::placeholder {
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .lib-input::placeholder {
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .lib-select option {
