@@ -1711,7 +1711,9 @@ body.is-dragging-sort .lib-group-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
+  /* 画布窄到放不下时让按钮组整体换行，而不是互相挤压 */
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
   margin-bottom: var(--s3);
   padding: var(--s2) var(--s3);
   border-radius: var(--r-sm);
@@ -1719,14 +1721,24 @@ body.is-dragging-sort .lib-group-row {
   background: rgba(255, 255, 255, 0.03);
 }
 
+/* 提示文字允许被压缩并显示省略号：
+ * 不设 min-width:0 的话 flex 项会被压到 0 宽，中文逐字换行变成竖排 */
 .lib-usage-bar-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--fs-xs);
   color: var(--text-4);
 }
 
+/* 按钮组不参与压缩，保证「清空全部记录」这类长文案不被裁 */
 .lib-usage-bar-actions {
   display: flex;
+  flex-shrink: 0;
   gap: var(--s2);
+  margin-left: auto;
 }
 
 /* Ctrl+点击多选态：描边圈出已选条目 */
