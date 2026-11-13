@@ -332,6 +332,7 @@ export default function LibraryView() {
   const searchRef = useRef<HTMLInputElement>(null);
   const settingsWrapRef = useRef<HTMLDivElement>(null);
   const navRefs = useRef(new Map<string, HTMLElement>());
+  const recentRef = useRef<HTMLElement>(null);
   const [indicator, setIndicator] = useState({ y: 0, h: 20, show: false });
   const { toasts, push } = useToasts();
 
@@ -1572,6 +1573,22 @@ export default function LibraryView() {
     !query.trim() &&
     recentApps.length > 0;
 
+  /* 「最近使用」是横向列表、滚动条被隐藏：把垂直滚轮映射成横向滚动。
+   * 不映射的话，窗口一窄右侧的图标永远看不到，也没有任何滚动入口。 */
+  useEffect(() => {
+    const el = recentRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaX !== 0) return; // 触控板横向手势交给浏览器
+      const before = el.scrollLeft;
+      el.scrollLeft += e.deltaY;
+      // 只有真的滚动了才拦截，滚到两端时把滚轮还给页面
+      if (el.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [showRecent]);
+
   if (!store) {
     return (
       <>
@@ -2096,7 +2113,7 @@ export default function LibraryView() {
           {/* ================= 中：主舞台 ================= */}
           <main className="lib-stage">
             {showRecent && (
-              <section className="lib-recent">
+              <section className="lib-recent" ref={recentRef}>
                 <div className="lib-recent-head">
                   <span className="lib-recent-title">最近使用</span>
                   <span className="lib-recent-sub">双击可直接启动</span>
