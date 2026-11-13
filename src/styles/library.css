@@ -486,7 +486,7 @@
 
 .lib-nav-item.is-focused {
   background: var(--accent-soft);
-  color: var(--accent-ink);
+  color: #ffffff;
 }
 
 .lib-nav-item.is-focused > svg {
@@ -554,7 +554,7 @@
 }
 
 .lib-group-row.is-focused .lib-group-main {
-  color: var(--accent-ink);
+  color: #ffffff;
 }
 
 .lib-group-tools {
