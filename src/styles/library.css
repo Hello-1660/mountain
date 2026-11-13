@@ -1778,6 +1778,29 @@ body.is-dragging-sort .lib-group-row {
  * backdrop-filter —— 重复模糊会勾出矩形色块，也白烧 GPU。
  * ===================================================================== */
 
+/* =====================================================================
+ * 隐藏面板内的原生滚动条
+ *
+ * 圆角面板里的原生滚动条是**矩形**，不跟随 border-radius 裁剪，
+ * 一定会在圆角弧线处「顶出去」一截 —— 这是 WebKit 自定义滚动条的
+ * 固有行为，调宽度或加 margin 都治不了。
+ * 这三块本来就能用滚轮 / 触控板滚动，直接隐藏滚动条最干净。
+ * ===================================================================== */
+
+.lib-inspector,
+.lib-canvas-scroll,
+.lib-nav,
+.lib-recent {
+  scrollbar-width: none;
+}
+
+.lib-inspector::-webkit-scrollbar,
+.lib-canvas-scroll::-webkit-scrollbar,
+.lib-nav::-webkit-scrollbar,
+.lib-recent::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---------- 一、面板层：背景全透 ----------
  * 模糊真实桌面已经由 DWM（外层）+ .app-bg（轻量兜底）完成，
  * 面板不再自己挂 backdrop-filter —— 重复模糊只会让这几块比周围"更糊"，
