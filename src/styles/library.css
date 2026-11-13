@@ -91,7 +91,7 @@
   height: 34px;
   flex-shrink: 0;
   border-radius: var(--r-sm);
-  color: var(--accent);
+  color: var(--accent-ink);
   background: transparent;
   border: none;
   box-shadow: none;
@@ -153,12 +153,12 @@
 
 .lib-search-field > svg {
   flex-shrink: 0;
-  color: var(--accent-ink);
+  color: var(--text-4);
   transition: color var(--t2) ease;
 }
 
 .lib-search-field:focus-within > svg {
-  color: var(--accent-ink);
+  color: var(--accent);
 }
 
 .lib-search-input {
@@ -1932,7 +1932,7 @@ body.is-dragging-sort .lib-group-row {
 }
 
 .lib-search-field > svg {
-  color: var(--accent-ink);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .lib-search-input,
