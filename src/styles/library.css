@@ -1867,12 +1867,26 @@ body.is-dragging-sort .lib-group-row {
 }
 
 .lib-nav-item.is-focused,
-.lib-group-row.is-focused,
-.lib-row-wrap.is-focused .lib-row {
+.lib-group-row.is-focused {
   background: rgba(255, 255, 255, 0.2);
   box-shadow:
     inset 0 0 0 1px rgba(169, 198, 255, 0.4),
     0 4px 14px rgba(8, 12, 20, 0.14);
+}
+
+/* 列表行的高亮必须连右侧的「次数 / 垃圾桶」一起包住。
+ * .lib-row 是 flex 项（flex:1），宽度不含那两个兄弟节点，
+ * 只给它上色右边就缺一截 —— 底色与描边放到整行的 wrap 上，row 自身透明。 */
+.lib-row-wrap.list.is-focused {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px rgba(169, 198, 255, 0.4);
+}
+
+.lib-row-wrap.list.is-focused .lib-row {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* ---------- 三、浮层：比面板实一档，保证白字 ---------- */
