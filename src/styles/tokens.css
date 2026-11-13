@@ -24,9 +24,10 @@
 
   /* ---------- 表面：白玻璃 ---------- */
   --bg-void: transparent;
-  --window-frost: blur(10px) saturate(115%) brightness(1.06);
-  /* 强白罩：把 DWM 亚克力的灰 tint 彻底压成近白，不再留灰调 */
-  --window-veil: rgba(255, 255, 255, 0.78);
+  --window-frost: blur(16px) saturate(140%) brightness(1.04);
+  /* 半透明白罩：留一半给壁纸的颜色透出来。
+   * 关键是**提高饱和度**而不是加灰罩——之前发灰就是低饱和 + 中性灰叠加造成的。 */
+  --window-veil: rgba(255, 255, 255, 0.45);
   --bg-surface: rgba(255, 255, 255, 0.62);
   --bg-panel: rgba(255, 255, 255, 0.55);
   --bg-raise: rgba(255, 255, 255, 0.78);
