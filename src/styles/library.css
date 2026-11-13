@@ -1222,23 +1222,23 @@
   gap: var(--s2);
   padding: var(--s4) var(--s3);
   border-radius: var(--r-md);
-  /* 与网格卡片同一语言：白边 + 顶部高光；底色保留应用图标的色调渐变 */
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  /* 与网格卡片同一语言：透明玻璃 + 白边 + 顶部高光 */
+  border: 1px solid rgba(255, 255, 255, 0.26);
   background:
     radial-gradient(
       100% 70% at 50% 0%,
-      rgba(var(--tint, 147, 166, 255), 0.2),
+      rgba(var(--tint, 147, 166, 255), 0.26),
       transparent 70%
     ),
     linear-gradient(
       158deg,
-      rgba(255, 255, 255, 0.6) 0%,
-      rgba(255, 255, 255, 0.38) 55%,
-      rgba(255, 255, 255, 0.46) 100%
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.05) 55%,
+      rgba(255, 255, 255, 0.1) 100%
     );
   box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 6px 18px rgba(11, 16, 24, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px rgba(8, 12, 20, 0.18);
   overflow: hidden;
 }
 
@@ -1255,7 +1255,7 @@
   box-shadow:
     inset 0 1px 0 #ffffff,
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 8px 18px -10px rgba(11, 16, 24, 0.25);
+    0 8px 18px -10px rgba(8, 12, 20, 0.4);
 }
 
 .lib-hero-icon-fallback {
@@ -1790,29 +1790,29 @@ body.is-dragging-sort .lib-group-row {
 }
 
 /* =====================================================================
- * 液态玻璃材质层（接近纯白的毛玻璃）
+ * 液态玻璃材质层（透明玻璃 + 白字）
  *
- * DWM 负责把桌面糊掉，CSS 的强白罩负责把材质压成近白。
- * 整套表面都是白玻璃：靠「更白 + 顶部高光 + 冷灰轻投影」分层次，
- * 文字是柔和的深灰蓝，不需要任何文字落影。
+ * 背景是 DWM 提供的灰色模糊，表面**不铺白底**：
+ * 面板和卡片都只靠「顶部镜面高光 + 边缘折射内描边 + 落影」勾形，
+ * 让灰色背景直接穿过来，白字落在上面正好读得清。
  *
- * 性能纪律不变：四块面板各一层 blur、浮层一层，
- * 卡片与列表项绝不各自挂 backdrop-filter。
+ * 性能纪律不变：四块面板各一层 blur、浮层一层；
+ * 卡片一律不挂 backdrop-filter。
  * ===================================================================== */
 
-/* ---------- 一、面板层 ---------- */
+/* ---------- 一、面板层：几乎全透 ---------- */
 
 .lib-top,
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  backdrop-filter: blur(16px) saturate(115%);
-  -webkit-backdrop-filter: blur(16px) saturate(115%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 10px 28px rgba(11, 16, 24, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 14px 34px rgba(8, 12, 20, 0.18);
 }
 
 .lib-rail,
@@ -1821,30 +1821,30 @@ body.is-dragging-sort .lib-group-row {
   background:
     linear-gradient(
         158deg,
-        rgba(255, 255, 255, 0.5) 0%,
-        rgba(255, 255, 255, 0.3) 38%,
-        rgba(255, 255, 255, 0.24) 62%,
-        rgba(255, 255, 255, 0.4) 100%
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0.05) 38%,
+        rgba(255, 255, 255, 0.03) 62%,
+        rgba(255, 255, 255, 0.1) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.34);
+    rgba(255, 255, 255, 0.05);
 }
 
 .lib-top {
   background:
     linear-gradient(
         104deg,
-        rgba(255, 255, 255, 0.58) 0%,
-        rgba(255, 255, 255, 0.34) 44%,
-        rgba(255, 255, 255, 0.3) 52%,
-        rgba(255, 255, 255, 0.44) 100%
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.06) 44%,
+        rgba(255, 255, 255, 0.04) 52%,
+        rgba(255, 255, 255, 0.12) 100%
       )
       no-repeat,
-    rgba(255, 255, 255, 0.4);
+    rgba(255, 255, 255, 0.07);
   background-size: auto;
 }
 
-/* ---------- 二、卡片与交互 ---------- */
+/* ---------- 二、卡片：透明液态玻璃 ---------- */
 
 .lib-card,
 .lib-row,
@@ -1860,42 +1860,41 @@ body.is-dragging-sort .lib-group-row {
 }
 
 .lib-card {
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   background:
     linear-gradient(
       158deg,
-      rgba(255, 255, 255, 0.72) 0%,
-      rgba(255, 255, 255, 0.48) 52%,
-      rgba(255, 255, 255, 0.56) 100%
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 52%,
+      rgba(255, 255, 255, 0.08) 100%
     )
     no-repeat;
   box-shadow:
-    inset 0 1px 0 #ffffff,
-    inset 0 -1px 0 rgba(11, 16, 24, 0.04),
-    0 4px 12px rgba(11, 16, 24, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 4px 12px rgba(8, 12, 20, 0.14);
 }
 
-/* 列表行不铺常驻玻璃：横条叠满会变成"木板墙" */
+/* 列表行同样是透明的，横条不铺底 */
 .lib-row {
   border: 1px solid transparent;
   background: transparent;
 }
 
 .lib-card:hover {
-  border-color: #ffffff;
-  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.24);
   box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 8px 20px rgba(11, 16, 24, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 8px 20px rgba(8, 12, 20, 0.2);
 }
 
 .lib-row:hover,
 .lib-recent-item:hover,
 .lib-nav-item:hover {
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 6px 16px rgba(11, 16, 24, 0.08);
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .lib-card:active,
@@ -1903,36 +1902,36 @@ body.is-dragging-sort .lib-group-row {
 .lib-recent-item:active,
 .btn:active {
   transform: scale(0.985);
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .lib-row-wrap.is-focused .lib-card {
-  border-color: rgba(44, 92, 197, 0.55);
-  background: #ffffff;
+  border-color: rgba(169, 198, 255, 0.7);
+  background: rgba(255, 255, 255, 0.3);
   box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 0 0 3px rgba(44, 92, 197, 0.16),
-    0 6px 16px rgba(11, 16, 24, 0.1);
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 3px rgba(169, 198, 255, 0.18),
+    0 6px 16px rgba(8, 12, 20, 0.2);
 }
 
 .lib-nav-item.is-focused,
 .lib-group-row.is-focused,
 .lib-row-wrap.is-focused .lib-row {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.2);
   box-shadow:
-    inset 0 0 0 1px rgba(44, 92, 197, 0.3),
-    0 4px 14px rgba(11, 16, 24, 0.08);
+    inset 0 0 0 1px rgba(169, 198, 255, 0.4),
+    0 4px 14px rgba(8, 12, 20, 0.14);
 }
 
-/* ---------- 三、浮层：白玻璃，比面板更实 ---------- */
+/* ---------- 三、浮层：比面板实一档，保证白字 ---------- */
 
 .lib-popover,
 .lib-menu,
 .lib-modal {
   backdrop-filter: blur(22px) saturate(120%);
   -webkit-backdrop-filter: blur(22px) saturate(120%);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 18px 44px rgba(11, 16, 24, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 18px 44px rgba(8, 12, 20, 0.4);
 }
 
 .lib-modal {
@@ -1944,91 +1943,91 @@ body.is-dragging-sort .lib-group-row {
 .lib-modal,
 .lib-popover,
 .lib-toast {
-  --text-1: #3b4658;
-  --text-2: rgba(59, 70, 88, 0.88);
-  --text-3: rgba(59, 70, 88, 0.62);
-  --text-4: rgba(59, 70, 88, 0.45);
-  --line: rgba(11, 16, 24, 0.12);
-  --line-hair: rgba(11, 16, 24, 0.08);
-  --line-strong: rgba(11, 16, 24, 0.2);
-  --accent: #2c5cc5;
-  --accent-line: rgba(44, 92, 197, 0.34);
-  --accent-soft: rgba(44, 92, 197, 0.1);
-  color-scheme: light;
-  border-color: rgba(11, 16, 24, 0.12);
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.66);
+  --text-4: rgba(255, 255, 255, 0.48);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-hair: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.24);
+  --accent: #a9c6ff;
+  --accent-line: rgba(169, 198, 255, 0.4);
+  --accent-soft: rgba(169, 198, 255, 0.14);
+  color-scheme: dark;
+  border-color: rgba(255, 255, 255, 0.16);
   background: var(--bg-pop);
   backdrop-filter: blur(24px) saturate(120%);
   -webkit-backdrop-filter: blur(24px) saturate(120%);
 }
 
 .lib-scope-item.active {
-  color: #1f3f7a;
-  background: rgba(44, 92, 197, 0.12);
+  color: #dce9ff;
+  background: rgba(169, 198, 255, 0.2);
 }
 
-/* ---------- 四、输入控件：白色凹槽 ---------- */
+/* ---------- 四、输入控件：暗玻璃凹槽 ---------- */
 
 .lib-search-field,
 .lib-input,
 .lib-select {
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(11, 16, 24, 0.12);
-  color: var(--text-1);
+  background: rgba(10, 15, 24, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
   box-shadow:
-    inset 0 1px 2px rgba(11, 16, 24, 0.05),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+    inset 0 1px 2px rgba(0, 0, 0, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .lib-search-field:hover,
 .lib-input:hover,
 .lib-select:hover {
-  border-color: rgba(11, 16, 24, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .lib-search-field:focus-within,
 .lib-input:focus,
 .lib-select:focus {
-  background: #ffffff;
+  background: rgba(10, 15, 24, 0.45);
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 4px rgba(44, 92, 197, 0.12);
+  box-shadow: 0 0 0 4px rgba(169, 198, 255, 0.14);
 }
 
 .lib-search-field > svg {
-  color: var(--text-4);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .lib-search-input,
 .lib-search-input::placeholder {
-  color: var(--text-1);
+  color: #ffffff;
 }
 
 .lib-search-input::placeholder {
-  color: rgba(59, 70, 88, 0.45);
+  color: rgba(255, 255, 255, 0.48);
 }
 
 .lib-input::placeholder {
-  color: rgba(59, 70, 88, 0.45);
+  color: rgba(255, 255, 255, 0.48);
 }
 
 .lib-select option {
-  background: #f7f9fd;
-  color: #3b4658;
+  background: #2a303d;
+  color: #ffffff;
 }
 
 .lib-select option:checked {
-  background: #dbe6fb;
-  color: #173a86;
+  background: #3d5480;
+  color: #ffffff;
 }
 
 .lib-scope,
 .lib-chip {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(11, 16, 24, 0.14);
-  color: var(--text-1);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
 
 .lib-chip-text {
-  color: var(--text-1);
+  color: #ffffff;
 }
 
 /* ---------- 五、细节 ---------- */
@@ -2040,24 +2039,24 @@ body.is-dragging-sort .lib-group-row {
   border-radius: var(--r-pill);
   background: linear-gradient(
     180deg,
-    rgba(44, 92, 197, 0.9),
-    rgba(44, 92, 197, 0.55)
+    rgba(169, 198, 255, 0.95),
+    rgba(169, 198, 255, 0.6)
   );
-  box-shadow: 0 0 10px rgba(44, 92, 197, 0.35);
+  box-shadow: 0 0 10px rgba(169, 198, 255, 0.45);
 }
 
 .lib-tool-btn {
-  background: rgba(255, 255, 255, 0.72);
-  color: rgba(59, 70, 88, 0.7);
-  border: 1px solid rgba(11, 16, 24, 0.1);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .lib-tool-btn:hover {
-  background: #ffffff;
-  color: #3b4658;
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
 }
 
 .lib-tool-btn.danger:hover {
-  background: rgba(214, 69, 69, 0.12);
-  color: #a32b2b;
+  background: rgba(230, 90, 90, 0.28);
+  color: #ffd9d4;
 }
