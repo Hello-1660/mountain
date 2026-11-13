@@ -1,3 +1,5 @@
+mod backdrop;
+
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -1304,6 +1306,29 @@ async fn fit_dock_size(app: tauri::AppHandle, content_width: f64) -> Result<(), 
     Ok(())
 }
 
+/// 给库窗口挂上系统级 Desktop Acrylic。
+///
+/// **只对 library**：dock 是图标直接浮在桌面上的纯透明条，加一块矩形毛玻璃
+/// 反而会露出边界。DWM 材质由系统合成器画在窗口后面，负责模糊真实桌面；
+/// CSS 的 backdrop-filter 只负责窗口内部面板之间的层次，两者职责不同。
+///
+/// HWND 用原始指针值传递，避开 tauri 与本项目可能链接不同小版本
+/// `windows` crate 造成的类型不一致。
+#[cfg(target_os = "windows")]
+fn apply_library_backdrop(w: &tauri::WebviewWindow) {
+    use std::ffi::c_void;
+    match w.hwnd() {
+        Ok(h) => {
+            let raw = h.0 as isize;
+            backdrop::apply_acrylic(windows::Win32::Foundation::HWND(raw as *mut c_void));
+        }
+        Err(e) => eprintln!("[backdrop] 取 library HWND 失败：{e}"),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_library_backdrop(_w: &tauri::WebviewWindow) {}
+
 /// 异步打开库窗口：避免在 Windows/WebView2 上通过同步 command 操作窗口时卡住或无效；
 /// 若启动时未注册到管理器，则按配置即时创建。
 #[tauri::command]
@@ -1330,6 +1355,9 @@ async fn show_library_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Err(e) = w.set_decorations(false) {
         eprintln!("Mountain: 关闭系统标题栏失败：{e}");
     }
+
+    // 窗口重建后是新 HWND，材质必须重新挂一次（重复调用是幂等的）
+    apply_library_backdrop(&w);
 
     w.show().map_err(|e| e.to_string())?;
     let _ = w.unminimize();
@@ -1550,6 +1578,8 @@ pub fn run() {
             RunEvent::Ready => {
                 PROCESS_START.get_or_init(Instant::now);
                 if let Some(lib) = app.get_webview_window("library") {
+                    // 启动时窗口是隐藏的，但 HWND 已经存在，材质可以先挂上
+                    apply_library_backdrop(&lib);
                     let _ = lib.hide();
                 }
             }

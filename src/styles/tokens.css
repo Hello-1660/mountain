@@ -24,11 +24,11 @@
   --ui-scale: 1.15;
 
   /* ---------- 表面 ----------
-   * 手机文件夹式磨砂：不是"透出壁纸"，而是把壁纸彻底糊成一层柔和的中性灰，
-   * 只留下极淡的色块。模糊半径要大、饱和度要压低，
-   * 这样图标与白字才能浮在同一层上，而不是压在一张清晰的照片上。 */
+   * 外层（模糊真实桌面）已交给 DWM Desktop Acrylic —— 见 src-tauri/src/backdrop.rs。
+   * 这里只留一层**轻量** CSS 模糊：一是旧系统 / 关闭系统透明效果时的降级兜底，
+   * 二是窗口内部面板之间的层次。绝不回到 48px 那种每帧重算的大半径模糊。 */
   --bg-void: transparent;
-  --window-frost: blur(48px) saturate(78%) brightness(1.02);
+  --window-frost: blur(10px) saturate(90%) brightness(1.02);
   /* 中性灰罩：压住壁纸的高光与杂色，但不涂黑 */
   --window-veil: rgba(96, 102, 112, 0.32);
   --bg-surface: rgba(255, 255, 255, 0.12);

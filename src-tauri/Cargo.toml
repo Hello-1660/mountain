@@ -33,7 +33,7 @@ tauri-plugin-global-shortcut = "2"
 # 默认的 rustls 固定根证书在系统代理（如 Clash MITM）下会报 UnknownIssuer
 ureq = { version = "3.3.0", default-features = false, features = ["native-tls", "gzip"] }
 semver = "1.0.28"
-windows = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+windows = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_Graphics_Dwm"] }
 # Workaround: schemars 0.8.22 (used by tauri-build) pulls indexmap 1.x without the `std`
 # feature, so indexmap is compiled no_std and its `IndexMap<K,V,S>` loses the default `S`,
 # breaking schemars' `Map<K,V> = indexmap::IndexMap<K,V>` (E0107). Forcing `std` here makes
