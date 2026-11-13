@@ -1230,12 +1230,7 @@
       rgba(var(--tint, 147, 166, 255), 0.26),
       transparent 70%
     ),
-    linear-gradient(
-      158deg,
-      rgba(255, 255, 255, 0.16) 0%,
-      rgba(255, 255, 255, 0.05) 55%,
-      rgba(255, 255, 255, 0.1) 100%
-    );
+    transparent;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 6px 18px rgba(8, 12, 20, 0.18);
@@ -1802,46 +1797,30 @@ body.is-dragging-sort .lib-group-row {
 
 /* ---------- 一、面板层：几乎全透 ---------- */
 
+/* ---------- 一、面板层：背景全透 ----------
+ * 模糊真实桌面已经由 DWM（外层）+ .app-bg（轻量兜底）完成，
+ * 面板不再自己挂 backdrop-filter —— 重复模糊只会让这几块比周围"更糊"，
+ * 反而勾出一个矩形色块。这里只留一圈白边和顶部高光勾形状。 */
+
 .lib-top,
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 14px 34px rgba(8, 12, 20, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 14px 34px rgba(8, 12, 20, 0.1);
 }
 
 .lib-rail,
 .lib-canvas,
 .lib-inspector {
-  background:
-    linear-gradient(
-        158deg,
-        rgba(255, 255, 255, 0.14) 0%,
-        rgba(255, 255, 255, 0.05) 38%,
-        rgba(255, 255, 255, 0.03) 62%,
-        rgba(255, 255, 255, 0.1) 100%
-      )
-      no-repeat,
-    rgba(255, 255, 255, 0.05);
+  background: transparent;
 }
 
 .lib-top {
-  background:
-    linear-gradient(
-        104deg,
-        rgba(255, 255, 255, 0.18) 0%,
-        rgba(255, 255, 255, 0.06) 44%,
-        rgba(255, 255, 255, 0.04) 52%,
-        rgba(255, 255, 255, 0.12) 100%
-      )
-      no-repeat,
-    rgba(255, 255, 255, 0.07);
-  background-size: auto;
+  background: transparent;
 }
 
 /* ---------- 二、卡片：透明液态玻璃 ---------- */
