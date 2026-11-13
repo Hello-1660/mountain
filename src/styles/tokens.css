@@ -29,8 +29,10 @@
    * 二是窗口内部面板之间的层次。绝不回到 48px 那种每帧重算的大半径模糊。 */
   --bg-void: transparent;
   --window-frost: blur(10px) saturate(90%) brightness(1.02);
-  /* 中性灰罩：压住壁纸的高光与杂色，但不涂黑 */
-  --window-veil: rgba(96, 102, 112, 0.32);
+  /* 淡冷白罩：把 DWM 亚克力自带的暗色中和掉，但**不能全去掉** ——
+   * 完全提亮成白底后白字就没有承托面了（实测会整片糊掉）。
+   * 之前那层 rgba(96,102,112,.32) 才是把画面压黑的原因。 */
+  --window-veil: rgba(226, 230, 236, 0.2);
   --bg-surface: rgba(255, 255, 255, 0.12);
   --bg-panel: rgba(255, 255, 255, 0.1);
   --bg-raise: rgba(255, 255, 255, 0.18);
@@ -158,9 +160,12 @@ body {
   line-height: 1.5;
   color: var(--text-2);
   background: var(--bg-void);
-  /* 白字落在浅灰磨砂上，靠一道极淡的深色落影保证任意壁纸下都读得清。
-   * 手机系统文件夹就是这么做的，不是靠把背景压暗。 */
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  /* 白字落在浅灰磨砂上，靠描边式落影保证任意壁纸下都读得清。
+   * 背景提亮后不能再靠压暗背景换对比度，只能把阴影加在字上：
+   * 一道贴边阴影 + 一圈极淡外扩，等价于手机系统图标标签的处理。 */
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 2px rgba(0, 0, 0, 0.35);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -241,8 +246,8 @@ button:disabled {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  /* 中性灰罩：把桌面压成一层柔和的灰，只留极淡的色块。
-   * 真正的"糊"由 --window-frost 的大半径 blur 完成，这层只负责定调。 */
+  /* 极淡冷白罩：只给 DWM 已经糊好的桌面轻轻提亮，不叠任何暗色。
+   * 真正的模糊由系统合成器（见 backdrop.rs）与下面这层轻量 CSS 兜底完成。 */
   background: var(--window-veil);
   backdrop-filter: var(--window-frost);
   -webkit-backdrop-filter: var(--window-frost);
