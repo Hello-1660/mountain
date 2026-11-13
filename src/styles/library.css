@@ -1850,6 +1850,19 @@ body.is-dragging-sort .lib-group-row {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
+/* 列表行的 hover 同样要盖住整行（含右侧次数徽标 / 删除按钮）。
+ * .lib-row 只是 flex 项，自己上色右边会断，那道顶部高光也会断在中间。 */
+.lib-row-wrap.list:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.lib-row-wrap.list:hover .lib-row {
+  background: transparent;
+  box-shadow: none;
+}
+
 .lib-card:active,
 .lib-row:active,
 .lib-recent-item:active,
