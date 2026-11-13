@@ -14,9 +14,8 @@
  * ===================================================================== */
 
 :root {
-  /* 浅色主题：让原生滚动条 / 表单控件跟着走浅色，否则深色滚动条在
-   * 白玻璃上非常突兀 */
-  color-scheme: light;
+  /* 文字是白色，原生滚动条 / 表单控件要跟着走深色，否则浅色滚动条很突兀 */
+  color-scheme: dark;
 
   /* ---------- 全局 UI 缩放 ----------
    * 启动台整体放大系数：字体、图标、按钮、间距同比缩放（布局级 zoom，
@@ -24,49 +23,47 @@
    * JS 侧 contextMenu 边界计算的常量与之同步（LibraryView 内 UI_SCALE）。 */
   --ui-scale: 1.15;
 
-  /* ---------- 表面：淡白玻璃 ----------
-   * 窗口底层零背景色（桌面透出后由 .app-bg 磨砂成淡白），
-   * 面板是更实的白玻璃，文字落在上面用深色。 */
+  /* ---------- 表面 ----------
+   * 手机文件夹式磨砂：不是"透出壁纸"，而是把壁纸彻底糊成一层柔和的中性灰，
+   * 只留下极淡的色块。模糊半径要大、饱和度要压低，
+   * 这样图标与白字才能浮在同一层上，而不是压在一张清晰的照片上。 */
   --bg-void: transparent;
-  /* 窗口滤镜链（作用在透出的桌面上）：模糊 + 提亮 + 去饱和到白 */
-  --window-frost: blur(20px) saturate(115%) brightness(1.06);
-  /* 极薄白纱：只负责把桌面"轻轻提亮一档"，
-   * 不能再厚，否则壁纸会被压成一层均匀的灰白（那样看起来就是"白底"而不是玻璃） */
-  --window-veil: rgba(255, 255, 255, 0.1);
-  --bg-surface: rgba(255, 255, 255, 0.28);
-  --bg-panel: rgba(255, 255, 255, 0.22);
-  --bg-raise: rgba(255, 255, 255, 0.4);
-  --bg-inset: rgba(11, 16, 24, 0.05);
-  --bg-hover: rgba(255, 255, 255, 0.78);
-  --bg-active: rgba(255, 255, 255, 0.92);
-  /* 浮层 / 下拉 / 菜单：更实的白，与面板拉开一层 */
-  --bg-pop: linear-gradient(158deg, #ffffff 0%, #f7f9fd 55%, #eef3fb 100%);
+  --window-frost: blur(48px) saturate(78%) brightness(1.02);
+  /* 中性灰罩：压住壁纸的高光与杂色，但不涂黑 */
+  --window-veil: rgba(96, 102, 112, 0.32);
+  --bg-surface: rgba(255, 255, 255, 0.12);
+  --bg-panel: rgba(255, 255, 255, 0.1);
+  --bg-raise: rgba(255, 255, 255, 0.18);
+  --bg-inset: rgba(12, 18, 28, 0.12);
+  --bg-hover: rgba(255, 255, 255, 0.22);
+  --bg-active: rgba(255, 255, 255, 0.3);
+  /* 浮层比面板实一档，保证白字在任何壁纸上都读得清 */
+  --bg-pop: linear-gradient(158deg, #3a4150 0%, #313846 55%, #2a303d 100%);
 
-  /* ---------- 描边：深色细线，浅底上才看得见边缘 ---------- */
-  --line-hair: rgba(11, 16, 24, 0.08);
-  --line: rgba(11, 16, 24, 0.12);
-  --line-strong: rgba(11, 16, 24, 0.22);
+  /* ---------- 描边：白色系，浅灰磨砂上靠它勾边界 ---------- */
+  --line-hair: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.28);
 
-  /* ---------- 文字：带冷调的深灰，不是纯黑 ----------
-   * 纯黑压在会透光的玻璃上会显得"硬"、像文档排版；
-   * 偏蓝的深灰更贴玻璃的材质感，也压得住白底的对比度（约 11:1）。 */
-  --text-1: #2b3444;
-  --text-2: rgba(43, 52, 68, 0.84);
-  --text-3: rgba(43, 52, 68, 0.56);
-  --text-4: rgba(43, 52, 68, 0.4);
+  /* ---------- 文字：白色四级 ----------
+   * 浅灰磨砂上靠一层极淡落影保证可读（见 body 的 text-shadow）。 */
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.9);
+  --text-3: rgba(255, 255, 255, 0.68);
+  --text-4: rgba(255, 255, 255, 0.5);
 
-  /* ---------- 强调色：深蓝（浅底上浅冰蓝会糊掉） ---------- */
-  --accent: #2c5cc5;
-  --accent-strong: #1f4aa8;
-  --accent-deep: #173a86;
-  --accent-soft: rgba(44, 92, 197, 0.1);
-  --accent-soft-2: rgba(44, 92, 197, 0.18);
-  --accent-line: rgba(44, 92, 197, 0.34);
-  --accent-glow: rgba(44, 92, 197, 0.3);
-  --mint: #158f80;
-  --danger: #d64545;
-  --danger-soft: rgba(214, 69, 69, 0.12);
-  --warn: #b07a12;
+  /* ---------- 强调色：冰蓝 ---------- */
+  --accent: #a9c6ff;
+  --accent-strong: #5b8ae8;
+  --accent-deep: #3f6fd8;
+  --accent-soft: rgba(169, 198, 255, 0.14);
+  --accent-soft-2: rgba(169, 198, 255, 0.22);
+  --accent-line: rgba(169, 198, 255, 0.42);
+  --accent-glow: rgba(169, 198, 255, 0.4);
+  --mint: #8ff0e2;
+  --danger: #ff9a91;
+  --danger-soft: rgba(255, 154, 145, 0.16);
+  --warn: #f6cf85;
 
   /* ---------- 圆角（嵌套规则见文件头）----------
    * 玻璃要"厚"，圆角比暗色版更大一档，直角会显得像塑料片。 */
@@ -81,9 +78,9 @@
   --titlebar-h: 34px;
   --titlebar-bg: transparent;
   --titlebar-border: transparent;
-  --titlebar-fg: rgba(43, 52, 68, 0.5);
-  --titlebar-fg-hover: #2b3444;
-  --titlebar-hover-bg: rgba(11, 16, 24, 0.08);
+  --titlebar-fg: rgba(255, 255, 255, 0.72);
+  --titlebar-fg-hover: #ffffff;
+  --titlebar-hover-bg: rgba(255, 255, 255, 0.12);
   --titlebar-close-hover: #e5484d;
 
   /* ---------- 间距 ---------- */
@@ -96,21 +93,20 @@
   --s8: 32px;
   --s10: 40px;
 
-  /* ---------- 阴影：浅色底的阴影要"轻而散" ----------
-   * inset 那道白光仍是玻璃边缘；外阴影换成冷灰，不用纯黑，
-   * 否则白玻璃一落地就像贴了层脏污。 */
-  --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(11, 16, 24, 0.07);
-  --sh-2: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 24px rgba(11, 16, 24, 0.1);
-  --sh-3: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 16px 40px rgba(11, 16, 24, 0.12);
-  --sh-pop: inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 20px 52px rgba(11, 16, 24, 0.16);
+  /* ---------- 阴影：外阴影压深 + 顶部内高光 ----------
+   * 背景是浅灰，玻璃片要靠落影才浮得起来。 */
+  --sh-1: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px rgba(8, 12, 20, 0.18);
+  --sh-2: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 24px rgba(8, 12, 20, 0.22);
+  --sh-3: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 16px 40px rgba(8, 12, 20, 0.26);
+  --sh-pop: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 20px 52px rgba(8, 12, 20, 0.4);
   /* 环境色投影：由组件自身色调驱动，默认取强调色 */
-  --glow: 0 0 24px rgba(44, 92, 197, 0.14);
-  --glow-soft: 0 0 14px rgba(44, 92, 197, 0.09);
-  --glow-mint: 0 0 18px rgba(21, 143, 128, 0.12);
+  --glow: 0 0 24px rgba(169, 198, 255, 0.22);
+  --glow-soft: 0 0 14px rgba(169, 198, 255, 0.14);
+  --glow-mint: 0 0 18px rgba(143, 240, 226, 0.16);
 
   /* ---------- 焦点 ---------- */
-  --ring: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 4px rgba(44, 92, 197, 0.45);
+  --ring: 0 0 0 2px rgba(8, 12, 20, 0.7), 0 0 0 4px rgba(169, 198, 255, 0.55);
 
   /* ---------- 动效 ---------- */
   --e-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -162,6 +158,9 @@ body {
   line-height: 1.5;
   color: var(--text-2);
   background: var(--bg-void);
+  /* 白字落在浅灰磨砂上，靠一道极淡的深色落影保证任意壁纸下都读得清。
+   * 手机系统文件夹就是这么做的，不是靠把背景压暗。 */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -242,8 +241,8 @@ button:disabled {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  /* 淡白色罩：把透出的桌面压成一层奶白，
-   * 面板再叠在上面才有"白玻璃"的层次（原来这里是暗罩）。 */
+  /* 中性灰罩：把桌面压成一层柔和的灰，只留极淡的色块。
+   * 真正的"糊"由 --window-frost 的大半径 blur 完成，这层只负责定调。 */
   background: var(--window-veil);
   backdrop-filter: var(--window-frost);
   -webkit-backdrop-filter: var(--window-frost);

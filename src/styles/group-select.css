@@ -22,13 +22,13 @@
   height: 32px;
   padding: 0 var(--s2);
   border-radius: var(--r-sm);
-  border: 1px solid rgba(11, 16, 24, 0.1);
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--text-1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 15, 24, 0.34);
+  color: #ffffff;
   font-size: var(--fs-md);
   text-align: left;
   cursor: pointer;
-  box-shadow: inset 0 1px 2px rgba(11, 16, 24, 0.06);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
   transition:
     border-color var(--t1) ease,
     background var(--t1) ease;
@@ -48,13 +48,13 @@
 }
 
 .lib-group-select-trigger:hover {
-  border-color: rgba(11, 16, 24, 0.2);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .lib-group-select-trigger[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(10, 15, 24, 0.5);
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px rgba(44, 92, 197, 0.14);
+  box-shadow: 0 0 0 3px rgba(169, 198, 255, 0.14);
 }
 
 .lib-group-select-trigger[aria-expanded="true"] > svg {
