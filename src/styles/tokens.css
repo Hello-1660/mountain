@@ -47,6 +47,9 @@
   --accent-soft-2: rgba(169, 198, 255, 0.22);
   --accent-line: rgba(169, 198, 255, 0.42);
   --accent-glow: rgba(169, 198, 255, 0.4);
+  /* 选中态的文字/图标专用：深墨蓝，不参与边框、指示条和光晕。
+   * --accent 本体仍是浅冰蓝，给灰模糊背景上的线条和按钮用。 */
+  --accent-ink: #173a86;
   --mint: #8ff0e2;
   --danger: #ff9a91;
   --danger-soft: rgba(255, 154, 145, 0.16);

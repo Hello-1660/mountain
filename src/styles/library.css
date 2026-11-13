@@ -69,7 +69,6 @@
     var(--bg-panel);
   background-size: 260% 100%, auto;
   border: 1px solid var(--line-hair);
-  backdrop-filter: blur(22px) saturate(140%);
   box-shadow: var(--sh-2);
   animation:
     fade-rise var(--t4) var(--e-out) both,
@@ -419,10 +418,7 @@
   background-size: 250% 100%, auto;
   border: 1px solid var(--line-hair);
   border-radius: var(--r-lg);
-  backdrop-filter: blur(22px) saturate(140%);
   box-shadow: var(--sh-3);
-  animation:
-    fade-rise var(--t4) var(--e-out) 60ms both,
 }
 
 .lib-rail-title {
@@ -436,6 +432,7 @@
 
 .lib-nav {
   position: relative;
+  padding: 0px 6px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -488,7 +485,7 @@
 
 .lib-nav-item.is-focused {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .lib-nav-item.is-focused > svg {
@@ -526,7 +523,7 @@
 
 .lib-nav-item.is-focused .lib-nav-count {
   background: var(--accent-soft-2);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .lib-group-row {
@@ -556,7 +553,7 @@
 }
 
 .lib-group-row.is-focused .lib-group-main {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .lib-group-tools {
@@ -885,7 +882,7 @@
 .lib-grid {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 8px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
   gap: var(--s2);
@@ -955,16 +952,7 @@
 .lib-card-icon {
   width: 46px;
   height: 46px;
-  border-radius: var(--r-md);
   object-fit: contain;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08),
-    rgba(255, 255, 255, 0.02)
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 2px 6px rgba(4, 6, 12, 0.35);
   transition: transform var(--t2) var(--e-spring);
 }
 
@@ -1037,7 +1025,7 @@
 .lib-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1092,15 +1080,8 @@
 .lib-row-icon {
   width: 32px;
   height: 32px;
-  border-radius: var(--r-sm);
   flex-shrink: 0;
   object-fit: contain;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08),
-    rgba(255, 255, 255, 0.02)
-  );
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .lib-row-icon-fallback {
@@ -1208,7 +1189,6 @@
   background-size: 250% 100%, auto;
   border: 1px solid var(--line-hair);
   border-radius: var(--r-lg);
-  backdrop-filter: blur(22px) saturate(140%);
   box-shadow: var(--sh-3);
   animation:
     fade-rise var(--t4) var(--e-out) 180ms both,
@@ -1240,18 +1220,8 @@
 .lib-hero-icon {
   width: 58px;
   height: 58px;
-  border-radius: var(--r-md);
   object-fit: contain;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.92),
-    rgba(255, 255, 255, 0.62)
-  );
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 8px 18px -10px rgba(8, 12, 20, 0.4);
-}
+}                                                   
 
 .lib-hero-icon-fallback {
   display: grid;
@@ -1259,7 +1229,7 @@
   font-size: var(--fs-xl);
   font-weight: 600;
   /* 这个占位块自带近白色托底，白字会看不见；只有这里单独用深色 */
-  color: #2b3444;
+  color: #2b3444;                                                                             
 }
 
 .lib-hero-name {
