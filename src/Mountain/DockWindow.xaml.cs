@@ -91,8 +91,8 @@ public sealed partial class DockWindow : Window
 
         if (!e.GetCurrentPoint(RootBorder).Properties.IsLeftButtonPressed)
         {
-            _dragCandidate = false;
-            _dragging = false;
+            // 松手时可能先来一个 left=False 的 PointerMoved，随后才是 PointerReleased。
+            // 这里绝不能清 _dragging/_dragCandidate，否则 Released 里不会再 SavePosition（重启位置丢失）。
             return;
         }
 
@@ -109,7 +109,7 @@ public sealed partial class DockWindow : Window
             }
             _dragging = true;
             _userMoved = true;
-            RootBorder.CapturePointer(e.Pointer); // 抢占指针，按钮不再触发 Click
+            RootBorder.CapturePointer(e.Pointer); // 尝试抢占指针（按钮已捕获时可能返回 false，仍靠按钮捕获的冒泡事件）
         }
 
         // 物理像素直接加减（AppWindow.Position/Move 都是物理像素）
