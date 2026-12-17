@@ -42,6 +42,25 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+
+        // 开发期：把任何未处理异常写到 crash.log，便于定位启动崩溃
+        UnhandledException += (_, e) =>
+        {
+            try
+            {
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Mountain");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(
+                    Path.Combine(dir, "crash.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n\n");
+            }
+            catch
+            {
+                // 日志写入失败不应掩盖原始异常
+            }
+        };
     }
 
     /// <summary>

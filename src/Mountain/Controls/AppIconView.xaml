@@ -7,25 +7,27 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid x:Name="Root" Width="40" Height="40" CornerRadius="8">
-        <!-- 真实图标（后端阶段填充） -->
-        <Image x:Name="RealIcon" Stretch="Uniform" Visibility="Collapsed" />
+    <Border x:Name="Root" Width="40" Height="40" CornerRadius="8">
+        <Grid>
+            <!-- 真实图标（后端阶段填充） -->
+            <Image x:Name="RealIcon" Stretch="Uniform" Visibility="Collapsed" />
 
-        <!-- 字形/首字母回退 -->
-        <Grid x:Name="Fallback" Visibility="Visible">
-            <Border x:Name="AccentBackground" CornerRadius="8" Opacity="0.16" />
-            <FontIcon x:Name="GlyphIcon" FontFamily="Segoe Fluent Icons" FontSize="22"
-                      Glyph="&#xE7F0;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <!-- 字形/首字母回退 -->
+            <Grid x:Name="Fallback" Visibility="Visible">
+                <Border x:Name="AccentBackground" CornerRadius="8" Opacity="0.16" />
+                <FontIcon x:Name="GlyphIcon" FontFamily="Segoe Fluent Icons" FontSize="22"
+                          Glyph="&#xE7F0;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- 失效标记 -->
+            <Border x:Name="InvalidBadge" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Width="14" Height="14" CornerRadius="7"
+                    Background="{ThemeResource SystemFillColorCriticalBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="2">
+                <FontIcon Glyph="&#xE711;" FontSize="9" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
         </Grid>
-
-        <!-- 失效标记 -->
-        <Border x:Name="InvalidBadge" Visibility="Collapsed"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Width="14" Height="14" CornerRadius="7"
-                Background="{ThemeResource SystemFillColorCriticalBrush}"
-                BorderBrush="{ThemeResource SystemBackgroundBrush}" BorderThickness="2">
-            <FontIcon Glyph="&#xE711;" FontSize="9" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
-    </Grid>
+    </Border>
 </UserControl>

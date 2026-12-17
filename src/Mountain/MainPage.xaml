@@ -98,17 +98,17 @@
                               ItemClick="AppGridView_ItemClick">
                         <GridView.ItemTemplate>
                             <DataTemplate x:DataType="models:AppEntry">
-                                <Grid Width="104" Height="100" Padding="8"
-                                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                      BorderThickness="1" CornerRadius="6">
+                                <Border Width="104" Height="100" Padding="8"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6">
                                     <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
                                         <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
                                                    TextAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    MaxWidth="88" />
                                     </StackPanel>
-                                </Grid>
+                                </Border>
                             </DataTemplate>
                         </GridView.ItemTemplate>
                         <GridView.ItemsPanel>
