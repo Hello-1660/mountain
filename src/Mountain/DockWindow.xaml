@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Mountain.DockWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:controls="using:Mountain.Controls"
+    xmlns:models="using:Mountain.Models"
+    xmlns:tb="using:H.NotifyIcon"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="Mountain Dock">
+
+    <Window.SystemBackdrop>
+        <DesktopAcrylicBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <!-- 系统托盘：打开启动台 / 显示隐藏 Dock / 退出 -->
+        <tb:TaskbarIcon x:Name="TrayIcon"
+                        ToolTipText="Mountain 启动器"
+                        IconSource="ms-appx:///Assets/AppIcon.ico">
+            <tb:TaskbarIcon.ContextFlyout>
+                <MenuFlyout>
+                    <MenuFlyoutItem Text="打开全部应用" Click="TrayOpenLibrary_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE71D;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="显示 / 隐藏 Dock" Click="TrayToggleDock_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE7F8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="退出 Mountain" Click="TrayExit_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE711;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </tb:TaskbarIcon.ContextFlyout>
+        </tb:TaskbarIcon>
+
+        <Border x:Name="RootBorder"
+                CornerRadius="14"
+                Padding="8,6"
+                Background="{ThemeResource SystemFillColorSolidNeutralBackgroundBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+
+            <StackPanel Orientation="Horizontal" Spacing="4">
+
+                <!-- 固定项磁贴 -->
+                <ItemsControl ItemsSource="{x:Bind ViewModel.PinnedEntries, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:AppEntry">
+                            <Button Width="44" Height="44" Padding="2"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="8"
+                                    Tag="{x:Bind}"
+                                    Click="Tile_Click"
+                                    ToolTipService.ToolTip="{x:Bind DisplayName}">
+                                <controls:AppIconView Entry="{x:Bind}" Width="36" Height="36" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 分隔线 -->
+                <Border Width="1" Height="32" Margin="2,0"
+                        Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        VerticalAlignment="Center" />
+
+                <!-- 打开启动台 -->
+                <Button Width="44" Height="44" Padding="2"
+                        Background="Transparent" BorderThickness="0"
+                        CornerRadius="8"
+                        Command="{x:Bind ViewModel.OpenLibraryCommand}"
+                        ToolTipService.ToolTip="打开启动台 (Alt+Shift+M)">
+                    <FontIcon Glyph="&#xE71D;" FontSize="20" />
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

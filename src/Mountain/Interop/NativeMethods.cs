@@ -1,0 +1,192 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Mountain.Interop;
+
+/// <summary>
+/// Win32 P/Invoke 集中封装：窗口样式、Z 序、置顶判断、全局热键、显示器信息。
+/// 仅支持 Windows 11，使用 User32 / Shell32 / Kernel32。
+/// </summary>
+internal static class NativeMethods
+{
+    #region 窗口样式
+
+    public const int GWL_EXSTYLE = -20;
+    public const int GWL_STYLE = -16;
+
+    public const int WS_EX_TOOLWINDOW = 0x00000080;   // 不显示在任务栏/Alt+Tab
+    public const int WS_EX_NOACTIVATE = 0x08000000;   // 不抢焦点
+    public const int WS_EX_LAYERED = 0x00080000;      // 支持透明
+    public const int WS_EX_TRANSPARENT = 0x00000020;  // 鼠标穿透（可选）
+    public const int WS_EX_TOPMOST = 0x00000008;
+    public const int WS_POPUP = unchecked((int)0x80000000);
+
+    public const int SWP_NOSIZE = 0x0001;
+    public const int SWP_NOMOVE = 0x0002;
+    public const int SWP_NOACTIVATE = 0x0010;
+    public const int SWP_NOZORDER = 0x0004;
+    public const int SWP_SHOWWINDOW = 0x0040;
+    public const int SWP_NOOWNERZORDER = 0x0200;
+    public const int SWP_ASYNCWINDOWPOS = 0x4000;
+
+    public static readonly IntPtr HWND_BOTTOM = new(1);
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern int GetWindowLong(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int X, int Y,
+        int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetClassName(nint hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    #endregion
+
+    #region 全局热键
+
+    public const uint MOD_ALT = 0x0001;
+    public const uint MOD_CONTROL = 0x0002;
+    public const uint MOD_SHIFT = 0x0004;
+    public const uint MOD_WIN = 0x0008;
+    public const uint MOD_NOREPEAT = 0x4000;
+
+    public const int WM_HOTKEY = 0x0312;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool UnregisterHotKey(nint hWnd, int id);
+
+    #endregion
+
+    #region 显示器 / DPI
+
+    public const int MONITOR_DEFAULTTONEAREST = 0x00000002;
+    public const int MONITOR_DEFAULTTOPRIMARY = 0x00000001;
+
+    [DllImport("user32.dll")]
+    public static extern nint MonitorFromWindow(nint hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll")]
+    public static extern nint MonitorFromPoint(POINT pt, uint dwFlags);
+
+    #endregion
+
+    #region 窗口枚举
+
+    public delegate bool EnumWindowsProc(nint hWnd, nint lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(nint hWnd);
+
+    #endregion
+
+    #region 消息循环（隐藏窗口接收热键）
+
+    public const int WM_QUIT = 0x0012;
+    public const int WM_CLOSE = 0x0010;
+    public const uint PM_NOREMOVE = 0x0000;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint CreateWindowEx(uint dwExStyle, string lpClassName, string lpWindowName,
+        uint dwStyle, int x, int y, int width, int height, nint hWndParent, nint hMenu, nint hInstance, nint lpParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyWindow(nint hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool PeekMessage(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool TranslateMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint DispatchMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll")]
+    public static extern nint DefWindowProc(nint hWnd, uint Msg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern ushort RegisterClass(ref WNDCLASS lpWndClass);
+
+    [DllImport("kernel32.dll")]
+    public static extern nint GetModuleHandle(string? lpModuleName);
+
+    #endregion
+
+    #region 结构体
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X, Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFO
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MSG
+    {
+        public nint hWnd;
+        public uint message;
+        public nint wParam;
+        public nint lParam;
+        public uint time;
+        public POINT pt;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct WNDCLASS
+    {
+        public uint style;
+        public nint lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public nint hInstance;
+        public nint hIcon;
+        public nint hCursor;
+        public nint hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+    }
+
+    #endregion
+}
