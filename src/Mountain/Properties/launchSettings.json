@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Mountain (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Mountain (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
