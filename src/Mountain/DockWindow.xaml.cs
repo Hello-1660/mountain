@@ -1,6 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Mountain.Interop;
 using Mountain.Models;
 using Mountain.Services;
@@ -45,7 +46,94 @@ public sealed partial class DockWindow : Window
         ViewModel.PinnedEntries.CollectionChanged += (_, _) =>
             DispatcherQueue.TryEnqueue(ApplyDockSize);
         RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(ApplyDockSize);
+
+        // 拖拽移动 Dock：按住任意位置拖动超过阈值即移动窗口
+        RootBorder.AddHandler(UIElement.PointerPressedEvent,
+            new PointerEventHandler(OnDockPointerPressed), true);
+        RootBorder.AddHandler(UIElement.PointerMovedEvent,
+            new PointerEventHandler(OnDockPointerMoved), true);
+        RootBorder.AddHandler(UIElement.PointerReleasedEvent,
+            new PointerEventHandler(OnDockPointerReleased), true);
+        RootBorder.AddHandler(UIElement.PointerCaptureLostEvent,
+            new PointerEventHandler(OnDockPointerReleased), true);
     }
+
+    #region 拖拽移动
+
+    private bool _dragCandidate;
+    private bool _dragging;
+    private bool _userMoved; // 用户手动拖过：之后重算尺寸时不再自动回到底部居中
+    private uint _dragPointerId;
+    private NativeMethods.POINT _dragStartCursor;
+    private Windows.Graphics.PointInt32 _dragStartWindowPos;
+
+    private void OnDockPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_appWindow is null || !e.GetCurrentPoint(RootBorder).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        NativeMethods.GetCursorPos(out _dragStartCursor);
+        _dragStartWindowPos = _appWindow.Position;
+        _dragPointerId = e.Pointer.PointerId;
+        _dragCandidate = true;
+        _dragging = false;
+    }
+
+    private void OnDockPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragCandidate || _appWindow is null || e.Pointer.PointerId != _dragPointerId)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(RootBorder).Properties.IsLeftButtonPressed)
+        {
+            _dragCandidate = false;
+            _dragging = false;
+            return;
+        }
+
+        NativeMethods.GetCursorPos(out var cursor);
+        var dx = cursor.X - _dragStartCursor.X;
+        var dy = cursor.Y - _dragStartCursor.Y;
+
+        if (!_dragging)
+        {
+            // 位移超过阈值才开始拖拽，避免影响图标单击
+            if (Math.Abs(dx) < 4 && Math.Abs(dy) < 4)
+            {
+                return;
+            }
+            _dragging = true;
+            _userMoved = true;
+            RootBorder.CapturePointer(e.Pointer); // 抢占指针，按钮不再触发 Click
+        }
+
+        // 物理像素直接加减（AppWindow.Position/Move 都是物理像素）
+        _appWindow.Move(new Windows.Graphics.PointInt32(
+            _dragStartWindowPos.X + dx, _dragStartWindowPos.Y + dy));
+    }
+
+    private void OnDockPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragCandidate || e.Pointer.PointerId != _dragPointerId)
+        {
+            return;
+        }
+        if (_dragging)
+        {
+            RootBorder.ReleasePointerCapture(e.Pointer);
+        }
+        _dragCandidate = false;
+        _dragging = false;
+    }
+
+    #endregion
+
+    /// <summary>应用主题（ElementTheme）：Dock 根元素切换主题。</summary>
+    public void ApplyTheme(ElementTheme theme) => RootBorder.RequestedTheme = theme;
 
     private void SetupWindow()
     {
@@ -100,7 +188,11 @@ public sealed partial class DockWindow : Window
         var heightPx = (int)Math.Ceiling(heightDip * scale);
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(widthPx, heightPx));
-        PositionAtBottomCenter(widthPx, heightPx, scale);
+        // 用户手动拖过 Dock 后就不再强制回到底部居中
+        if (!_userMoved)
+        {
+            PositionAtBottomCenter(widthPx, heightPx, scale);
+        }
     }
 
     private double GetDpiScale()

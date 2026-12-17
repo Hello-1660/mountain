@@ -32,6 +32,7 @@ public partial class App : Application
     public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
+    private static bool _exiting;
 
     public App()
     {
@@ -70,6 +71,11 @@ public partial class App : Application
 
         // 启动台窗口：正常启动显示并置前，自启时隐藏
         Window = new MainWindow();
+        // 关闭启动台窗口改为隐藏（不能销毁：销毁后 Dock 的"打开启动台"会操作失效窗口导致卡死）
+        GetAppWindow(Window)!.Closing += OnMainWindowClosing;
+        // 主题切换：给各窗口根元素设 ElementTheme（运行期改 Application.RequestedTheme 会挂起）
+        Services.Theme.ThemeApplied += ApplyThemeToWindows;
+
         if (isBackgroundStart)
         {
             GetAppWindow(Window)?.Hide();
@@ -110,10 +116,35 @@ public partial class App : Application
         }
     }
 
+    /// <summary>启动台关闭按钮：取消关闭改为隐藏，窗口保持存活供 Dock 再次打开。</summary>
+    private static void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+        args.Cancel = true;
+        sender.Hide();
+    }
+
+    private static void ApplyThemeToWindows(ElementTheme theme)
+    {
+        if (Window?.Content is FrameworkElement mainRoot)
+        {
+            mainRoot.RequestedTheme = theme;
+        }
+        Dock?.ApplyTheme(theme);
+    }
+
     /// <summary>显示启动台。</summary>
     public static void ShowLibrary()
     {
-        GetAppWindow(Window)?.Show();
+        var appWindow = GetAppWindow(Window);
+        if (appWindow is null)
+        {
+            return;
+        }
+        appWindow.Show();
         Window.Activate();
     }
 
@@ -147,6 +178,7 @@ public partial class App : Application
     /// <summary>退出应用。</summary>
     public static void ExitApp()
     {
+        _exiting = true; // 允许真正关闭窗口，不再拦截为隐藏
         _instance?._hotkeyService?.Dispose();
         Application.Current.Exit();
     }

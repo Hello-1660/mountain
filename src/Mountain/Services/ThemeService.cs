@@ -13,42 +13,27 @@ public enum AppTheme
 }
 
 /// <summary>
-/// 管理应用主题。RequestedTheme=Default 跟随系统，显式选择时设 Light/Dark。
-/// 主题偏好持久化由设置层负责（本期先内存态，后端阶段接 JSON）。
+/// 管理应用主题。
+/// 注意：运行期不能改 Application.Current.RequestedTheme——WinUI 3 下会挂起/死锁。
+/// 正确做法是给各窗口根元素设 FrameworkElement.RequestedTheme（ElementTheme）。
 /// </summary>
 public sealed class ThemeService
 {
     public AppTheme Current { get; private set; } = AppTheme.System;
 
-    /// <summary>
-    /// 应用当前主题。若传入 null 使用已保存的偏好。
-    /// </summary>
+    /// <summary>主题变化：窗口根元素据此设置 ElementTheme。</summary>
+    public event Action<ElementTheme>? ThemeApplied;
+
+    /// <summary>应用主题（通知所有窗口根元素切换 ElementTheme）。</summary>
     public void Apply(AppTheme theme)
     {
         Current = theme;
-        if (Application.Current is null)
+        var elementTheme = theme switch
         {
-            return;
-        }
-
-        Application.Current.RequestedTheme = theme switch
-        {
-            AppTheme.Light => ApplicationTheme.Light,
-            AppTheme.Dark => ApplicationTheme.Dark,
-            _ => GetSystemTheme()
+            AppTheme.Light => ElementTheme.Light,
+            AppTheme.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default
         };
-    }
-
-    /// <summary>
-    /// 系统当前是亮色还是暗色。
-    /// </summary>
-    public ApplicationTheme GetSystemTheme()
-    {
-        var settings = new Windows.UI.ViewManagement.UISettings();
-        var background = settings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Background);
-        // 背景接近黑 => 系统暗色
-        return background.R + background.G + background.B < 128 * 3
-            ? ApplicationTheme.Dark
-            : ApplicationTheme.Light;
+        ThemeApplied?.Invoke(elementTheme);
     }
 }
