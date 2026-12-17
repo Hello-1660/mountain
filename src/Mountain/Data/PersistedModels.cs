@@ -65,6 +65,14 @@ public class UiSettingsDto
 
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = "System";
+
+    /// <summary>Dock 图标边长（DIP），可调。</summary>
+    [JsonPropertyName("dockIconSize")]
+    public int DockIconSize { get; set; } = 44;
+
+    /// <summary>Dock 图标间距（DIP），可调。</summary>
+    [JsonPropertyName("dockSpacing")]
+    public int DockSpacing { get; set; } = 10;
 }
 
 /// <summary>catalog.json：扫描索引缓存（可重建）。</summary>

@@ -16,6 +16,66 @@ public partial class DockViewModel : ObservableObject
 
     public ObservableCollection<AppEntry> PinnedEntries { get; } = new();
 
+    /// <summary>设置面板中临时编辑的图标大小（滑块绑定），确定后才 SaveAppearance。</summary>
+    [ObservableProperty]
+    public partial double IconSizeDraft { get; set; } = 44;
+
+    [ObservableProperty]
+    public partial double ItemSpacingDraft { get; set; } = 10;
+
+    public void BeginEditAppearance()
+    {
+        IconSizeDraft = IconSize;
+        ItemSpacingDraft = ItemSpacing;
+    }
+
+    /// <summary>图标边长（DIP），可在 Dock 设置中调整并持久化。</summary>
+    [ObservableProperty]
+    public partial int IconSize { get; set; } = 44;
+
+    partial void OnIconSizeChanged(int value)
+    {
+        foreach (var e in PinnedEntries)
+        {
+            e.TileSize = value;
+        }
+        RequestLayoutRefresh();
+    }
+
+    /// <summary>图标间距（DIP），可在 Dock 设置中调整并持久化。</summary>
+    [ObservableProperty]
+    public partial int ItemSpacing { get; set; } = 10;
+
+    partial void OnItemSpacingChanged(int value)
+    {
+        var half = value / 2.0;
+        var margin = new Microsoft.UI.Xaml.Thickness(half, 0, half, 0);
+        foreach (var e in PinnedEntries)
+        {
+            e.TileMargin = margin;
+        }
+        RequestLayoutRefresh();
+    }
+
+    /// <summary>外观或尺寸设置变化，UI 据此重算窗口尺寸/重新居中。</summary>
+    public event Action? LayoutRefreshRequested;
+
+    private void RequestLayoutRefresh() => LayoutRefreshRequested?.Invoke();
+
+    /// <summary>保存 Dock 外观设置到 store.json。</summary>
+    public void SaveAppearance()
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        var store = _services.Store.LoadStore();
+        store.Ui.DockIconSize = IconSize;
+        store.Ui.DockSpacing = ItemSpacing;
+        _services.Store.SaveStore(store);
+    }
+
     /// <summary>空状态提示的可见性（无固定项时显示）。</summary>
     public Visibility EmptyHintVisibility =>
         PinnedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -30,9 +90,23 @@ public partial class DockViewModel : ObservableObject
     public DockViewModel()
     {
         _services = App.Services;
+        LoadAppearance();
         Reload();
         App.CatalogChanged += OnDataChanged;
         App.StoreChanged += OnDataChanged;
+    }
+
+    private void LoadAppearance()
+    {
+        var ui = _services?.Store.LoadStore().Ui;
+        if (ui is null)
+        {
+            return;
+        }
+
+        // 先设字段再触发刷新，避免构造期事件抖动
+        IconSize = ui.DockIconSize > 0 ? ui.DockIconSize : 44;
+        ItemSpacing = ui.DockSpacing >= 0 ? ui.DockSpacing : 8;
     }
 
     private void OnDataChanged()
@@ -60,6 +134,13 @@ public partial class DockViewModel : ObservableObject
 
         foreach (var dockItem in store.Dock)
         {
+            // 过滤无效项：空标题 / 窗口类名残留（如 "xxxWindowClass 0x..."）
+            if (string.IsNullOrWhiteSpace(dockItem.Title) ||
+                dockItem.Title.Contains("WindowClass", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var app = catalog.Apps.FirstOrDefault(a =>
                 string.Equals(a.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
             var iconSource = app?.IconKey ?? dockItem.Path;
@@ -75,7 +156,9 @@ public partial class DockViewModel : ObservableObject
                 OriginalName = dockItem.Title,
                 IconSourcePath = iconSource,
                 IconPath = _services?.Icons.GetCachedPath(iconSource),
-                IconGlyph = app?.Aumid is not null ? "\uE7F0" : "\uE7C5"
+                IconGlyph = app?.Aumid is not null ? "\uE7F0" : "\uE7C5",
+                TileSize = IconSize,
+                TileMargin = new Microsoft.UI.Xaml.Thickness(ItemSpacing / 2.0, 0, ItemSpacing / 2.0, 0)
             };
             PinnedEntries.Add(entry);
 

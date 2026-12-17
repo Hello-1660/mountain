@@ -28,13 +28,33 @@ public sealed partial class DockWindow : Window
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
         ViewModel.LaunchRequested += OnLaunch;
 
-        // 数据加载完成后按实际固定项数量重算尺寸（构造时 store 可能尚未加载完）
-        RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        // 外观/数据变化时重算窗口尺寸（构造时 store 可能尚未加载完）
+        ViewModel.LayoutRefreshRequested += ApplyDockSize;
+        ViewModel.PinnedEntries.CollectionChanged += (_, _) =>
+            DispatcherQueue.TryEnqueue(ApplyDockSize);
+        RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(ApplyDockSize);
+    }
+
+    /// <summary>按当前图标大小和间距，动态计算并应用 Dock 窗口尺寸，留足余量防止图标被裁剪。</summary>
+    private void ApplyDockSize()
+    {
+        if (_appWindow is null)
         {
-            var w = ComputeDockWidth();
-            _appWindow?.Resize(new Windows.Graphics.SizeInt32(w, DockHeight));
-            PositionAtBottomCenter(w);
-        });
+            return;
+        }
+
+        var icon = ViewModel.IconSize;
+        var spacing = ViewModel.ItemSpacing;
+        var count = ViewModel.PinnedEntries.Count;
+
+        // 高度 = 图标 + 上下 padding(12) + 边框(2) + 余量(6)，确保内容完整显示不被裁
+        var height = icon + 20;
+        // 宽度 = 左右 padding(16) + 磁贴数×(图标+间距) + 分隔线区(5) + 启动按钮(图标+8)
+        var width = 16 + count * (icon + spacing) + 5 + (icon + 8)
+                    + (count == 0 ? 140 : 0); // 空状态提示额外宽度
+
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+        PositionAtBottomCenter(width, height);
     }
 
     private void SetupWindow()
@@ -55,40 +75,16 @@ public sealed partial class DockWindow : Window
 
         _appWindow.Title = string.Empty;
 
-        // 窗口宽度由固定项数量决定，不用 ActualWidth 反推（会形成
-        // "窗口小→内容被裁→读到小尺寸→窗口更小"的死循环，磁贴被裁光只剩一个按钮）
-        var width = ComputeDockWidth();
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, DockHeight));
+        // 初始尺寸（Loaded 后 ApplyDockSize 会按真实设置重算）
+        ApplyDockSize();
 
         // 智能置顶 / 跳过任务栏 / 不抢焦点
         _layoutService = new DockLayoutService(hwnd);
         _layoutService.Start();
-
-        PositionAtBottomCenter(width);
-
-        // 固定项数量变化时（用户固定/取消）重新计算窗口宽度
-        ViewModel.PinnedEntries.CollectionChanged += (_, _) =>
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                var w = ComputeDockWidth();
-                _appWindow.Resize(new Windows.Graphics.SizeInt32(w, DockHeight));
-                PositionAtBottomCenter(w);
-            });
-    }
-
-    private const int DockHeight = 64;
-
-    /// <summary>每个磁贴 52px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
-    private int ComputeDockWidth()
-    {
-        const int tileWidth = 52; // 44 磁贴 + 8 间距
-        const int openButton = 56; // 44 按钮 + 间距
-        const int padding = 24;
-        return padding + ViewModel.PinnedEntries.Count * tileWidth + openButton;
     }
 
     /// <summary>把 Dock 放到主显示器工作区底部居中。</summary>
-    private void PositionAtBottomCenter(int windowWidth)
+    private void PositionAtBottomCenter(int windowWidth, int windowHeight)
     {
         var displayArea = DisplayArea.GetFromWindowId(
             Microsoft.UI.Win32Interop.GetWindowIdFromWindow(
@@ -98,7 +94,7 @@ public sealed partial class DockWindow : Window
         var work = displayArea.WorkArea;
         const int marginBottom = 16;
         var x = work.X + (work.Width - windowWidth) / 2;
-        var y = work.Y + work.Height - DockHeight - marginBottom;
+        var y = work.Y + work.Height - windowHeight - marginBottom;
         _appWindow?.Move(new Windows.Graphics.PointInt32(x, y));
     }
 
@@ -134,6 +130,62 @@ public sealed partial class DockWindow : Window
 
     private void TrayOpenLibrary_Click(object sender, RoutedEventArgs e) =>
         OpenLibraryRequested?.Invoke();
+
+    private async void TrayDockSettings_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.BeginEditAppearance();
+
+        var iconSlider = new Slider
+        {
+            Minimum = 28, Maximum = 64, StepFrequency = 2,
+            Value = ViewModel.IconSize,
+            Header = "图标大小",
+            TickFrequency = 4
+        };
+        var spacingSlider = new Slider
+        {
+            Minimum = 0, Maximum = 24, StepFrequency = 2,
+            Value = ViewModel.ItemSpacing,
+            Header = "图标间距",
+            TickFrequency = 4
+        };
+
+        // 实时预览：拖动即应用到 Dock
+        iconSlider.ValueChanged += (_, args) =>
+        {
+            ViewModel.IconSize = (int)args.NewValue;
+        };
+        spacingSlider.ValueChanged += (_, args) =>
+        {
+            ViewModel.ItemSpacing = (int)args.NewValue;
+        };
+
+        var panel = new StackPanel { Spacing = 16 };
+        panel.Children.Add(iconSlider);
+        panel.Children.Add(spacingSlider);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Dock 设置",
+            Content = panel,
+            PrimaryButtonText = "确定",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = RootBorder.XamlRoot
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            ViewModel.SaveAppearance();
+        }
+        else
+        {
+            // 取消：还原到编辑前的值
+            ViewModel.IconSize = (int)ViewModel.IconSizeDraft;
+            ViewModel.ItemSpacing = (int)ViewModel.ItemSpacingDraft;
+        }
+    }
 
     private void TrayToggleDock_Click(object sender, RoutedEventArgs e)
     {

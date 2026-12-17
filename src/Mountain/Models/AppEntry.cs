@@ -106,4 +106,13 @@ public partial class AppEntry : ObservableObject
     /// 来源标注：桌面 / 开始菜单 / AppsFolder / PackageManager / 手动。
     /// </summary>
     public string? Source { get; init; }
+
+    /// <summary>Dock 磁贴尺寸（像素），由 Dock 设置动态赋值。</summary>
+    [ObservableProperty]
+    public partial double TileSize { get; set; } = 44;
+
+    /// <summary>Dock 磁贴左右外边距，由 Dock 设置动态赋值。</summary>
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Thickness TileMargin { get; set; } =
+        new Microsoft.UI.Xaml.Thickness(5, 0, 5, 0);
 }
