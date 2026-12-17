@@ -67,12 +67,12 @@ public sealed class DockLayoutService : IDisposable
     }
 
     /// <summary>
-    /// Dock 待在桌面层：Z 序置于普通窗口之下、桌面之上。
-    /// 这样应用窗口不会被 Dock 遮挡；切到桌面时 Dock 依然可见。
+    /// 像 Win11 任务栏一样常驻可见：置顶但不抢焦点。
+    /// 只在前台出现全屏窗口（游戏/视频）时临时让位。
     /// </summary>
     public void Restore()
     {
-        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_BOTTOM,
+        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST,
             0, 0, 0, 0,
             NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE |
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);

@@ -50,12 +50,12 @@ public sealed partial class AppIconView : UserControl
     {
         if (DockStyle)
         {
-            var radius = new Microsoft.UI.Xaml.CornerRadius(13);
+            // Win11 任务栏风格：图标居中、无底色块（Windows 图标自带方形底，
+            // 撑满方块会变成一排彩色色块，很难看）
+            var radius = new Microsoft.UI.Xaml.CornerRadius(6);
             Root.CornerRadius = radius;
             AccentBackground.CornerRadius = radius;
-            Root.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x32, 0x32, 0x32));
-            // Windows 图标多为 32px 小图，用 Uniform 居中显示在圆角深色块里，
-            // 避免 UniformToFill 放大后模糊且被白底撑满
+            Root.Background = null;
             RealIcon.Stretch = Stretch.Uniform;
         }
         else

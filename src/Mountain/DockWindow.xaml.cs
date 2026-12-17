@@ -76,13 +76,13 @@ public sealed partial class DockWindow : Window
             });
     }
 
-    private const int DockHeight = 84;
+    private const int DockHeight = 64;
 
-    /// <summary>每个磁贴 62px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
+    /// <summary>每个磁贴 52px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
     private int ComputeDockWidth()
     {
-        const int tileWidth = 64; // 56 磁贴 + 8 间距
-        const int openButton = 70;
+        const int tileWidth = 52; // 44 磁贴 + 8 间距
+        const int openButton = 56; // 44 按钮 + 间距
         const int padding = 24;
         return padding + ViewModel.PinnedEntries.Count * tileWidth + openButton;
     }
