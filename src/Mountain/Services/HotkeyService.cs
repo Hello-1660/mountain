@@ -72,13 +72,18 @@ public sealed class HotkeyService : IDisposable
             RegistrationFailed?.Invoke("Alt+Shift+M 注册失败，可能已被其它程序占用");
         }
 
-        // 消息循环
-        while (!_disposed && NativeMethods.PeekMessage(out var msg, nint.Zero, 0, 0, NativeMethods.PM_NOREMOVE))
+        // 消息循环：持续等待 WM_HOTKEY（此前 while + PeekMessage(PM_NOREMOVE) 没消息就退出，热键失效）
+        while (!_disposed)
         {
-            NativeMethods.PeekMessage(out msg, nint.Zero, 0, 0, 0x0001); // PM_REMOVE
-            NativeMethods.TranslateMessage(ref msg);
-            NativeMethods.DispatchMessage(ref msg);
-            Thread.Sleep(8);
+            if (NativeMethods.PeekMessage(out var msg, nint.Zero, 0, 0, 0x0001)) // PM_REMOVE
+            {
+                NativeMethods.TranslateMessage(ref msg);
+                NativeMethods.DispatchMessage(ref msg);
+            }
+            else
+            {
+                Thread.Sleep(8);
+            }
         }
     }
 

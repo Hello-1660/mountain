@@ -20,6 +20,9 @@ public class AppGroup
 
     public required string Name { get; set; }
 
+    /// <summary>分组图标字形（Segoe Fluent Icons）；为空则用默认图标池按序分配。</summary>
+    public string? IconGlyph { get; set; }
+
     /// <summary>
     /// 是否为系统内置分组（不可删除/重命名）。
     /// </summary>

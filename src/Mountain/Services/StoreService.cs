@@ -118,24 +118,28 @@ public sealed class StoreService
 
     public void SaveStore(StoreFile store) => WriteAtomic(StorePath, store);
 
-    /// <summary>新建自定义分组。</summary>
-    public string CreateGroup(string name)
+    /// <summary>新建自定义分组（可指定图标字形）。</summary>
+    public string CreateGroup(string name, string? icon = null)
     {
         var store = LoadStore();
         var id = "group-" + Guid.NewGuid().ToString("N")[..8];
-        store.Groups.Add(new GroupDto { Id = id, Name = name, Paths = new List<string>() });
+        store.Groups.Add(new GroupDto { Id = id, Name = name, Icon = icon, Paths = new List<string>() });
         SaveStore(store);
         return id;
     }
 
-    /// <summary>重命名分组（内置分组可改名，但按需求其实内置不建议改，这里只改自定义）。</summary>
-    public void RenameGroup(string id, string name)
+    /// <summary>重命名自定义分组（name / icon 传 null 表示该项不改）。</summary>
+    public void RenameGroup(string id, string name, string? icon = null)
     {
         var store = LoadStore();
         var group = store.Groups.FirstOrDefault(g => g.Id == id);
         if (group is not null && !id.StartsWith("mountain-", StringComparison.Ordinal))
         {
             group.Name = name;
+            if (icon is not null)
+            {
+                group.Icon = icon;
+            }
             SaveStore(store);
         }
     }

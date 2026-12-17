@@ -61,7 +61,7 @@ public sealed partial class MainPage : Page
                 var groupMenu = new MenuFlyout();
                 groupMenu.Items.Add(new MenuFlyoutItem
                 {
-                    Text = "重命名",
+                    Text = "编辑分组…",
                     Icon = new FontIcon { Glyph = "\uE8AC" },
                     Command = ViewModel.RequestRenameGroupCommand,
                     CommandParameter = group
@@ -262,43 +262,99 @@ public sealed partial class MainPage : Page
         ViewModel.RequestCreateGroupCommand.Execute(null);
     }
 
+    /// <summary>可选分组图标（Segoe Fluent Icons 字形 + 中文名）。</summary>
+    private static readonly (string Glyph, string Label)[] GroupIconChoices =
+    {
+        ("\uE8B7", "文件夹"),
+        ("\uE734", "星标"),
+        ("\uE774", "地球"),
+        ("\uE8A5", "文档"),
+        ("\uE7FC", "游戏"),
+        ("\uE713", "工具"),
+        ("\uE8D6", "音乐"),
+        ("\uE7B8", "集合"),
+        ("\uE71D", "应用"),
+        ("\uE8FD", "列表"),
+        ("\uE80F", "主页"),
+        ("\uE7C3", "页面"),
+    };
+
+    /// <summary>构建"分组图标"下拉选择器（每项字形 + 名称）。</summary>
+    private static ComboBox CreateGroupIconPicker(string? selectedGlyph)
+    {
+        var combo = new ComboBox { Header = "分组图标", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var selectedIndex = 0;
+        for (var i = 0; i < GroupIconChoices.Length; i++)
+        {
+            var (glyph, label) = GroupIconChoices[i];
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16 });
+            row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+            combo.Items.Add(row);
+            if (!string.IsNullOrEmpty(selectedGlyph) && selectedGlyph == glyph)
+            {
+                selectedIndex = i;
+            }
+        }
+        combo.SelectedIndex = selectedIndex;
+        return combo;
+    }
+
+    private static string GetPickedGroupGlyph(ComboBox combo)
+    {
+        var i = combo.SelectedIndex;
+        return i >= 0 && i < GroupIconChoices.Length ? GroupIconChoices[i].Glyph : GroupIconChoices[0].Glyph;
+    }
+
     private async void OnCreateGroupRequested()
     {
-        var box = new TextBox { PlaceholderText = "分组名称", Header = "新建分组" };
+        var box = new TextBox { PlaceholderText = "分组名称", Header = "分组名称" };
+        var iconPicker = CreateGroupIconPicker(null);
+        var panel = new StackPanel { Spacing = 12, MinWidth = 280 };
+        panel.Children.Add(box);
+        panel.Children.Add(iconPicker);
+
         var dialog = new ContentDialog
         {
             Title = "新建分组",
             PrimaryButtonText = "创建",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
-            Content = box,
+            Content = panel,
             XamlRoot = XamlRoot
         };
 
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
         {
-            ViewModel.CreateGroup(box.Text);
+            ViewModel.CreateGroup(box.Text, GetPickedGroupGlyph(iconPicker));
         }
     }
 
     private async void OnRenameGroupRequested(Models.AppGroup group)
     {
         var box = new TextBox { Text = group.Name, Header = "分组名称" };
+        var currentGlyph = group.IconGlyph
+            ?? ViewModel.NavItems.FirstOrDefault(n => n.Id == group.Id)?.Glyph;
+        var iconPicker = CreateGroupIconPicker(currentGlyph);
+        var panel = new StackPanel { Spacing = 12, MinWidth = 280 };
+        panel.Children.Add(box);
+        panel.Children.Add(iconPicker);
+
         var dialog = new ContentDialog
         {
-            Title = "重命名分组",
+            Title = "编辑分组",
             PrimaryButtonText = "确定",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
-            Content = box,
+            Content = panel,
             XamlRoot = XamlRoot
         };
 
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
         {
-            ViewModel.RenameGroup(group.Id, box.Text);
+            ViewModel.RenameGroup(group.Id, box.Text, GetPickedGroupGlyph(iconPicker));
         }
     }
 

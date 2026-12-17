@@ -167,6 +167,7 @@ public partial class MainViewModel : ObservableObject
             {
                 Id = g.Id,
                 Name = g.Name,
+                IconGlyph = g.Icon,
                 IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
                 EntryIds = g.Paths.ToList()
             }).ToList();
@@ -228,11 +229,15 @@ public partial class MainViewModel : ObservableObject
         var gi = 0;
         foreach (var g in Groups.Where(g => !g.IsBuiltIn))
         {
+            // 分组自定义了图标就用它；未指定则按序分配默认字形池
+            var glyph = string.IsNullOrEmpty(g.IconGlyph)
+                ? GroupGlyphs[gi % GroupGlyphs.Length]
+                : g.IconGlyph!;
             NavItems.Add(new NavItem
             {
                 Id = g.Id,
                 Label = g.Name,
-                Glyph = GroupGlyphs[gi % GroupGlyphs.Length]
+                Glyph = glyph
             });
             gi++;
         }
@@ -502,14 +507,14 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RequestCreateGroup() => CreateGroupRequested?.Invoke();
 
-    public void CreateGroup(string name)
+    public void CreateGroup(string name, string? icon = null)
     {
         if (App.Services is null || string.IsNullOrWhiteSpace(name))
         {
             return;
         }
 
-        App.Services.Store.CreateGroup(name.Trim());
+        App.Services.Store.CreateGroup(name.Trim(), icon);
         SyncGroupsFromStore();
         BuildNavItems();
         GroupsChanged?.Invoke();
@@ -524,14 +529,14 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public void RenameGroup(string id, string name)
+    public void RenameGroup(string id, string name, string? icon = null)
     {
         if (App.Services is null || string.IsNullOrWhiteSpace(name))
         {
             return;
         }
 
-        App.Services.Store.RenameGroup(id, name.Trim());
+        App.Services.Store.RenameGroup(id, name.Trim(), icon);
         SyncGroupsFromStore();
         BuildNavItems();
         RefreshVisibleEntries();
@@ -576,6 +581,7 @@ public partial class MainViewModel : ObservableObject
             {
                 Id = g.Id,
                 Name = g.Name,
+                IconGlyph = g.Icon,
                 IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
                 EntryIds = g.Paths.ToList()
             });

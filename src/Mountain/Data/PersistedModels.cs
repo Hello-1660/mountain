@@ -51,6 +51,10 @@ public class GroupDto
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>分组图标（Segoe Fluent Icons 字形，可空=按顺序自动分配）。</summary>
+    [JsonPropertyName("icon")]
+    public string? Icon { get; set; }
+
     [JsonPropertyName("paths")]
     public List<string> Paths { get; set; } = new();
 }
