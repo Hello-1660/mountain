@@ -1,0 +1,142 @@
+using System.Text.Json.Serialization;
+
+namespace Mountain.Data;
+
+/// <summary>
+/// 持久化数据模型。JSON 属性名与旧版 Tauri 应用保持一致，便于 LegacyMigrator 直接读取。
+/// </summary>
+
+/// <summary>store.json：用户布局（不可重建的用户资产）。</summary>
+public class StoreFile
+{
+    [JsonPropertyName("dock")]
+    public List<DockItemDto> Dock { get; set; } = new();
+
+    [JsonPropertyName("groups")]
+    public List<GroupDto> Groups { get; set; } = new();
+
+    [JsonPropertyName("aliases")]
+    public Dictionary<string, string> Aliases { get; set; } = new();
+
+    [JsonPropertyName("ui")]
+    public UiSettingsDto Ui { get; set; } = new();
+
+    [JsonPropertyName("appOrder")]
+    public List<string> AppOrder { get; set; } = new();
+
+    [JsonPropertyName("version")]
+    public int Version { get; set; } = 2;
+}
+
+public class DockItemDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("path")]
+    public string? Path { get; set; }
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("aumid")]
+    public string? Aumid { get; set; }
+}
+
+public class GroupDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("paths")]
+    public List<string> Paths { get; set; } = new();
+}
+
+public class UiSettingsDto
+{
+    [JsonPropertyName("showRecent")]
+    public bool ShowRecent { get; set; } = true;
+
+    [JsonPropertyName("showFrequent")]
+    public bool ShowFrequent { get; set; } = true;
+
+    [JsonPropertyName("theme")]
+    public string Theme { get; set; } = "System";
+}
+
+/// <summary>catalog.json：扫描索引缓存（可重建）。</summary>
+public class CatalogFile
+{
+    [JsonPropertyName("apps")]
+    public List<ScannedAppDto> Apps { get; set; } = new();
+
+    [JsonPropertyName("scannedAt")]
+    public long ScannedAt { get; set; }
+
+    [JsonPropertyName("removed")]
+    public List<string> Removed { get; set; } = new();
+
+    [JsonPropertyName("version")]
+    public int Version { get; set; } = 2;
+}
+
+public class ScannedAppDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("path")]
+    public string? Path { get; set; }
+
+    [JsonPropertyName("aumid")]
+    public string? Aumid { get; set; }
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; } = "Win32";
+
+    [JsonPropertyName("arguments")]
+    public string? Arguments { get; set; }
+
+    [JsonPropertyName("workingDirectory")]
+    public string? WorkingDirectory { get; set; }
+
+    [JsonPropertyName("iconKey")]
+    public string? IconKey { get; set; }
+
+    [JsonPropertyName("source")]
+    public string? Source { get; set; }
+
+    [JsonPropertyName("manual")]
+    public bool Manual { get; set; }
+
+    [JsonPropertyName("valid")]
+    public bool Valid { get; set; } = true;
+}
+
+/// <summary>usage.json：使用记录。</summary>
+public class UsageFile
+{
+    [JsonPropertyName("entries")]
+    public List<UsageEntryDto> Entries { get; set; } = new();
+
+    [JsonPropertyName("version")]
+    public int Version { get; set; } = 2;
+}
+
+public class UsageEntryDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("count")]
+    public int Count { get; set; }
+
+    [JsonPropertyName("last")]
+    public long Last { get; set; }
+}

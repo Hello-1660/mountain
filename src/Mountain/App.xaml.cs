@@ -20,6 +20,9 @@ public partial class App : Application
 
     public static Microsoft.UI.Dispatching.DispatcherQueue DispatcherQueue { get; private set; } = null!;
 
+    /// <summary>全局服务容器（存储/扫描/启动/图标/监听/主题）。</summary>
+    public static AppServices Services { get; private set; } = null!;
+
     public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
@@ -53,6 +56,9 @@ public partial class App : Application
     {
         DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
+        // 初始化后端服务（含旧数据迁移）
+        Services = new AppServices();
+
         // 启动台窗口：创建后隐藏
         Window = new MainWindow();
         Window.Activate();
@@ -69,6 +75,12 @@ public partial class App : Application
         _hotkeyService.RegistrationFailed += msg =>
             System.Diagnostics.Debug.WriteLine($"[Hotkey] {msg}");
         _hotkeyService.Start();
+
+        // 首次异步扫描应用目录（缓存为空时）；并监听开始菜单变化
+        _ = Services.ScanAsync();
+        Services.Watcher.Changed += () =>
+            DispatcherQueue?.TryEnqueue(async () => await Services.ScanAsync());
+        Services.StartWatching();
     }
 
     /// <summary>显示启动台。</summary>

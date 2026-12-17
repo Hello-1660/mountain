@@ -12,7 +12,7 @@ namespace Mountain.ViewModels;
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
-    private readonly ThemeService _themeService = new();
+    private readonly ThemeService _themeService;
 
     /// <summary>全部应用（扫描目录 / 示例数据）。</summary>
     private readonly List<AppEntry> _allEntries;
@@ -31,10 +31,21 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        _allEntries = SampleData.CreateEntries();
-        var groups = SampleData.CreateGroups();
-        var usage = SampleData.CreateUsage();
+        var services = App.Services;
+        _themeService = services?.Theme ?? new ThemeService();
 
+        // 优先用真实扫描数据；目录为空时回退示例数据（便于首次启动/调试）
+        var catalog = services?.Catalog.Load();
+        if (catalog is not null && catalog.Apps.Count > 0)
+        {
+            _allEntries = catalog.Apps.Select(ToAppEntry).ToList();
+        }
+        else
+        {
+            _allEntries = SampleData.CreateEntries();
+        }
+
+        var groups = LoadGroups(services);
         foreach (var g in groups)
         {
             Groups.Add(g);
@@ -42,11 +53,48 @@ public partial class MainViewModel : ObservableObject
 
         BuildNavItems();
 
-        // 默认进入"全部应用"
         SelectedNavId = BuiltInGroups.All;
         RefreshVisibleEntries();
         BuildPinned();
-        _ = usage; // 最近/最多排序在后端阶段接入；UI 阶段先保留数据
+    }
+
+    /// <summary>从持久化 DTO 转换为 UI 实体。</summary>
+    private static AppEntry ToAppEntry(ScannedAppDto dto)
+    {
+        var kind = Enum.TryParse<AppEntryKind>(dto.Kind, out var k) ? k : AppEntryKind.Win32;
+        return new AppEntry
+        {
+            Id = dto.Id,
+            Aumid = dto.Aumid,
+            Kind = kind,
+            Path = dto.Path,
+            Arguments = dto.Arguments,
+            WorkingDirectory = dto.WorkingDirectory,
+            DisplayName = dto.Name,
+            OriginalName = dto.Name,
+            IconPath = string.IsNullOrEmpty(dto.IconKey) ? null : dto.IconKey,
+            Source = dto.Source,
+            IsManual = dto.Manual,
+            IsValid = dto.Valid
+        };
+    }
+
+    /// <summary>读取用户分组：有持久化用之，否则示例分组。</summary>
+    private static List<AppGroup> LoadGroups(AppServices? services)
+    {
+        var store = services?.Store.LoadStore();
+        if (store is not null && store.Groups.Count > 0)
+        {
+            return store.Groups.Select(g => new AppGroup
+            {
+                Id = g.Id,
+                Name = g.Name,
+                IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
+                EntryIds = g.Paths.ToList()
+            }).ToList();
+        }
+
+        return SampleData.CreateGroups();
     }
 
     #region 导航
@@ -190,10 +238,19 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Launch(AppEntry? entry)
     {
-        if (entry is not null)
+        if (entry is null)
         {
-            LaunchRequested?.Invoke(entry);
+            return;
         }
+
+        // 真实启动；失败时仍发事件供 UI 提示
+        var services = App.Services;
+        if (services is not null)
+        {
+            services.Launch.Launch(entry);
+        }
+
+        LaunchRequested?.Invoke(entry);
     }
 
     #endregion
