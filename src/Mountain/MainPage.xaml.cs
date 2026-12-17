@@ -10,8 +10,8 @@ using Windows.UI.Core;
 namespace Mountain;
 
 /// <summary>
-/// 启动台主页面。UI 阶段的事件处理与快捷键；启动动作通过 ViewModel.LaunchRequested 事件暴露，
-/// 后端阶段由 LaunchService 订阅。
+/// 启动台主页面：分组导航、搜索、网格、右键菜单、快捷键。
+/// 无常驻详情栏——详情信息走 hover ToolTip，操作走右键菜单。
 /// </summary>
 public sealed partial class MainPage : Page
 {
@@ -22,8 +22,8 @@ public sealed partial class MainPage : Page
         InitializeComponent();
         PopulateNavigation();
 
-        // 后端阶段：订阅启动请求（此处仅占位，真实启动在 LaunchService 接入后实现）
         ViewModel.LaunchRequested += OnLaunchRequested;
+        ViewModel.EditAliasRequested += OnEditAliasRequested;
 
         Loaded += MainPage_Loaded;
     }
@@ -57,11 +57,6 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void AppGridView_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        ViewModel.SelectedEntry = AppGridView.SelectedItem as AppEntry;
-    }
-
     private void AppGridView_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is AppEntry entry)
@@ -80,15 +75,106 @@ public sealed partial class MainPage : Page
 
     private void OnLaunchRequested(AppEntry entry)
     {
-        // UI 阶段仅记录，避免静默无反馈；后端阶段替换为 LaunchService.Launch(entry)
-        System.Diagnostics.Debug.WriteLine($"[Launch requested] {entry.DisplayName} ({entry.Kind})");
+        System.Diagnostics.Debug.WriteLine($"[Launch] {entry.DisplayName}");
     }
+
+    #region 右键菜单
+
+    private void AppGridView_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        AppEntry? entry = null;
+        if (e.OriginalSource is FrameworkElement element &&
+            element.DataContext is AppEntry dataEntry)
+        {
+            entry = dataEntry;
+        }
+        else
+        {
+            // 点在空白处：尝试取选中项
+            entry = AppGridView.SelectedItem as AppEntry;
+        }
+
+        if (entry is null)
+        {
+            return;
+        }
+
+        ViewModel.MenuTarget = entry;
+        var flyout = BuildContextMenu(entry);
+        flyout.ShowAt(AppGridView, e.GetPosition(AppGridView));
+    }
+
+    private MenuFlyout BuildContextMenu(AppEntry entry)
+    {
+        var menu = new MenuFlyout();
+
+        menu.Items.Add(new MenuFlyoutItem
+        {
+            Text = "启动",
+            Icon = new FontIcon { Glyph = "\uE768" },
+            Command = ViewModel.LaunchCommand,
+            CommandParameter = entry
+        });
+
+        menu.Items.Add(new MenuFlyoutItem
+        {
+            Text = "设置别名…",
+            Icon = new FontIcon { Glyph = "\uE8AC" },
+            Command = ViewModel.EditAliasCommand
+        });
+
+        var pinned = App.Services?.Store.LoadStore().Dock
+            .Any(d => string.Equals(d.Id, entry.Id, StringComparison.OrdinalIgnoreCase)) == true;
+        menu.Items.Add(new MenuFlyoutItem
+        {
+            Text = pinned ? "从便捷启动移除" : "固定到便捷启动",
+            Icon = new FontIcon { Glyph = pinned ? "\uE77A" : "\uE718" },
+            Command = pinned ? ViewModel.UnpinFromDockCommand : ViewModel.PinToDockCommand
+        });
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutItem
+        {
+            Text = "从启动台移除",
+            Icon = new FontIcon { Glyph = "\uE711" },
+            Command = ViewModel.RemoveFromLauncherCommand
+        });
+
+        return menu;
+    }
+
+    private async void OnEditAliasRequested(AppEntry entry)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = $"设置别名 — {entry.OriginalName}",
+            PrimaryButtonText = "确定",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+
+        var box = new TextBox
+        {
+            Text = entry.Alias ?? string.Empty,
+            PlaceholderText = "留空则恢复原名",
+            Header = "别名"
+        };
+        dialog.Content = box;
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            ViewModel.SetAlias(entry, box.Text);
+        }
+    }
+
+    #endregion
 
     #region 键盘快捷键
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
-        // Ctrl+K 聚焦搜索
         if (e.Key == VirtualKey.K &&
             InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
                 .HasFlag(CoreVirtualKeyStates.Down))
@@ -98,18 +184,9 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        // Esc：清空搜索 / 取消选择
-        if (e.Key == VirtualKey.Escape)
+        if (e.Key == VirtualKey.Escape && !string.IsNullOrEmpty(SearchBox.Text))
         {
-            if (!string.IsNullOrEmpty(SearchBox.Text))
-            {
-                SearchBox.Text = string.Empty;
-            }
-            else if (ViewModel.SelectedEntry is not null)
-            {
-                AppGridView.SelectedItem = null;
-                ViewModel.SelectedEntry = null;
-            }
+            SearchBox.Text = string.Empty;
             e.Handled = true;
             return;
         }

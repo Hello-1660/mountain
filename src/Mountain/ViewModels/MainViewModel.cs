@@ -300,4 +300,109 @@ public partial class MainViewModel : ObservableObject
     }
 
     #endregion
+
+    #region 右键菜单（替代常驻详情面板）
+
+    /// <summary>当前右键菜单目标项。</summary>
+    [ObservableProperty]
+    public partial AppEntry? MenuTarget { get; set; }
+
+    private bool IsPinned(AppEntry entry)
+    {
+        var store = App.Services?.Store.LoadStore();
+        return store?.Dock.Any(d =>
+            string.Equals(d.Id, entry.Id, StringComparison.OrdinalIgnoreCase)) == true;
+    }
+
+    [RelayCommand]
+    private void PinToDock()
+    {
+        if (MenuTarget is null || App.Services is null)
+        {
+            return;
+        }
+
+        var store = App.Services.Store.LoadStore();
+        if (store.Dock.Any(d => string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        store.Dock.Add(new Data.DockItemDto
+        {
+            Id = MenuTarget.Id,
+            Path = MenuTarget.Path,
+            Title = MenuTarget.DisplayName,
+            Aumid = MenuTarget.Aumid
+        });
+        App.Services.Store.SaveStore(store);
+        RefreshVisibleEntries();
+        BuildPinned();
+    }
+
+    [RelayCommand]
+    private void UnpinFromDock()
+    {
+        if (MenuTarget is null || App.Services is null)
+        {
+            return;
+        }
+
+        var store = App.Services.Store.LoadStore();
+        store.Dock.RemoveAll(d => string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase));
+        App.Services.Store.SaveStore(store);
+        RefreshVisibleEntries();
+        BuildPinned();
+    }
+
+    [RelayCommand]
+    private void RemoveFromLauncher()
+    {
+        if (MenuTarget is null || App.Services is null)
+        {
+            return;
+        }
+
+        App.Services.Catalog.Remove(MenuTarget.Id);
+        ReloadFromCatalog();
+    }
+
+    /// <summary>打开别名编辑由 UI 层弹窗处理，这里仅提供设置入口。</summary>
+    public event Action<AppEntry>? EditAliasRequested;
+
+    [RelayCommand]
+    private void EditAlias()
+    {
+        if (MenuTarget is not null)
+        {
+            EditAliasRequested?.Invoke(MenuTarget);
+        }
+    }
+
+    public void SetAlias(AppEntry entry, string alias)
+    {
+        entry.Alias = string.IsNullOrWhiteSpace(alias) ? null : alias.Trim();
+        entry.DisplayName = string.IsNullOrWhiteSpace(alias)
+            ? entry.OriginalName
+            : alias.Trim();
+
+        var services = App.Services;
+        if (services is not null)
+        {
+            var store = services.Store.LoadStore();
+            if (string.IsNullOrWhiteSpace(alias))
+            {
+                store.Aliases.Remove(entry.Id.ToLowerInvariant());
+            }
+            else
+            {
+                store.Aliases[entry.Id.ToLowerInvariant()] = alias.Trim();
+            }
+            services.Store.SaveStore(store);
+        }
+
+        RefreshVisibleEntries();
+    }
+
+    #endregion
 }

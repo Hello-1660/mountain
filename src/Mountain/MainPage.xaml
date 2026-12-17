@@ -55,13 +55,8 @@
             </NavigationView.MenuItems>
 
             <Grid Padding="24,8,24,24">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" x:Name="DetailsColumn" />
-                </Grid.ColumnDefinitions>
-
                 <!-- 便捷启动区 -->
-                <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,0,12">
+                <StackPanel Spacing="8" Margin="0,0,0,12">
                     <TextBlock Text="便捷启动" Style="{StaticResource BodyStrongTextBlockStyle}" Opacity="0.7" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.PinnedEntries, Mode=OneWay}">
                         <ItemsControl.ItemsPanel>
@@ -88,20 +83,21 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <!-- 应用网格 -->
-                <ScrollView Grid.Column="0" Margin="0,96,0,0">
+                <!-- 应用网格（铺满，无常驻详情栏） -->
+                <ScrollView Margin="0,96,0,0">
                     <GridView x:Name="AppGridView"
                               ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
                               SelectionMode="Single"
-                              SelectionChanged="AppGridView_SelectionChanged"
                               IsItemClickEnabled="True"
-                              ItemClick="AppGridView_ItemClick">
+                              ItemClick="AppGridView_ItemClick"
+                              RightTapped="AppGridView_RightTapped">
                         <GridView.ItemTemplate>
                             <DataTemplate x:DataType="models:AppEntry">
                                 <Border Width="104" Height="100" Padding="8"
                                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                        BorderThickness="1" CornerRadius="6">
+                                        BorderThickness="1" CornerRadius="6"
+                                        ToolTipService.ToolTip="{x:Bind Path}">
                                     <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
                                         <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
@@ -118,28 +114,6 @@
                         </GridView.ItemsPanel>
                     </GridView>
                 </ScrollView>
-
-                <!-- 详情面板 -->
-                <Border Grid.Column="1" Width="300" Margin="16,0,0,0" Padding="20"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1" CornerRadius="8"
-                        Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
-                    <StackPanel Spacing="12">
-                        <controls:AppIconView Entry="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}" Width="56" Height="56"
-                                              HorizontalAlignment="Left" />
-                        <TextBlock Text="{x:Bind ViewModel.SelectedEntry.DisplayName, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind ViewModel.SelectedEntry.Kind, Mode=OneWay}" FontSize="12" Opacity="0.7" />
-                        <TextBlock Text="{x:Bind ViewModel.SelectedEntry.Path, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                   Opacity="0.7" MaxLines="3" />
-                        <TextBlock Text="{x:Bind ViewModel.SelectedEntry.Aumid, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                   Opacity="0.7" MaxLines="3" />
-                        <Button Content="启动" HorizontalAlignment="Stretch"
-                                Command="{x:Bind ViewModel.LaunchCommand}"
-                                CommandParameter="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}" />
-                    </StackPanel>
-                </Border>
             </Grid>
         </NavigationView>
     </Grid>
