@@ -13,7 +13,7 @@ public partial class AppEntry : ObservableObject
     /// 稳定唯一键：商店应用为 AUMID，传统程序为规范化目标路径。
     /// 用户布局（固定项/分组/排序/别名）以此键关联，扫描重跑不会丢失。
     /// </summary>
-    public required string Id { get; init; }
+    public string Id { get; init; } = string.Empty;
 
     /// <summary>
     /// AppUserModelID。传统程序可能为空；商店应用必须，用于启动与运行状态判断。
@@ -45,6 +45,7 @@ public partial class AppEntry : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial string DisplayName { get; set; } = string.Empty;
+
 
     /// <summary>
     /// 系统扫描的原始名称，用于"重置别名"与搜索。
