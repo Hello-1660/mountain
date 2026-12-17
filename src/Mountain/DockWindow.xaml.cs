@@ -81,7 +81,7 @@ public sealed partial class DockWindow : Window
     /// <summary>每个磁贴 62px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
     private int ComputeDockWidth()
     {
-        const int tileWidth = 62;
+        const int tileWidth = 64; // 56 磁贴 + 8 间距
         const int openButton = 70;
         const int padding = 24;
         return padding + ViewModel.PinnedEntries.Count * tileWidth + openButton;

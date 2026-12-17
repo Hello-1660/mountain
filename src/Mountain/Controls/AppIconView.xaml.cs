@@ -22,9 +22,50 @@ public sealed partial class AppIconView : UserControl
         set => SetValue(EntryProperty, value);
     }
 
+    /// <summary>Dock 风格：图标填满圆角方块（macOS Dock 样式），默认 false 为网格样式。</summary>
+    public static readonly DependencyProperty DockStyleProperty =
+        DependencyProperty.Register(nameof(DockStyle), typeof(bool), typeof(AppIconView),
+            new PropertyMetadata(false, OnDockStyleChanged));
+
+    public bool DockStyle
+    {
+        get => (bool)GetValue(DockStyleProperty);
+        set => SetValue(DockStyleProperty, value);
+    }
+
+    private static void OnDockStyleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (AppIconView)d;
+        view.ApplyDockStyle();
+        view.Update();
+    }
+
     public AppIconView()
     {
         InitializeComponent();
+        ApplyDockStyle();
+    }
+
+    private void ApplyDockStyle()
+    {
+        if (DockStyle)
+        {
+            var radius = new Microsoft.UI.Xaml.CornerRadius(13);
+            Root.CornerRadius = radius;
+            AccentBackground.CornerRadius = radius;
+            Root.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x32, 0x32, 0x32));
+            // Windows 图标多为 32px 小图，用 Uniform 居中显示在圆角深色块里，
+            // 避免 UniformToFill 放大后模糊且被白底撑满
+            RealIcon.Stretch = Stretch.Uniform;
+        }
+        else
+        {
+            var radius = new Microsoft.UI.Xaml.CornerRadius(8);
+            Root.CornerRadius = radius;
+            AccentBackground.CornerRadius = radius;
+            Root.Background = null;
+            RealIcon.Stretch = Stretch.Uniform;
+        }
     }
 
     private static void OnEntryChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

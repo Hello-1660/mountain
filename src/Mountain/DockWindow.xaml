@@ -52,7 +52,7 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch">
 
-            <StackPanel Orientation="Horizontal" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
 
                 <!-- 空状态提示 -->
                 <TextBlock Text="右键应用 → 固定到 Dock 栏"
@@ -69,13 +69,13 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:AppEntry">
-                            <Button Width="58" Height="58" Padding="3"
+                            <Button Width="56" Height="56" Padding="0"
                                     Background="Transparent" BorderThickness="0"
-                                    CornerRadius="10"
+                                    CornerRadius="13"
                                     Tag="{x:Bind}"
                                     Click="Tile_Click"
                                     ToolTipService.ToolTip="{x:Bind DisplayName}">
-                                <controls:AppIconView Entry="{x:Bind}" Width="48" Height="48" />
+                                <controls:AppIconView Entry="{x:Bind}" Width="56" Height="56" DockStyle="True" />
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

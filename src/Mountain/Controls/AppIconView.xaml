@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Border x:Name="Root" Width="40" Height="40" CornerRadius="8">
+    <Border x:Name="Root" CornerRadius="8">
         <Grid>
             <!-- 真实图标（后端阶段填充） -->
             <Image x:Name="RealIcon" Stretch="Uniform" Visibility="Collapsed" />

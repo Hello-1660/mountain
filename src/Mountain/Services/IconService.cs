@@ -37,7 +37,7 @@ public sealed class IconService
         }
 
         var exists = File.Exists(sourcePath);
-        var stamp = exists ? File.GetLastWriteTimeUtc(sourcePath).Ticks.ToString() : "lnk";
+        var stamp = (exists ? File.GetLastWriteTimeUtc(sourcePath).Ticks.ToString() : "lnk") + "|v2";
         var key = ComputeKey(sourcePath, stamp, size);
         var cached = Path.Combine(_iconsDir, key + ".png");
         return File.Exists(cached) ? cached : null;
@@ -64,7 +64,8 @@ public sealed class IconService
 
         try
         {
-            var stamp = exists ? File.GetLastWriteTimeUtc(filePath).Ticks.ToString() : "lnk";
+            // v2=不叠加快捷方式箭头（改键使旧带箭头缓存失效）
+            var stamp = (exists ? File.GetLastWriteTimeUtc(filePath).Ticks.ToString() : "lnk") + "|v2";
             var key = ComputeKey(filePath, stamp, size);
             var cached = Path.Combine(_iconsDir, key + ".png");
             if (File.Exists(cached))
@@ -72,11 +73,26 @@ public sealed class IconService
                 return cached;
             }
 
+            // 优先解析 .lnk 的真实目标取图标，避免拿到带快捷方式箭头的图标
+            var iconSource = filePath;
+            if (filePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var link = Interop.ShellLinkFactory.Resolve(filePath);
+                    if (!string.IsNullOrEmpty(link?.TargetPath) && File.Exists(link.TargetPath))
+                    {
+                        iconSource = link.TargetPath;
+                    }
+                }
+                catch { /* 解析失败则用 .lnk 自身 */ }
+            }
+
             var info = new NativeMethods.SHFILEINFO();
-            var flags = NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_LARGEICON
-                      | NativeMethods.SHGFI_ADDOVERLAYS;
+            // 不加 SHGFI_ADDOVERLAYS：那个标志会主动叠加快捷方式小箭头
+            var flags = NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_LARGEICON;
             var ret = NativeMethods.SHGetFileInfo(
-                filePath, 0, ref info,
+                iconSource, 0, ref info,
                 (uint)Marshal.SizeOf<NativeMethods.SHFILEINFO>(), flags);
 
             if (ret == nint.Zero || info.hIcon == nint.Zero)
