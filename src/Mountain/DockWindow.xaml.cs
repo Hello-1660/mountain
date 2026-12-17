@@ -28,11 +28,12 @@ public sealed partial class DockWindow : Window
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
         ViewModel.LaunchRequested += OnLaunch;
 
-        // 内容测量完成后再贴合尺寸与定位，避免初始化时序导致显示不全
+        // 数据加载完成后按实际固定项数量重算尺寸（构造时 store 可能尚未加载完）
         RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            FitToContent();
-            PositionAtBottomCenter((int)Math.Ceiling(RootBorder.ActualWidth) + 8);
+            var w = ComputeDockWidth();
+            _appWindow?.Resize(new Windows.Graphics.SizeInt32(w, 72));
+            PositionAtBottomCenter(w);
         });
     }
 
@@ -47,30 +48,41 @@ public sealed partial class DockWindow : Window
             presenter.IsResizable = false;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
-            // 完全去掉边框和标题栏，Dock 是纯无装饰浮层
-            presenter.SetBorderAndTitleBar(false, false);
+            // 不调用 SetBorderAndTitleBar(false,false)：那会让 WinUI 不合成客户区背景，
+            // 导致整个 Dock 透明只剩图标。保留边框，用 ExtendsContentIntoTitleBar 隐藏标题栏。
         }
 
+        _appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         _appWindow.Title = "Mountain Dock";
 
-        // 先给一个合理初始尺寸，避免内容尚未测量时窗口为 0 大小而不可见
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(480, 64));
+        // 窗口宽度由固定项数量决定，不用 ActualWidth 反推（会形成
+        // "窗口小→内容被裁→读到小尺寸→窗口更小"的死循环，磁贴被裁光只剩一个按钮）
+        var width = ComputeDockWidth();
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, 72));
 
         // 智能置顶 / 跳过任务栏 / 不抢焦点
         _layoutService = new DockLayoutService(hwnd);
         _layoutService.Start();
 
-        PositionAtBottomCenter(480);
+        PositionAtBottomCenter(width);
 
-        // 内容测量完成后按真实宽度自适应并重新居中
-        RootBorder.SizeChanged += (_, _) =>
-        {
-            if (FitToContent())
+        // 固定项数量变化时（用户固定/取消）重新计算窗口宽度
+        ViewModel.PinnedEntries.CollectionChanged += (_, _) =>
+            DispatcherQueue.TryEnqueue(() =>
             {
-                PositionAtBottomCenter((int)Math.Ceiling(RootBorder.ActualWidth) + 4);
-            }
-        };
-        FitToContent();
+                var w = ComputeDockWidth();
+                _appWindow.Resize(new Windows.Graphics.SizeInt32(w, 72));
+                PositionAtBottomCenter(w);
+            });
+    }
+
+    /// <summary>每个磁贴 48px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
+    private int ComputeDockWidth()
+    {
+        const int tileWidth = 48;
+        const int openButton = 52;
+        const int padding = 24;
+        return padding + ViewModel.PinnedEntries.Count * tileWidth + openButton;
     }
 
     /// <summary>把 Dock 放到主显示器工作区底部居中。</summary>
@@ -86,25 +98,6 @@ public sealed partial class DockWindow : Window
         var x = work.X + (work.Width - windowWidth) / 2;
         var y = work.Y + work.Height - 64 - marginBottom;
         _appWindow?.Move(new Windows.Graphics.PointInt32(x, y));
-    }
-
-    /// <summary>窗口尺寸贴合内容宽度（磁贴增减时自适应）。返回是否成功 resize。</summary>
-    private bool FitToContent()
-    {
-        if (_appWindow is null)
-        {
-            return false;
-        }
-
-        var width = (int)Math.Ceiling(RootBorder.ActualWidth) + 4;
-        var height = (int)Math.Ceiling(RootBorder.ActualHeight) + 4;
-        if (width <= 0 || height <= 0)
-        {
-            return false;
-        }
-
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
-        return true;
     }
 
     private void Tile_Click(object sender, RoutedEventArgs e)

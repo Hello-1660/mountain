@@ -11,8 +11,9 @@
     mc:Ignorable="d"
     Title="Mountain Dock">
 
-    <!-- 不用 SystemBackdrop：无边框小窗口上 Acrylic/Mica 材质经常不渲染，
-         改用 RootBorder 的实色半透明背景保证始终可见 -->
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
 
     <Grid>
         <!-- 系统托盘：打开启动台 / 显示隐藏 Dock / 退出 -->
@@ -45,11 +46,11 @@
         <Border x:Name="RootBorder"
                 CornerRadius="14"
                 Padding="10,6"
-                Background="{ThemeResource SystemChromeMediumColor}"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center">
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch">
 
             <StackPanel Orientation="Horizontal" Spacing="4">
 
