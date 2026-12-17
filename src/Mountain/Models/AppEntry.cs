@@ -58,10 +58,17 @@ public partial class AppEntry : ObservableObject
     public string? Alias { get; set; }
 
     /// <summary>
-    /// 图标缓存文件路径（PNG，位于 %LOCALAPPDATA%\Mountain\icons\）。
-    /// UI 阶段示例数据可用内置资源键（ms-appx:///Assets/...）。
+    /// 图标提取来源：exe / .lnk 路径（或商店应用的包资源标识）。
+    /// IconService 据此生成缓存 PNG。
     /// </summary>
-    public string? IconPath { get; init; }
+    public string? IconSourcePath { get; init; }
+
+    /// <summary>
+    /// 图标缓存文件路径（PNG，位于 %LOCALAPPDATA%\Mountain\icons\）。
+    /// 异步生成后会更新此属性，故为可观察属性。
+    /// </summary>
+    [ObservableProperty]
+    public partial string? IconPath { get; set; }
 
     /// <summary>
     /// Segoe Fluent Icons 字形（U+E000–U+F8FF）。图标缓存缺失时的回退显示，

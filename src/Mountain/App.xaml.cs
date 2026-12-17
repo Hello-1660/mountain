@@ -23,6 +23,9 @@ public partial class App : Application
     /// <summary>全局服务容器（存储/扫描/启动/图标/监听/主题）。</summary>
     public static AppServices Services { get; private set; } = null!;
 
+    /// <summary>应用目录扫描完成后触发，ViewModel 据此刷新数据。</summary>
+    public static event Action? CatalogChanged;
+
     public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
@@ -87,10 +90,22 @@ public partial class App : Application
         _hotkeyService.Start();
 
         // 首次异步扫描应用目录（缓存为空时）；并监听开始菜单变化
-        _ = Services.ScanAsync();
-        Services.Watcher.Changed += () =>
-            DispatcherQueue?.TryEnqueue(async () => await Services.ScanAsync());
+        _ = ScanAndNotifyAsync();
+        Services.Watcher.Changed += () => _ = ScanAndNotifyAsync();
         Services.StartWatching();
+    }
+
+    private static async Task ScanAndNotifyAsync()
+    {
+        try
+        {
+            await Services.ScanAsync();
+            DispatcherQueue?.TryEnqueue(() => CatalogChanged?.Invoke());
+        }
+        catch
+        {
+            // 扫描失败不影响应用运行
+        }
     }
 
     /// <summary>显示启动台。</summary>

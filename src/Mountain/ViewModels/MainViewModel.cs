@@ -14,8 +14,8 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly ThemeService _themeService;
 
-    /// <summary>全部应用（扫描目录 / 示例数据）。</summary>
-    private readonly List<AppEntry> _allEntries;
+    /// <summary>全部应用（扫描目录 / 示例数据）。扫描完成后可整体替换。</summary>
+    private List<AppEntry> _allEntries = new();
 
     /// <summary>分组定义。</summary>
     public ObservableCollection<AppGroup> Groups { get; } = new();
@@ -34,17 +34,6 @@ public partial class MainViewModel : ObservableObject
         var services = App.Services;
         _themeService = services?.Theme ?? new ThemeService();
 
-        // 优先用真实扫描数据；目录为空时回退示例数据（便于首次启动/调试）
-        var catalog = services?.Catalog.Load();
-        if (catalog is not null && catalog.Apps.Count > 0)
-        {
-            _allEntries = catalog.Apps.Select(ToAppEntry).ToList();
-        }
-        else
-        {
-            _allEntries = SampleData.CreateEntries();
-        }
-
         var groups = LoadGroups(services);
         foreach (var g in groups)
         {
@@ -52,10 +41,66 @@ public partial class MainViewModel : ObservableObject
         }
 
         BuildNavItems();
-
         SelectedNavId = BuiltInGroups.All;
+
+        ReloadFromCatalog();
+
+        // 扫描完成后刷新数据（首次扫描/目录变化）
+        App.CatalogChanged += OnCatalogChanged;
+    }
+
+    /// <summary>从目录重建应用列表并刷新视图，然后异步加载图标。</summary>
+    private void ReloadFromCatalog()
+    {
+        var services = App.Services;
+        var catalog = services?.Catalog.Load();
+        _allEntries = catalog is not null && catalog.Apps.Count > 0
+            ? catalog.Apps.Select(ToAppEntry).ToList()
+            : SampleData.CreateEntries();
+
         RefreshVisibleEntries();
         BuildPinned();
+
+        if (services is not null)
+        {
+            _ = LoadIconsAsync(services);
+        }
+    }
+
+    private void OnCatalogChanged()
+    {
+        // 事件在 UI 线程触发（App.ScanAndNotifyAsync 经 DispatcherQueue）
+        ReloadFromCatalog();
+    }
+
+    /// <summary>
+    /// 为有提取来源的应用生成图标缓存，生成后回填 IconPath 触发 UI 刷新。
+    /// </summary>
+    private async Task LoadIconsAsync(AppServices services)
+    {
+        var dispatcher = App.DispatcherQueue;
+        foreach (var entry in _allEntries.Where(e => !string.IsNullOrEmpty(e.IconSourcePath)))
+        {
+            try
+            {
+                var cached = await services.Icons.EnsureIconAsync(entry.IconSourcePath);
+                if (cached is not null)
+                {
+                    if (dispatcher is not null)
+                    {
+                        dispatcher.TryEnqueue(() => entry.IconPath = cached);
+                    }
+                    else
+                    {
+                        entry.IconPath = cached;
+                    }
+                }
+            }
+            catch
+            {
+                // 单个图标失败不影响其它
+            }
+        }
     }
 
     /// <summary>从持久化 DTO 转换为 UI 实体。</summary>
@@ -72,7 +117,8 @@ public partial class MainViewModel : ObservableObject
             WorkingDirectory = dto.WorkingDirectory,
             DisplayName = dto.Name,
             OriginalName = dto.Name,
-            IconPath = string.IsNullOrEmpty(dto.IconKey) ? null : dto.IconKey,
+            IconSourcePath = string.IsNullOrEmpty(dto.IconKey) ? null : dto.IconKey,
+            IconGlyph = kind == AppEntryKind.Packaged ? "\uE7F0" : "\uE7C5",
             Source = dto.Source,
             IsManual = dto.Manual,
             IsValid = dto.Valid
