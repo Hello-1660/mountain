@@ -186,6 +186,8 @@ public sealed partial class DockWindow : Window
         panel.Children.Add(iconSlider);
         panel.Children.Add(spacingSlider);
 
+        // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）
+        var dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot ?? RootBorder.XamlRoot;
         var dialog = new ContentDialog
         {
             Title = "Dock 设置",
@@ -193,7 +195,7 @@ public sealed partial class DockWindow : Window
             PrimaryButtonText = "确定",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = RootBorder.XamlRoot
+            XamlRoot = dialogRoot
         };
 
         var result = await dialog.ShowAsync();
