@@ -27,11 +27,47 @@ public sealed class StoreService
 
     public StoreService(string? dataDir = null)
     {
-        _dataDir = dataDir ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Mountain");
+        // MSIX 打包应用下 Environment.GetFolderPath(LocalApplicationData) 会被重定向，
+        // 写进去的数据进程重启后读不到。必须用 WinRT ApplicationData.LocalFolder 才是
+        // 真实持久目录（%LOCALAPPDATA%\Packages\<PFN>\LocalState）。
+        _dataDir = dataDir ?? Windows.Storage.ApplicationData.Current.LocalFolder.Path;
         Directory.CreateDirectory(_dataDir);
         Directory.CreateDirectory(IconsDir);
+
+        // 一次性迁移：把此前误写到被重定向目录的数据搬到真实持久目录
+        if (dataDir is null)
+        {
+            MigrateFromRedirectedDir();
+        }
+    }
+
+    private void MigrateFromRedirectedDir()
+    {
+        try
+        {
+            var legacy = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Mountain");
+            if (string.Equals(legacy, _dataDir, StringComparison.OrdinalIgnoreCase) ||
+                !Directory.Exists(legacy))
+            {
+                return;
+            }
+
+            foreach (var name in new[] { "store.json", "catalog.json", "usage.json" })
+            {
+                var src = Path.Combine(legacy, name);
+                var dst = Path.Combine(_dataDir, name);
+                if (File.Exists(src) && !File.Exists(dst))
+                {
+                    File.Copy(src, dst, overwrite: false);
+                }
+            }
+        }
+        catch
+        {
+            // 迁移失败不影响启动
+        }
     }
 
     #region 通用读写

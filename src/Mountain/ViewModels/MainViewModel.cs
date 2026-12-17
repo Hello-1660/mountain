@@ -55,6 +55,16 @@ public partial class MainViewModel : ObservableObject
             ? catalog.Apps.Select(ToAppEntry).ToList()
             : SampleData.CreateEntries();
 
+        // 同步套用已缓存的图标，避免每次刷新都先闪一下字形回退
+        var icons = services?.Icons;
+        if (icons is not null)
+        {
+            foreach (var entry in _allEntries.Where(e => !string.IsNullOrEmpty(e.IconSourcePath)))
+            {
+                entry.IconPath = icons.GetCachedPath(entry.IconSourcePath);
+            }
+        }
+
         RefreshVisibleEntries();
 
         if (services is not null)
@@ -75,7 +85,8 @@ public partial class MainViewModel : ObservableObject
     private async Task LoadIconsAsync(AppServices services)
     {
         var dispatcher = App.DispatcherQueue;
-        foreach (var entry in _allEntries.Where(e => !string.IsNullOrEmpty(e.IconSourcePath)))
+        foreach (var entry in _allEntries.Where(e =>
+                     !string.IsNullOrEmpty(e.IconSourcePath) && e.IconPath is null))
         {
             try
             {
