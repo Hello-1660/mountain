@@ -54,6 +54,12 @@
 
             <StackPanel Orientation="Horizontal" Spacing="4">
 
+                <!-- 空状态提示 -->
+                <TextBlock Text="右键应用 → 固定到 Dock 栏"
+                           FontSize="12" Opacity="0.6"
+                           VerticalAlignment="Center" Margin="6,0"
+                           Visibility="{x:Bind ViewModel.EmptyHintVisibility, Mode=OneWay}" />
+
                 <!-- 固定项磁贴 -->
                 <ItemsControl ItemsSource="{x:Bind ViewModel.PinnedEntries, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
@@ -75,10 +81,11 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- 分隔线 -->
+                <!-- 分隔线（无固定项时隐藏） -->
                 <Border Width="1" Height="32" Margin="2,0"
                         Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        VerticalAlignment="Center" />
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.DividerVisibility, Mode=OneWay}" />
 
                 <!-- 打开启动台 -->
                 <Button Width="44" Height="44" Padding="2"

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
 using Mountain.Models;
 using Mountain.Services;
 
@@ -14,6 +15,14 @@ public partial class DockViewModel : ObservableObject
     private readonly AppServices? _services;
 
     public ObservableCollection<AppEntry> PinnedEntries { get; } = new();
+
+    /// <summary>空状态提示的可见性（无固定项时显示）。</summary>
+    public Visibility EmptyHintVisibility =>
+        PinnedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>分隔线可见性（有固定项时显示）。</summary>
+    public Visibility DividerVisibility =>
+        PinnedEntries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public event Action? OpenLibraryRequested;
     public event Action<AppEntry>? LaunchRequested;
@@ -76,6 +85,9 @@ public partial class DockViewModel : ObservableObject
                 _ = LoadIconAsync(entry, iconSource);
             }
         }
+
+        OnPropertyChanged(nameof(EmptyHintVisibility));
+        OnPropertyChanged(nameof(DividerVisibility));
     }
 
     private async Task LoadIconAsync(AppEntry entry, string source)

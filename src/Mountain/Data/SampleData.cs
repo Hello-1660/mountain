@@ -207,21 +207,6 @@ public static class SampleData
     {
         new AppGroup
         {
-            Id = BuiltInGroups.Pinned,
-            Name = "便捷启动",
-            IsBuiltIn = true,
-            EntryIds = new()
-            {
-                @"c:\program files\google\chrome\application\chrome.exe",
-                @"c:\program files\microsoft vs code\code.exe",
-                @"c:\program files (x86)\tencent\wechat\wechat.exe",
-                @"c:\program files\microsoft\edge\application\msedge.exe",
-                "Microsoft.WindowsStore_8wekyb3d8bbwe!App",
-                @"c:\program files\spotify\spotify.exe"
-            }
-        },
-        new AppGroup
-        {
             Id = "group-dev",
             Name = "开发工具",
             IsBuiltIn = false,

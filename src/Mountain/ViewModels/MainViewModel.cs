@@ -23,9 +23,6 @@ public partial class MainViewModel : ObservableObject
     /// <summary>当前分组显示的应用（搜索/分组过滤后的结果）。</summary>
     public ObservableCollection<AppEntry> VisibleEntries { get; } = new();
 
-    /// <summary>便捷启动区的固定应用（前 N 个）。</summary>
-    public ObservableCollection<AppEntry> PinnedEntries { get; } = new();
-
     /// <summary>导航项（内置 + 自定义分组），含显示名与字形图标。</summary>
     public ObservableCollection<NavItem> NavItems { get; } = new();
 
@@ -59,7 +56,6 @@ public partial class MainViewModel : ObservableObject
             : SampleData.CreateEntries();
 
         RefreshVisibleEntries();
-        BuildPinned();
 
         if (services is not null)
         {
@@ -173,9 +169,6 @@ public partial class MainViewModel : ObservableObject
     {
         NavItems.Clear();
         NavItems.Add(new NavItem { Id = BuiltInGroups.All, Label = "全部应用", Glyph = "\uE71D" });
-        NavItems.Add(new NavItem { Id = BuiltInGroups.Pinned, Label = "便捷启动", Glyph = "\uE718" });
-        NavItems.Add(new NavItem { Id = BuiltInGroups.Recent, Label = "最近使用", Glyph = "\uE81C" });
-        NavItems.Add(new NavItem { Id = BuiltInGroups.Frequent, Label = "启动最多", Glyph = "\uE9D9" });
         foreach (var g in Groups.Where(g => !g.IsBuiltIn))
         {
             NavItems.Add(new NavItem { Id = g.Id, Label = g.Name, Glyph = "\uE7B8" });
@@ -202,9 +195,6 @@ public partial class MainViewModel : ObservableObject
 
         IEnumerable<AppEntry> source = SelectedNavId switch
         {
-            BuiltInGroups.Pinned => GetGroupEntries(BuiltInGroups.Pinned),
-            BuiltInGroups.Recent => _allEntries.Where(e => e.IsValid).Take(9),
-            BuiltInGroups.Frequent => _allEntries.Where(e => e.IsValid),
             BuiltInGroups.All => _allEntries,
             _ => GetGroupEntries(SelectedNavId)
         };
@@ -236,28 +226,6 @@ public partial class MainViewModel : ObservableObject
             .Select(id => _allEntries.FirstOrDefault(e => e.Id == id))
             .Where(e => e is not null)
             .Cast<AppEntry>();
-    }
-
-    private void BuildPinned()
-    {
-        PinnedEntries.Clear();
-
-        // 便捷启动统一以 store.Dock 为数据源（与 Dock 窗口一致）
-        var store = App.Services?.Store.LoadStore();
-        if (store is null || store.Dock.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var dockItem in store.Dock.Take(8))
-        {
-            var entry = _allEntries.FirstOrDefault(e =>
-                string.Equals(e.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
-            if (entry is not null)
-            {
-                PinnedEntries.Add(entry);
-            }
-        }
     }
 
     #endregion
@@ -350,7 +318,6 @@ public partial class MainViewModel : ObservableObject
         });
         App.Services.Store.SaveStore(store);
         RefreshVisibleEntries();
-        BuildPinned();
     }
 
     [RelayCommand]
@@ -365,7 +332,6 @@ public partial class MainViewModel : ObservableObject
         store.Dock.RemoveAll(d => string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase));
         App.Services.Store.SaveStore(store);
         RefreshVisibleEntries();
-        BuildPinned();
     }
 
     [RelayCommand]

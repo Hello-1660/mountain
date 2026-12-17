@@ -97,14 +97,6 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void PinnedTile_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button button && button.Tag is AppEntry entry)
-        {
-            ViewModel.LaunchCommand.Execute(entry);
-        }
-    }
-
     private void OnLaunchRequested(AppEntry entry)
     {
         System.Diagnostics.Debug.WriteLine($"[Launch] {entry.DisplayName}");
@@ -159,7 +151,7 @@ public sealed partial class MainPage : Page
             .Any(d => string.Equals(d.Id, entry.Id, StringComparison.OrdinalIgnoreCase)) == true;
         menu.Items.Add(new MenuFlyoutItem
         {
-            Text = pinned ? "从便捷启动移除" : "固定到便捷启动",
+            Text = pinned ? "从 Dock 栏移除" : "固定到 Dock 栏",
             Icon = new FontIcon { Glyph = pinned ? "\uE77A" : "\uE718" },
             Command = pinned ? ViewModel.UnpinFromDockCommand : ViewModel.PinToDockCommand
         });

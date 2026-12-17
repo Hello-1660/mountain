@@ -65,36 +65,8 @@
             </NavigationView.FooterMenuItems>
 
             <Grid Padding="24,8,24,24">
-                <!-- 便捷启动区 -->
-                <StackPanel Spacing="8" Margin="0,0,0,12">
-                    <TextBlock Text="便捷启动" Style="{StaticResource BodyStrongTextBlockStyle}" Opacity="0.7" />
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.PinnedEntries, Mode=OneWay}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="8" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:AppEntry">
-                                <Button Width="72" Height="72" Margin="0,0,8,8" Padding="4"
-                                        Background="Transparent" BorderThickness="0"
-                                        Tag="{x:Bind}"
-                                        Click="PinnedTile_Click"
-                                        ToolTipService.ToolTip="{x:Bind DisplayName}">
-                                    <StackPanel Spacing="6" HorizontalAlignment="Center">
-                                        <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
-                                        <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
-                                                   TextAlignment="Center" MaxWidth="68"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-
-                <!-- 应用网格（铺满，无常驻详情栏） -->
-                <ScrollView Margin="0,96,0,0">
+                <!-- 应用网格（铺满，无常驻详情栏、无便捷启动区） -->
+                <ScrollView>
                     <GridView x:Name="AppGridView"
                               ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
                               SelectionMode="Single"
