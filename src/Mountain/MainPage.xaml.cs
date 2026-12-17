@@ -91,10 +91,41 @@ public sealed partial class MainPage : Page
 
     private void AppGridView_ItemClick(object sender, ItemClickEventArgs e)
     {
+        // 双击启动模式：单击只选中，不启动
+        if (ViewModel.LaunchOnDoubleClick)
+        {
+            return;
+        }
+
         if (e.ClickedItem is AppEntry entry)
         {
             ViewModel.LaunchCommand.Execute(entry);
         }
+    }
+
+    private void AppGridView_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!ViewModel.LaunchOnDoubleClick)
+        {
+            return;
+        }
+
+        AppEntry? entry = null;
+        if (e.OriginalSource is FrameworkElement fe && fe.DataContext is AppEntry de)
+        {
+            entry = de;
+        }
+        entry ??= AppGridView.SelectedItem as AppEntry;
+
+        if (entry is not null)
+        {
+            ViewModel.LaunchCommand.Execute(entry);
+        }
+    }
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await SettingsDialog.ShowAsync(XamlRoot);
     }
 
     private void OnLaunchRequested(AppEntry entry)

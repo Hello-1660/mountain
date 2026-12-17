@@ -28,7 +28,7 @@ public sealed partial class DockWindow : Window
     // 布局常量（DIP）
     private const double RootPadH = 10;     // RootBorder 左右 padding
     private const double RootPadV = 8;      // RootBorder 上下 padding
-    private const double RootBorderW = 1;   // RootBorder 边框
+    private const double RootBorderW = 0;   // 无边框（原 1px 亮边白线已去掉）
     private const double SeparatorWidth = 1 + 2 * 2; // 1px 线 + 左右 margin 2
     private const double LauncherMargin = 4; // 启动台按钮左右 margin
     private const double HintEstimate = 150; // 空状态提示文字估计宽度
@@ -62,10 +62,11 @@ public sealed partial class DockWindow : Window
 
     private bool _dragCandidate;
     private bool _dragging;
-    private bool _userMoved; // 用户手动拖过：之后重算尺寸时不再自动回到底部居中
+    private bool _userMoved; // 有手动位置（拖动或从 store 恢复）：不自动回到底部居中
     private uint _dragPointerId;
     private NativeMethods.POINT _dragStartCursor;
     private Windows.Graphics.PointInt32 _dragStartWindowPos;
+    private Windows.Graphics.PointInt32? _pendingPosition; // 本次拖动/恢复到的位置（物理像素）
 
     private void OnDockPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -112,8 +113,10 @@ public sealed partial class DockWindow : Window
         }
 
         // 物理像素直接加减（AppWindow.Position/Move 都是物理像素）
-        _appWindow.Move(new Windows.Graphics.PointInt32(
-            _dragStartWindowPos.X + dx, _dragStartWindowPos.Y + dy));
+        var pos = new Windows.Graphics.PointInt32(
+            _dragStartWindowPos.X + dx, _dragStartWindowPos.Y + dy);
+        _pendingPosition = pos;
+        _appWindow.Move(pos);
     }
 
     private void OnDockPointerReleased(object sender, PointerRoutedEventArgs e)
@@ -122,12 +125,45 @@ public sealed partial class DockWindow : Window
         {
             return;
         }
+        var wasDragging = _dragging;
         if (_dragging)
         {
             RootBorder.ReleasePointerCapture(e.Pointer);
         }
         _dragCandidate = false;
         _dragging = false;
+
+        // 拖拽结束：把位置持久化，下次启动直接恢复
+        if (wasDragging)
+        {
+            SavePosition();
+        }
+    }
+
+    /// <summary>把当前窗口位置写入 store.json（下次启动恢复）。</summary>
+    private void SavePosition()
+    {
+        if (_appWindow is null || App.Services is null)
+        {
+            return;
+        }
+
+        var pos = _appWindow.Position;
+        var store = App.Services.Store.LoadStore();
+        store.Ui.DockX = pos.X;
+        store.Ui.DockY = pos.Y;
+        App.Services.Store.SaveStore(store);
+    }
+
+    /// <summary>从 store 恢复上次保存的位置（边界夹紧到工作区；无保存则返回 null）。</summary>
+    private Windows.Graphics.PointInt32? LoadSavedPosition()
+    {
+        var ui = App.Services?.Store.LoadStore().Ui;
+        if (ui is null || ui.DockX < 0 || ui.DockY < 0)
+        {
+            return null;
+        }
+        return new Windows.Graphics.PointInt32(ui.DockX, ui.DockY);
     }
 
     #endregion
@@ -150,6 +186,28 @@ public sealed partial class DockWindow : Window
         }
 
         _appWindow.Title = string.Empty;
+
+        // 去掉 GDI 的 WS_BORDER / WS_DLGFRAME 等边框样式（那圈 1px 白线的来源）
+        var style = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_STYLE);
+        style &= ~(NativeMethods.WS_BORDER | NativeMethods.WS_DLGFRAME
+                   | NativeMethods.WS_CAPTION | NativeMethods.WS_THICKFRAME);
+        NativeMethods.SetWindowLong(_hwnd, NativeMethods.GWL_STYLE, style);
+
+        // 去掉 DWM 边框颜色（DWMWA_BORDER_COLOR = COLOR_NONE，Win11 22000+）
+        try
+        {
+            var none = NativeMethods.DWMWA_COLOR_NONE;
+            NativeMethods.DwmSetWindowAttribute(
+                _hwnd, NativeMethods.DWMWA_BORDER_COLOR, ref none, sizeof(int));
+        }
+        catch
+        {
+            // 旧系统不支持该属性时忽略
+        }
+
+        // 恢复上次拖动保存的位置
+        _pendingPosition = LoadSavedPosition();
+        _userMoved = _pendingPosition is not null;
 
         // 智能置顶 / 跳过任务栏 / 不抢焦点
         _layoutService = new DockLayoutService(_hwnd);
@@ -188,11 +246,27 @@ public sealed partial class DockWindow : Window
         var heightPx = (int)Math.Ceiling(heightDip * scale);
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(widthPx, heightPx));
-        // 用户手动拖过 Dock 后就不再强制回到底部居中
-        if (!_userMoved)
+        if (_userMoved && _pendingPosition is { } pos)
+        {
+            // 有手动位置（本次拖动或上次保存）：保持在原位，仅夹紧到工作区内
+            MoveClamped(pos, widthPx, heightPx);
+        }
+        else
         {
             PositionAtBottomCenter(widthPx, heightPx, scale);
         }
+    }
+
+    /// <summary>移动到指定物理像素位置，并夹紧在当前显示器工作区内（防拖丢）。</summary>
+    private void MoveClamped(Windows.Graphics.PointInt32 pos, int widthPx, int heightPx)
+    {
+        var displayArea = DisplayArea.GetFromPoint(
+            new Windows.Graphics.PointInt32(pos.X + widthPx / 2, pos.Y + heightPx / 2),
+            DisplayAreaFallback.Primary);
+        var work = displayArea.WorkArea;
+        var x = Math.Clamp(pos.X, work.X, Math.Max(work.X, work.X + work.Width - widthPx));
+        var y = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - heightPx));
+        _appWindow?.Move(new Windows.Graphics.PointInt32(x, y));
     }
 
     private double GetDpiScale()
@@ -225,7 +299,8 @@ public sealed partial class DockWindow : Window
 
     private void OnLaunch(AppEntry entry)
     {
-        System.Diagnostics.Debug.WriteLine($"[Dock launch] {entry.DisplayName}");
+        // 真正调用启动服务（此前只打了日志，点了没反应）
+        App.Services?.Launch.Launch(entry);
     }
 
     private bool _dockVisible = true;
@@ -254,53 +329,9 @@ public sealed partial class DockWindow : Window
 
     private async void TrayDockSettings_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.BeginEditAppearance();
-
-        var iconSlider = new Slider
-        {
-            Minimum = 28, Maximum = 64, StepFrequency = 2,
-            Value = ViewModel.IconSize,
-            Header = "图标大小",
-            TickFrequency = 4
-        };
-        var spacingSlider = new Slider
-        {
-            Minimum = 0, Maximum = 24, StepFrequency = 2,
-            Value = ViewModel.ItemSpacing,
-            Header = "图标间距",
-            TickFrequency = 4
-        };
-
-        iconSlider.ValueChanged += (_, args) => ViewModel.IconSize = (int)args.NewValue;
-        spacingSlider.ValueChanged += (_, args) => ViewModel.ItemSpacing = (int)args.NewValue;
-
-        var panel = new StackPanel { Spacing = 16 };
-        panel.Children.Add(iconSlider);
-        panel.Children.Add(spacingSlider);
-
         // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）
         var dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot ?? RootBorder.XamlRoot;
-        var dialog = new ContentDialog
-        {
-            Title = "Dock 设置",
-            Content = panel,
-            PrimaryButtonText = "确定",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = dialogRoot
-        };
-
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary)
-        {
-            ViewModel.SaveAppearance();
-        }
-        else
-        {
-            // 取消：还原到编辑前的值
-            ViewModel.IconSize = (int)ViewModel.IconSizeDraft;
-            ViewModel.ItemSpacing = (int)ViewModel.ItemSpacingDraft;
-        }
+        await SettingsDialog.ShowAsync(dialogRoot);
     }
 
     private void TrayToggleDock_Click(object sender, RoutedEventArgs e)

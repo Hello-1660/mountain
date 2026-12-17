@@ -20,8 +20,14 @@ public partial class MainViewModel : ObservableObject
     /// <summary>分组定义。</summary>
     public ObservableCollection<AppGroup> Groups { get; } = new();
 
-    /// <summary>当前分组显示的应用（搜索/分组过滤后的结果）。</summary>
-    public ObservableCollection<AppEntry> VisibleEntries { get; } = new();
+    /// <summary>当前分组显示的应用（搜索/分组过滤后的结果）。整体替换，避免逐条 Add 触发 N 次 UI 刷新。</summary>
+    private ObservableCollection<AppEntry> _visibleEntries = new();
+
+    public ObservableCollection<AppEntry> VisibleEntries
+    {
+        get => _visibleEntries;
+        private set => SetProperty(ref _visibleEntries, value);
+    }
 
     /// <summary>导航项（内置 + 自定义分组），含显示名与字形图标。</summary>
     public ObservableCollection<NavItem> NavItems { get; } = new();
@@ -44,6 +50,18 @@ public partial class MainViewModel : ObservableObject
 
         // 扫描完成后刷新数据（首次扫描/目录变化）
         App.CatalogChanged += OnCatalogChanged;
+
+        // 设置项：是否双击启动（存储变化时同步）
+        LaunchOnDoubleClick = services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true;
+        App.StoreChanged += OnStoreSettingsChanged;
+    }
+
+    /// <summary>是否双击启动应用（默认单击启动）。</summary>
+    public bool LaunchOnDoubleClick { get; private set; }
+
+    private void OnStoreSettingsChanged()
+    {
+        LaunchOnDoubleClick = App.Services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true;
     }
 
     /// <summary>从目录重建应用列表并刷新视图，然后异步加载图标。</summary>
@@ -54,6 +72,13 @@ public partial class MainViewModel : ObservableObject
         _allEntries = catalog is not null && catalog.Apps.Count > 0
             ? catalog.Apps.Select(ToAppEntry).ToList()
             : SampleData.CreateEntries();
+
+        // 重建 Id 索引（分组切换时快速查找）
+        _entryById = new Dictionary<string, AppEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in _allEntries)
+        {
+            _entryById.TryAdd(entry.Id, entry);
+        }
 
         // 同步套用已缓存的图标，避免每次刷新都先闪一下字形回退
         var icons = services?.Icons;
@@ -172,8 +197,15 @@ public partial class MainViewModel : ObservableObject
             item.IsSelected = item.Id == value;
         }
 
-        SearchText = string.Empty;
-        RefreshVisibleEntries();
+        // SearchText 非空时清空会触发 OnSearchTextChanged → 刷新；否则直接刷新，避免刷两次
+        if (!string.IsNullOrEmpty(SearchText))
+        {
+            SearchText = string.Empty;
+        }
+        else
+        {
+            RefreshVisibleEntries();
+        }
     }
 
     private void BuildNavItems()
@@ -200,10 +232,11 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => RefreshVisibleEntries();
 
+    /// <summary>Id → 条目索引，供分组快速查找（避免每次分组切换 O(n*m)）。</summary>
+    private Dictionary<string, AppEntry> _entryById = new(StringComparer.OrdinalIgnoreCase);
+
     private void RefreshVisibleEntries()
     {
-        VisibleEntries.Clear();
-
         IEnumerable<AppEntry> source = SelectedNavId switch
         {
             BuiltInGroups.All => _allEntries,
@@ -219,10 +252,8 @@ public partial class MainViewModel : ObservableObject
                 (e.Path?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        foreach (var entry in source)
-        {
-            VisibleEntries.Add(entry);
-        }
+        // 整体替换集合：一次性通知 UI，避免 Clear + 逐条 Add 造成多次布局重排/卡顿
+        VisibleEntries = new ObservableCollection<AppEntry>(source);
     }
 
     private IEnumerable<AppEntry> GetGroupEntries(string groupId)
@@ -233,10 +264,15 @@ public partial class MainViewModel : ObservableObject
             return Enumerable.Empty<AppEntry>();
         }
 
-        return group.EntryIds
-            .Select(id => _allEntries.FirstOrDefault(e => e.Id == id))
-            .Where(e => e is not null)
-            .Cast<AppEntry>();
+        var result = new List<AppEntry>(group.EntryIds.Count);
+        foreach (var id in group.EntryIds)
+        {
+            if (_entryById.TryGetValue(id, out var entry))
+            {
+                result.Add(entry);
+            }
+        }
+        return result;
     }
 
     #endregion
@@ -315,7 +351,11 @@ public partial class MainViewModel : ObservableObject
         }
 
         var store = App.Services.Store.LoadStore();
-        if (store.Dock.Any(d => string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase)))
+        // 同一应用可能以不同 id（桌面 lnk / exe）存在，按 id 或 path 任一命中都视为已固定
+        if (store.Dock.Any(d =>
+                string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(d.Path) && !string.IsNullOrEmpty(MenuTarget.Path) &&
+                 string.Equals(d.Path, MenuTarget.Path, StringComparison.OrdinalIgnoreCase))))
         {
             return;
         }

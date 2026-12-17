@@ -73,6 +73,17 @@ public class UiSettingsDto
     /// <summary>Dock 图标间距（DIP），可调。</summary>
     [JsonPropertyName("dockSpacing")]
     public int DockSpacing { get; set; } = 10;
+
+    /// <summary>是否双击启动应用（默认单击启动）。</summary>
+    [JsonPropertyName("launchOnDoubleClick")]
+    public bool LaunchOnDoubleClick { get; set; }
+
+    /// <summary>Dock 上次停靠位置（物理像素；-1 表示未手动移动，使用默认底部居中）。</summary>
+    [JsonPropertyName("dockX")]
+    public int DockX { get; set; } = -1;
+
+    [JsonPropertyName("dockY")]
+    public int DockY { get; set; } = -1;
 }
 
 /// <summary>catalog.json：扫描索引缓存（可重建）。</summary>

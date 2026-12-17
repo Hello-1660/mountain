@@ -114,12 +114,19 @@ public partial class DockViewModel : ObservableObject
         var dispatcher = App.DispatcherQueue;
         if (dispatcher is not null)
         {
-            dispatcher.TryEnqueue(Reload);
+            dispatcher.TryEnqueue(ReloadAll);
         }
         else
         {
-            Reload();
+            ReloadAll();
         }
+    }
+
+    /// <summary>重新读取外观设置（图标大小/间距）+ 条目。</summary>
+    private void ReloadAll()
+    {
+        LoadAppearance();
+        Reload();
     }
 
     private void Reload()
@@ -131,6 +138,9 @@ public partial class DockViewModel : ObservableObject
         {
             return;
         }
+
+        // 同一应用可能被固定多次（桌面快捷方式 + exe 两条记录，id 不同但 path 相同），按 path 去重
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var dockItem in store.Dock)
         {
@@ -145,6 +155,15 @@ public partial class DockViewModel : ObservableObject
                 string.Equals(a.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
             var iconSource = app?.IconKey ?? dockItem.Path;
 
+            // 去重键：优先用 path（同一快捷方式/程序路径），缺失时退回 id
+            var dedupeKey = (dockItem.Path
+                              ?? app?.Path
+                              ?? dockItem.Id).Trim();
+            if (!seenPaths.Add(dedupeKey))
+            {
+                continue;
+            }
+
             var entry = new AppEntry
             {
                 Id = dockItem.Id,
@@ -152,6 +171,8 @@ public partial class DockViewModel : ObservableObject
                 Kind = app is not null && Enum.TryParse<AppEntryKind>(app.Kind, out var k)
                     ? k : AppEntryKind.Win32,
                 Path = dockItem.Path ?? app?.Path,
+                Arguments = app?.Arguments,
+                WorkingDirectory = app?.WorkingDirectory,
                 DisplayName = dockItem.Title,
                 OriginalName = dockItem.Title,
                 IconSourcePath = iconSource,

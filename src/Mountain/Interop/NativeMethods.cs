@@ -14,6 +14,11 @@ internal static class NativeMethods
     public const int GWL_EXSTYLE = -20;
     public const int GWL_STYLE = -16;
 
+    public const int WS_BORDER = 0x00800000;
+    public const int WS_DLGFRAME = 0x00400000;
+    public const int WS_CAPTION = 0x00C00000;
+    public const int WS_THICKFRAME = 0x00040000;
+
     public const int WS_EX_TOOLWINDOW = 0x00000080;   // 不显示在任务栏/Alt+Tab
     public const int WS_EX_NOACTIVATE = 0x08000000;   // 不抢焦点
     public const int WS_EX_LAYERED = 0x00080000;      // 支持透明
@@ -115,6 +120,69 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hWnd);
+
+    #endregion
+
+    #region DWM 窗口边框
+
+    /// <summary>DWMWA_BORDER_COLOR：Windows 11 22200+ 支持，设 COLOR_NONE 去掉系统 1px 边框。</summary>
+    public const int DWMWA_BORDER_COLOR = 34;
+
+    /// <summary>DWMWA_COLOR_NONE = 0xFFFFFFFE。</summary>
+    public static readonly int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(nint hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    #endregion
+
+    #region 窗口组合属性（Acrylic 模糊背景）
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ACCENT_POLICY
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINCOMPATTRDATA
+    {
+        public int Attribute;
+        public nint Data;
+        public int SizeOfData;
+    }
+
+    public const int WCA_ACCENT_POLICY = 19;
+    public const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+
+    [DllImport("user32.dll")]
+    public static extern int SetWindowCompositionAttribute(nint hwnd, ref WINCOMPATTRDATA data);
+
+    /// <summary>对无边框窗口启用 Acrylic 模糊背景（gradientColor 为 AABBGGRR）。返回 API 返回值。</summary>
+    public static int EnableAcrylicBlur(nint hwnd, uint gradientColor)
+    {
+        var accent = new ACCENT_POLICY
+        {
+            AccentState = ACCENT_ENABLE_ACRYLICBLURBEHIND,
+            AccentFlags = 2,
+            GradientColor = gradientColor
+        };
+        var size = Marshal.SizeOf<ACCENT_POLICY>();
+        var ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, ptr, false);
+            var data = new WINCOMPATTRDATA { Attribute = WCA_ACCENT_POLICY, Data = ptr, SizeOfData = size };
+            return SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
 
     #endregion
 

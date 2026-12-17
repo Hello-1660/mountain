@@ -30,6 +30,9 @@
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button ToolTipService.ToolTip="设置" Click="SettingsButton_Click">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                </Button>
                 <Button ToolTipService.ToolTip="跟随系统主题" Command="{x:Bind ViewModel.SetThemeSystemCommand}">
                     <FontIcon Glyph="&#xE7F4;" FontSize="16" />
                 </Button>
@@ -65,37 +68,36 @@
             </NavigationView.FooterMenuItems>
 
             <Grid Padding="24,8,24,24">
-                <!-- 应用网格（铺满，无常驻详情栏、无便捷启动区） -->
-                <ScrollView>
-                    <GridView x:Name="AppGridView"
-                              ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
-                              SelectionMode="Single"
-                              IsItemClickEnabled="True"
-                              ItemClick="AppGridView_ItemClick"
-                              RightTapped="AppGridView_RightTapped">
-                        <GridView.ItemTemplate>
-                            <DataTemplate x:DataType="models:AppEntry">
-                                <Border Width="104" Height="100" Padding="8"
-                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                        BorderThickness="1" CornerRadius="6"
-                                        ToolTipService.ToolTip="{x:Bind Path}">
-                                    <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
-                                        <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
-                                                   TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="88" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </GridView.ItemTemplate>
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                    </GridView>
-                </ScrollView>
+                <!-- 应用网格（直接放 GridView，它自带 ScrollViewer；外面再套 ScrollView 会禁用虚拟化导致切换分组卡顿） -->
+                <GridView x:Name="AppGridView"
+                          ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          ItemClick="AppGridView_ItemClick"
+                          DoubleTapped="AppGridView_DoubleTapped"
+                          RightTapped="AppGridView_RightTapped">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="models:AppEntry">
+                            <Border Width="104" Height="100" Padding="8"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    ToolTipService.ToolTip="{x:Bind Path}">
+                                <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
+                                    <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
+                                               TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               MaxWidth="88" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                </GridView>
             </Grid>
         </NavigationView>
     </Grid>
