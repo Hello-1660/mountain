@@ -88,6 +88,13 @@ public class UiSettingsDto
 
     [JsonPropertyName("dockY")]
     public int DockY { get; set; } = -1;
+
+    /// <summary>启动台窗口上次位置（物理像素；-1 表示未移动过，用系统默认位置）。</summary>
+    [JsonPropertyName("launcherX")]
+    public int LauncherX { get; set; } = -1;
+
+    [JsonPropertyName("launcherY")]
+    public int LauncherY { get; set; } = -1;
 }
 
 /// <summary>catalog.json：扫描索引缓存（可重建）。</summary>

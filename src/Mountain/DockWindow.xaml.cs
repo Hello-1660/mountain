@@ -6,6 +6,7 @@ using Mountain.Interop;
 using Mountain.Models;
 using Mountain.Services;
 using Mountain.ViewModels;
+using Windows.ApplicationModel;
 using WinRT.Interop;
 
 namespace Mountain;
@@ -321,6 +322,45 @@ public sealed partial class DockWindow : Window
 
     private void TrayOpenLibrary_Click(object sender, RoutedEventArgs e) =>
         OpenLibraryRequested?.Invoke();
+
+    /// <summary>托盘菜单展开前同步「开机自动启动」勾选状态。</summary>
+    private async void TrayMenu_Opening(object sender, object e)
+    {
+        try
+        {
+            var task = await StartupTask.GetAsync("MountainStartup");
+            TrayAutoStartToggle.IsChecked =
+                task.State == StartupTaskState.Enabled || task.State == StartupTaskState.EnabledByPolicy;
+            TrayAutoStartToggle.IsEnabled = true;
+        }
+        catch
+        {
+            TrayAutoStartToggle.IsChecked = false;
+            TrayAutoStartToggle.IsEnabled = false;
+        }
+    }
+
+    private async void TrayAutoStart_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var task = await StartupTask.GetAsync("MountainStartup");
+            if (TrayAutoStartToggle.IsChecked)
+            {
+                var state = await task.RequestEnableAsync();
+                TrayAutoStartToggle.IsChecked =
+                    state == StartupTaskState.Enabled || state == StartupTaskState.EnabledByPolicy;
+            }
+            else
+            {
+                task.Disable();
+            }
+        }
+        catch
+        {
+            TrayAutoStartToggle.IsChecked = false;
+        }
+    }
 
     private void DockOpenLibrary_Click(object sender, RoutedEventArgs e) =>
         OpenLibraryRequested?.Invoke();

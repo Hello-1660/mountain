@@ -98,16 +98,24 @@
                         ToolTipText="Mountain 启动器"
                         IconSource="ms-appx:///Assets/AppIcon.ico">
             <tb:TaskbarIcon.ContextFlyout>
-                <MenuFlyout>
-                    <MenuFlyoutItem Text="打开全部应用" Click="TrayOpenLibrary_Click">
+                <MenuFlyout Opening="TrayMenu_Opening">
+                    <MenuFlyoutItem Text="打开启动台" Click="TrayOpenLibrary_Click">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE71D;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
-                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="显示 / 隐藏 Dock" Click="TrayToggleDock_Click">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE7F8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <ToggleMenuFlyoutItem x:Name="TrayAutoStartToggle"
+                                          Text="开机自动启动"
+                                          Click="TrayAutoStart_Click" />
+                    <MenuFlyoutItem Text="设置…" Click="TrayDockSettings_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE713;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
