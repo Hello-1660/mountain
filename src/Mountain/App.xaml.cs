@@ -43,10 +43,7 @@ public partial class App : Application
         {
             try
             {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Mountain");
-                Directory.CreateDirectory(dir);
+                var dir = Windows.Storage.ApplicationData.Current.LocalFolder.Path;
                 File.AppendAllText(
                     Path.Combine(dir, "crash.log"),
                     $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n\n");

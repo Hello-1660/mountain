@@ -104,6 +104,15 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     public static extern bool IsIconic(nint hWnd);
 
+    public const int SM_CXSCREEN = 0;
+    public const int SM_CYSCREEN = 1;
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(nint hWnd);
+
     #endregion
 
     #region 消息循环（隐藏窗口接收热键）

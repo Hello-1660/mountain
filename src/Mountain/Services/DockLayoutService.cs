@@ -19,11 +19,11 @@ public sealed class DockLayoutService : IDisposable
     {
         _hwnd = hwnd;
 
-        // 跳过任务栏 + 不抢焦点 + 分层（透明）
+        // 跳过任务栏 + 不抢焦点。
+        // 注意：不要设置 WS_EX_LAYERED——一旦设置又没调用 SetLayeredWindowAttributes，
+        // 窗口 alpha 默认为 0，会完全透明不可见。Acrylic backdrop 自身已处理透明背景。
         var exStyle = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE);
-        exStyle |= NativeMethods.WS_EX_TOOLWINDOW
-                 | NativeMethods.WS_EX_NOACTIVATE
-                 | NativeMethods.WS_EX_LAYERED;
+        exStyle |= NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE;
         NativeMethods.SetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE, exStyle);
 
         _timer = new DispatcherTimer
@@ -33,7 +33,12 @@ public sealed class DockLayoutService : IDisposable
         _timer.Tick += OnTick;
     }
 
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        // 启动即置顶，确保 Dock 从一开始就浮在普通窗口之上
+        Restore();
+        _timer.Start();
+    }
 
     private void OnTick(object? sender, object e)
     {
@@ -62,11 +67,12 @@ public sealed class DockLayoutService : IDisposable
     }
 
     /// <summary>
-    /// 恢复 Dock 到桌面层之上（非永久置顶，不抢焦点）。
+    /// 让 Dock 浮在所有普通窗口之上（置顶但不抢焦点），像任务栏一样常驻可见。
+    /// 只有前台出现全屏窗口时才临时让位。
     /// </summary>
     public void Restore()
     {
-        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_NOTOPMOST,
+        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST,
             0, 0, 0, 0,
             NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE |
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
