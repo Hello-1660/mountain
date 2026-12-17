@@ -46,18 +46,28 @@ public sealed partial class DockWindow : Window
         _appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         _appWindow.Title = "Mountain Dock";
 
+        // 先给一个合理初始尺寸，避免内容尚未测量时窗口为 0 大小而不可见
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(480, 64));
+
         // 智能置顶 / 跳过任务栏 / 不抢焦点
         _layoutService = new DockLayoutService(hwnd);
         _layoutService.Start();
 
-        PositionAtBottomCenter();
+        PositionAtBottomCenter(480);
 
-        RootBorder.SizeChanged += (_, _) => FitToContent();
+        // 内容测量完成后按真实宽度自适应并重新居中
+        RootBorder.SizeChanged += (_, _) =>
+        {
+            if (FitToContent())
+            {
+                PositionAtBottomCenter((int)Math.Ceiling(RootBorder.ActualWidth) + 4);
+            }
+        };
         FitToContent();
     }
 
     /// <summary>把 Dock 放到主显示器工作区底部居中。</summary>
-    private void PositionAtBottomCenter()
+    private void PositionAtBottomCenter(int windowWidth)
     {
         var displayArea = DisplayArea.GetFromWindowId(
             Microsoft.UI.Win32Interop.GetWindowIdFromWindow(
@@ -66,25 +76,28 @@ public sealed partial class DockWindow : Window
 
         var work = displayArea.WorkArea;
         const int marginBottom = 16;
-        var x = work.X + (work.Width - 520) / 2;
-        var y = work.Y + work.Height - 56 - marginBottom;
+        var x = work.X + (work.Width - windowWidth) / 2;
+        var y = work.Y + work.Height - 64 - marginBottom;
         _appWindow?.Move(new Windows.Graphics.PointInt32(x, y));
     }
 
-    /// <summary>窗口尺寸贴合内容宽度（磁贴增减时自适应）。</summary>
-    private void FitToContent()
+    /// <summary>窗口尺寸贴合内容宽度（磁贴增减时自适应）。返回是否成功 resize。</summary>
+    private bool FitToContent()
     {
         if (_appWindow is null)
         {
-            return;
+            return false;
         }
 
         var width = (int)Math.Ceiling(RootBorder.ActualWidth) + 4;
         var height = (int)Math.Ceiling(RootBorder.ActualHeight) + 4;
-        if (width > 0 && height > 0)
+        if (width <= 0 || height <= 0)
         {
-            _appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+            return false;
         }
+
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+        return true;
     }
 
     private void Tile_Click(object sender, RoutedEventArgs e)

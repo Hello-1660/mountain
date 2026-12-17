@@ -59,10 +59,20 @@ public partial class App : Application
         // 初始化后端服务（含旧数据迁移）
         Services = new AppServices();
 
-        // 启动台窗口：创建后隐藏
+        // 判断是否登录自启：自启只显示 Dock，正常启动显示启动台
+        var isBackgroundStart = Environment.GetCommandLineArgs()
+            .Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase));
+
+        // 启动台窗口：正常启动显示并置前，自启时隐藏
         Window = new MainWindow();
-        Window.Activate();
-        GetAppWindow(Window)?.Hide();
+        if (isBackgroundStart)
+        {
+            GetAppWindow(Window)?.Hide();
+        }
+        else
+        {
+            ShowLibrary();
+        }
 
         // Dock 常驻
         Dock = new DockWindow();
