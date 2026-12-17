@@ -329,9 +329,23 @@ public sealed partial class DockWindow : Window
 
     private async void TrayDockSettings_Click(object sender, RoutedEventArgs e)
     {
-        // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）
-        var dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot ?? RootBorder.XamlRoot;
-        await SettingsDialog.ShowAsync(dialogRoot);
+        // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）。
+        // 启动时启动台默认不显示，XamlRoot 可能尚未就绪：先显示启动台再弹设置。
+        var dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
+        if (dialogRoot is null)
+        {
+            App.ShowLibrary();
+            for (var i = 0; i < 20 && dialogRoot is null; i++)
+            {
+                await Task.Delay(50);
+                dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
+            }
+        }
+
+        if (dialogRoot is not null)
+        {
+            await SettingsDialog.ShowAsync(dialogRoot);
+        }
     }
 
     private void TrayToggleDock_Click(object sender, RoutedEventArgs e)

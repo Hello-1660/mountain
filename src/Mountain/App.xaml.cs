@@ -65,25 +65,13 @@ public partial class App : Application
         Services.Store.Changed += () =>
             DispatcherQueue?.TryEnqueue(() => StoreChanged?.Invoke());
 
-        // 判断是否登录自启：自启只显示 Dock，正常启动显示启动台
-        var isBackgroundStart = Environment.GetCommandLineArgs()
-            .Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase));
-
-        // 启动台窗口：正常启动显示并置前，自启时隐藏
+        // 启动时只显示 Dock；启动台不自动弹出，改为手动唤起（Dock 启动台按钮 / 热键 / 托盘菜单）
         Window = new MainWindow();
         // 关闭启动台窗口改为隐藏（不能销毁：销毁后 Dock 的"打开启动台"会操作失效窗口导致卡死）
         GetAppWindow(Window)!.Closing += OnMainWindowClosing;
         // 主题切换：给各窗口根元素设 ElementTheme（运行期改 Application.RequestedTheme 会挂起）
         Services.Theme.ThemeApplied += ApplyThemeToWindows;
-
-        if (isBackgroundStart)
-        {
-            GetAppWindow(Window)?.Hide();
-        }
-        else
-        {
-            ShowLibrary();
-        }
+        GetAppWindow(Window)?.Hide();
 
         // Dock 常驻
         Dock = new DockWindow();

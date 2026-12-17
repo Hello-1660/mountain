@@ -1,11 +1,14 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel;
 
 namespace Mountain;
 
-/// <summary>统一设置对话框：启动方式（单击/双击） + Dock 图标大小/间距。</summary>
+/// <summary>统一设置对话框：启动方式（单击/双击） + Dock 图标大小/间距 + 开机自启。</summary>
 public static class SettingsDialog
 {
+    private const string StartupTaskId = "MountainStartup";
+
     public static async Task ShowAsync(XamlRoot xamlRoot)
     {
         var services = App.Services;
@@ -53,6 +56,80 @@ public static class SettingsDialog
             if (dockVm is not null) dockVm.ItemSpacing = (int)args.NewValue;
         };
 
+        // 开机自启（StartupTask，manifest 里已声明 MountainStartup）
+        StartupTask? startupTask = null;
+        try
+        {
+            startupTask = await StartupTask.GetAsync(StartupTaskId);
+        }
+        catch
+        {
+            // 非打包运行等场景取不到启动任务
+        }
+
+        var startupToggle = new ToggleSwitch
+        {
+            Header = "开机自动启动",
+            OnContent = "开",
+            OffContent = "关",
+            IsOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy,
+            IsEnabled = startupTask is not null
+        };
+        var startupHint = new TextBlock
+        {
+            FontSize = 12,
+            Opacity = 0.65,
+            Visibility = Visibility.Collapsed,
+            TextWrapping = TextWrapping.Wrap
+        };
+
+        bool startupSyncing = false;
+        startupToggle.Toggled += async (_, _) =>
+        {
+            if (startupSyncing || startupTask is null)
+            {
+                return;
+            }
+
+            startupSyncing = true;
+            try
+            {
+                if (startupToggle.IsOn)
+                {
+                    var state = await startupTask.RequestEnableAsync();
+                    if (state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy)
+                    {
+                        startupHint.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        startupToggle.IsOn = false;
+                        startupHint.Text = state == StartupTaskState.DisabledByUser
+                            ? "系统任务管理器里禁用了本应用的自启动，请到「任务管理器 → 启动应用」里允许。"
+                            : "系统策略不允许开机自启。";
+                        startupHint.Visibility = Visibility.Visible;
+                    }
+                }
+                else
+                {
+                    startupTask.Disable();
+                    startupHint.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch
+            {
+                startupToggle.IsOn = false;
+            }
+            finally
+            {
+                startupSyncing = false;
+            }
+        };
+
+        var startupSection = new StackPanel { Spacing = 2 };
+        startupSection.Children.Add(startupToggle);
+        startupSection.Children.Add(startupHint);
+
         var launchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         launchRow.Children.Add(singleRadio);
         launchRow.Children.Add(doubleRadio);
@@ -65,6 +142,7 @@ public static class SettingsDialog
         panel.Children.Add(launchSection);
         panel.Children.Add(iconSlider);
         panel.Children.Add(spacingSlider);
+        panel.Children.Add(startupSection);
 
         var dialog = new ContentDialog
         {

@@ -7,7 +7,8 @@
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap10 rescap systemai">
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  IgnorableNamespaces="uap uap10 uap5 rescap systemai">
 
   <Identity
     Name="DC577CC7-ED60-47BF-848A-A9E5F894D506"
@@ -47,6 +48,14 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
+      <Extensions>
+        <!-- 开机自启（StartupTask API）。登录后只显示 Dock -->
+        <uap5:Extension Category="windows.startupTask"
+                         Executable="Mountain.exe"
+                         EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="MountainStartup" Enabled="false" DisplayName="Mountain 启动器" />
+        </uap5:Extension>
+      </Extensions>
     </Application>
   </Applications>
 

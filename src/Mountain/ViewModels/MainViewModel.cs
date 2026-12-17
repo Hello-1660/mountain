@@ -208,13 +208,33 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>分组图标池：每个分组按顺序分配不同字形，折叠时也能区分。</summary>
+    private static readonly string[] GroupGlyphs =
+    {
+        "\uE8B7", // 文件夹
+        "\uE734", // 星标
+        "\uE774", // 世界
+        "\uE8A5", // 文档
+        "\uE7FC", // 游戏
+        "\uE713", // 设置/工具
+        "\uE8D6", // 音乐
+        "\uE7B8"  // 集合
+    };
+
     private void BuildNavItems()
     {
         NavItems.Clear();
         NavItems.Add(new NavItem { Id = BuiltInGroups.All, Label = "全部应用", Glyph = "\uE71D" });
+        var gi = 0;
         foreach (var g in Groups.Where(g => !g.IsBuiltIn))
         {
-            NavItems.Add(new NavItem { Id = g.Id, Label = g.Name, Glyph = "\uE7B8" });
+            NavItems.Add(new NavItem
+            {
+                Id = g.Id,
+                Label = g.Name,
+                Glyph = GroupGlyphs[gi % GroupGlyphs.Length]
+            });
+            gi++;
         }
         // 选中态初始化
         foreach (var item in NavItems)

@@ -39,8 +39,14 @@ public partial class DockViewModel : ObservableObject
         {
             e.TileSize = value;
         }
+
+        // 启动台按钮里的字形也要跟着缩放（之前固定 FontSize=20，看起来没变化）
+        OnPropertyChanged(nameof(LauncherGlyphSize));
         RequestLayoutRefresh();
     }
+
+    /// <summary>启动台按钮字形大小：随图标大小等比缩放。</summary>
+    public double LauncherGlyphSize => Math.Round(IconSize * 0.45);
 
     /// <summary>图标间距（DIP），可在 Dock 设置中调整并持久化。</summary>
     [ObservableProperty]
