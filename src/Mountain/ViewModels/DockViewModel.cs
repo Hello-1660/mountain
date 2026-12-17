@@ -1,37 +1,109 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Mountain.Data;
 using Mountain.Models;
+using Mountain.Services;
 
 namespace Mountain.ViewModels;
 
 /// <summary>
-/// Dock 窗口 ViewModel：固定项磁贴 + 打开启动台/托盘动作。
-/// UI 阶段用 SampleData 的便捷启动项，后端阶段接入 StoreService。
+/// Dock 窗口 ViewModel：从 StoreService 读取真实固定项，随数据变化刷新。
 /// </summary>
 public partial class DockViewModel : ObservableObject
 {
+    private readonly AppServices? _services;
+
     public ObservableCollection<AppEntry> PinnedEntries { get; } = new();
 
-    /// <summary>请求打开启动台。</summary>
     public event Action? OpenLibraryRequested;
-
-    /// <summary>请求启动应用。</summary>
     public event Action<AppEntry>? LaunchRequested;
 
     public DockViewModel()
     {
-        var pinned = SampleData.CreateGroups()
-            .First(g => g.Id == BuiltInGroups.Pinned);
-        var all = SampleData.CreateEntries();
-        foreach (var id in pinned.EntryIds)
+        _services = App.Services;
+        Reload();
+        App.CatalogChanged += OnDataChanged;
+        App.StoreChanged += OnDataChanged;
+    }
+
+    private void OnDataChanged()
+    {
+        var dispatcher = App.DispatcherQueue;
+        if (dispatcher is not null)
         {
-            var entry = all.FirstOrDefault(e => e.Id == id);
-            if (entry is not null)
+            dispatcher.TryEnqueue(Reload);
+        }
+        else
+        {
+            Reload();
+        }
+    }
+
+    private void Reload()
+    {
+        PinnedEntries.Clear();
+        var store = _services?.Store.LoadStore();
+        var catalog = _services?.Catalog.Load();
+        if (store is null || catalog is null)
+        {
+            return;
+        }
+
+        foreach (var dockItem in store.Dock)
+        {
+            var app = catalog.Apps.FirstOrDefault(a =>
+                string.Equals(a.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
+            var iconSource = app?.IconKey ?? dockItem.Path;
+
+            var entry = new AppEntry
             {
-                PinnedEntries.Add(entry);
+                Id = dockItem.Id,
+                Aumid = dockItem.Aumid ?? app?.Aumid,
+                Kind = app is not null && Enum.TryParse<AppEntryKind>(app.Kind, out var k)
+                    ? k : AppEntryKind.Win32,
+                Path = dockItem.Path ?? app?.Path,
+                DisplayName = dockItem.Title,
+                OriginalName = dockItem.Title,
+                IconSourcePath = iconSource,
+                IconPath = _services?.Icons.GetCachedPath(iconSource),
+                IconGlyph = app?.Aumid is not null ? "\uE7F0" : "\uE7C5"
+            };
+            PinnedEntries.Add(entry);
+
+            // 缓存缺失则异步生成并回填
+            if (entry.IconPath is null && !string.IsNullOrEmpty(iconSource) && _services is not null)
+            {
+                _ = LoadIconAsync(entry, iconSource);
             }
+        }
+    }
+
+    private async Task LoadIconAsync(AppEntry entry, string source)
+    {
+        if (_services is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var cached = await _services.Icons.EnsureIconAsync(source);
+            if (cached is not null)
+            {
+                var dispatcher = App.DispatcherQueue;
+                if (dispatcher is not null)
+                {
+                    dispatcher.TryEnqueue(() => entry.IconPath = cached);
+                }
+                else
+                {
+                    entry.IconPath = cached;
+                }
+            }
+        }
+        catch
+        {
+            // 忽略
         }
     }
 

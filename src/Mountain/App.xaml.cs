@@ -26,6 +26,9 @@ public partial class App : Application
     /// <summary>应用目录扫描完成后触发，ViewModel 据此刷新数据。</summary>
     public static event Action? CatalogChanged;
 
+    /// <summary>存储数据变化后触发（UI 线程），Dock/启动台据此刷新。</summary>
+    public static event Action? StoreChanged;
+
     public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
@@ -61,6 +64,8 @@ public partial class App : Application
 
         // 初始化后端服务（含旧数据迁移）
         Services = new AppServices();
+        Services.Store.Changed += () =>
+            DispatcherQueue?.TryEnqueue(() => StoreChanged?.Invoke());
 
         // 判断是否登录自启：自启只显示 Dock，正常启动显示启动台
         var isBackgroundStart = Environment.GetCommandLineArgs()

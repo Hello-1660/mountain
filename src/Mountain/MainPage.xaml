@@ -31,13 +31,13 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button ToolTipService.ToolTip="跟随系统主题" Command="{x:Bind ViewModel.SetThemeSystemCommand}">
-                    <FontIcon Glyph="&#xE707;" FontSize="16" />
+                    <FontIcon Glyph="&#xE7F4;" FontSize="16" />
                 </Button>
                 <Button ToolTipService.ToolTip="亮色主题" Command="{x:Bind ViewModel.SetThemeLightCommand}">
                     <FontIcon Glyph="&#xE786;" FontSize="16" />
                 </Button>
                 <Button ToolTipService.ToolTip="暗色主题" Command="{x:Bind ViewModel.SetThemeDarkCommand}">
-                    <FontIcon Glyph="&#xE793;" FontSize="16" />
+                    <FontIcon Glyph="&#xE708;" FontSize="16" />
                 </Button>
             </StackPanel>
         </Grid>
@@ -53,6 +53,16 @@
             <NavigationView.MenuItems>
                 <!-- 由代码动态填充，见 MainPage.xaml.cs -->
             </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="AddGroupNavItem"
+                                    Content="新建分组"
+                                    Tapped="AddGroupNavItem_Tapped">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE710;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
 
             <Grid Padding="24,8,24,24">
                 <!-- 便捷启动区 -->

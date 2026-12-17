@@ -24,6 +24,9 @@ public sealed partial class MainPage : Page
 
         ViewModel.LaunchRequested += OnLaunchRequested;
         ViewModel.EditAliasRequested += OnEditAliasRequested;
+        ViewModel.CreateGroupRequested += OnCreateGroupRequested;
+        ViewModel.RenameGroupRequested += OnRenameGroupRequested;
+        ViewModel.GroupsChanged += RebuildNavigationItems;
 
         Loaded += MainPage_Loaded;
     }
@@ -35,6 +38,12 @@ public sealed partial class MainPage : Page
 
     private void PopulateNavigation()
     {
+        RebuildNavigationItems();
+    }
+
+    private void RebuildNavigationItems()
+    {
+        RootNavigation.MenuItems.Clear();
         foreach (var nav in ViewModel.NavItems)
         {
             var item = new NavigationViewItem
@@ -44,6 +53,29 @@ public sealed partial class MainPage : Page
                 Icon = new FontIcon { Glyph = nav.Glyph },
                 IsSelected = nav.IsSelected
             };
+
+            // 自定义分组：右键重命名/删除
+            var group = ViewModel.Groups.FirstOrDefault(g => g.Id == nav.Id && !g.IsBuiltIn);
+            if (group is not null)
+            {
+                var groupMenu = new MenuFlyout();
+                groupMenu.Items.Add(new MenuFlyoutItem
+                {
+                    Text = "重命名",
+                    Icon = new FontIcon { Glyph = "\uE8AC" },
+                    Command = ViewModel.RequestRenameGroupCommand,
+                    CommandParameter = group
+                });
+                groupMenu.Items.Add(new MenuFlyoutItem
+                {
+                    Text = "删除分组",
+                    Icon = new FontIcon { Glyph = "\uE711" },
+                    Command = ViewModel.DeleteGroupCommand,
+                    CommandParameter = group
+                });
+                item.ContextFlyout = groupMenu;
+            }
+
             RootNavigation.MenuItems.Add(item);
         }
     }
@@ -132,6 +164,35 @@ public sealed partial class MainPage : Page
             Command = pinned ? ViewModel.UnpinFromDockCommand : ViewModel.PinToDockCommand
         });
 
+        // 加入分组：自定义分组子菜单，已加入的打勾（点击可移出）
+        var customGroups = ViewModel.CustomGroups.ToList();
+        if (customGroups.Count > 0)
+        {
+            var groupSub = new MenuFlyoutSubItem
+            {
+                Text = "分组",
+                Icon = new FontIcon { Glyph = "\uE7B8" }
+            };
+            foreach (var group in customGroups)
+            {
+                var inGroup = ViewModel.IsEntryInGroup(group.Id, entry.Id);
+                var item = new MenuFlyoutItem
+                {
+                    Text = group.Name,
+                    Command = inGroup
+                        ? ViewModel.RemoveFromGroupCommand
+                        : ViewModel.AddToGroupCommand,
+                    CommandParameter = (group.Id, entry.Id)
+                };
+                if (inGroup)
+                {
+                    item.Icon = new FontIcon { Glyph = "\uE73E" }; // 勾
+                }
+                groupSub.Items.Add(item);
+            }
+            menu.Items.Add(groupSub);
+        }
+
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(new MenuFlyoutItem
         {
@@ -166,6 +227,55 @@ public sealed partial class MainPage : Page
         if (result == ContentDialogResult.Primary)
         {
             ViewModel.SetAlias(entry, box.Text);
+        }
+    }
+
+    #endregion
+
+    #region 分组管理
+
+    private void AddGroupNavItem_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        ViewModel.RequestCreateGroupCommand.Execute(null);
+    }
+
+    private async void OnCreateGroupRequested()
+    {
+        var box = new TextBox { PlaceholderText = "分组名称", Header = "新建分组" };
+        var dialog = new ContentDialog
+        {
+            Title = "新建分组",
+            PrimaryButtonText = "创建",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            Content = box,
+            XamlRoot = XamlRoot
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
+        {
+            ViewModel.CreateGroup(box.Text);
+        }
+    }
+
+    private async void OnRenameGroupRequested(Models.AppGroup group)
+    {
+        var box = new TextBox { Text = group.Name, Header = "分组名称" };
+        var dialog = new ContentDialog
+        {
+            Title = "重命名分组",
+            PrimaryButtonText = "确定",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            Content = box,
+            XamlRoot = XamlRoot
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
+        {
+            ViewModel.RenameGroup(group.Id, box.Text);
         }
     }
 

@@ -241,9 +241,22 @@ public partial class MainViewModel : ObservableObject
     private void BuildPinned()
     {
         PinnedEntries.Clear();
-        foreach (var entry in GetGroupEntries(BuiltInGroups.Pinned).Take(8))
+
+        // 便捷启动统一以 store.Dock 为数据源（与 Dock 窗口一致）
+        var store = App.Services?.Store.LoadStore();
+        if (store is null || store.Dock.Count == 0)
         {
-            PinnedEntries.Add(entry);
+            return;
+        }
+
+        foreach (var dockItem in store.Dock.Take(8))
+        {
+            var entry = _allEntries.FirstOrDefault(e =>
+                string.Equals(e.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
+            if (entry is not null)
+            {
+                PinnedEntries.Add(entry);
+            }
         }
     }
 
@@ -402,6 +415,134 @@ public partial class MainViewModel : ObservableObject
         }
 
         RefreshVisibleEntries();
+    }
+
+    /// <summary>自定义分组（供 UI 的加入/移出分组菜单使用）。</summary>
+    public IEnumerable<AppGroup> CustomGroups => Groups.Where(g => !g.IsBuiltIn);
+
+    [RelayCommand]
+    private void AddToGroup((string GroupId, string EntryId) payload)
+    {
+        if (App.Services is null)
+        {
+            return;
+        }
+
+        App.Services.Store.AddToGroup(payload.GroupId, payload.EntryId);
+        SyncGroupsFromStore();
+        RefreshVisibleEntries();
+    }
+
+    [RelayCommand]
+    private void RemoveFromGroup((string GroupId, string EntryId) payload)
+    {
+        if (App.Services is null)
+        {
+            return;
+        }
+
+        App.Services.Store.RemoveFromGroup(payload.GroupId, payload.EntryId);
+        SyncGroupsFromStore();
+        RefreshVisibleEntries();
+    }
+
+    /// <summary>判断某条目是否在某分组内（供 UI 菜单打勾）。</summary>
+    public bool IsEntryInGroup(string groupId, string entryId)
+    {
+        var group = Groups.FirstOrDefault(g => g.Id == groupId);
+        return group?.EntryIds.Contains(entryId, StringComparer.OrdinalIgnoreCase) == true;
+    }
+
+    #endregion
+
+    #region 分组 CRUD
+
+    public event Action? CreateGroupRequested;
+    public event Action<AppGroup>? RenameGroupRequested;
+    /// <summary>分组结构/名称变化，UI 据此重建导航。</summary>
+    public event Action? GroupsChanged;
+
+    [RelayCommand]
+    private void RequestCreateGroup() => CreateGroupRequested?.Invoke();
+
+    public void CreateGroup(string name)
+    {
+        if (App.Services is null || string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        App.Services.Store.CreateGroup(name.Trim());
+        SyncGroupsFromStore();
+        BuildNavItems();
+        GroupsChanged?.Invoke();
+    }
+
+    [RelayCommand]
+    private void RequestRenameGroup(AppGroup group)
+    {
+        if (!group.IsBuiltIn)
+        {
+            RenameGroupRequested?.Invoke(group);
+        }
+    }
+
+    public void RenameGroup(string id, string name)
+    {
+        if (App.Services is null || string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        App.Services.Store.RenameGroup(id, name.Trim());
+        SyncGroupsFromStore();
+        BuildNavItems();
+        RefreshVisibleEntries();
+        GroupsChanged?.Invoke();
+    }
+
+    [RelayCommand]
+    private void DeleteGroup(AppGroup group)
+    {
+        if (App.Services is null || group.IsBuiltIn)
+        {
+            return;
+        }
+
+        App.Services.Store.DeleteGroup(group.Id);
+        var nav = NavItems.FirstOrDefault(n => n.Id == group.Id);
+        if (nav is not null)
+        {
+            NavItems.Remove(nav);
+        }
+        Groups.Remove(group);
+        if (SelectedNavId == group.Id)
+        {
+            SelectedNavId = BuiltInGroups.All;
+        }
+        GroupsChanged?.Invoke();
+    }
+
+    /// <summary>从 store 重新同步内存分组（含内置分组的条目）。</summary>
+    private void SyncGroupsFromStore()
+    {
+        var store = App.Services?.Store.LoadStore();
+        if (store is null)
+        {
+            return;
+        }
+
+        Groups.Clear();
+        foreach (var g in store.Groups)
+        {
+            Groups.Add(new AppGroup
+            {
+                Id = g.Id,
+                Name = g.Name,
+                IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
+                EntryIds = g.Paths.ToList()
+            });
+        }
     }
 
     #endregion

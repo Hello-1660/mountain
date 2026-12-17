@@ -27,6 +27,13 @@ public sealed partial class DockWindow : Window
         SetupWindow();
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
         ViewModel.LaunchRequested += OnLaunch;
+
+        // 内容测量完成后再贴合尺寸与定位，避免初始化时序导致显示不全
+        RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            FitToContent();
+            PositionAtBottomCenter((int)Math.Ceiling(RootBorder.ActualWidth) + 8);
+        });
     }
 
     private void SetupWindow()
@@ -40,10 +47,10 @@ public sealed partial class DockWindow : Window
             presenter.IsResizable = false;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
+            // 完全去掉边框和标题栏，Dock 是纯无装饰浮层
+            presenter.SetBorderAndTitleBar(false, false);
         }
 
-        // 去掉标准标题栏（Dock 不需要）
-        _appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         _appWindow.Title = "Mountain Dock";
 
         // 先给一个合理初始尺寸，避免内容尚未测量时窗口为 0 大小而不可见

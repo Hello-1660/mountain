@@ -1,12 +1,14 @@
-using Windows.Storage;
-using Windows.Storage.FileProperties;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using Mountain.Interop;
 
 namespace Mountain.Services;
 
 /// <summary>
-/// 图标提取与缓存。用 WinRT StorageFile.GetThumbnailAsync 按 DPI 取尺寸（底层为 Shell 图标机制，
-/// 等效 IShellItemImageFactory::GetImage），落盘缓存，缓存键 = 路径 + 修改时间。
-/// 缓存可一键清理。
+/// 图标提取与缓存。用 Win32 SHGetFileInfo 取 HICON 转 PNG——不走 WinRT 文件 API，
+/// 避免 MSIX 打包应用访问 C:\Program Files 等路径时的文件系统权限拦截。
+/// 缓存键 = 路径 + 修改时间 + 尺寸，缓存可一键清理。
 /// </summary>
 public sealed class IconService
 {
@@ -19,40 +21,87 @@ public sealed class IconService
     }
 
     /// <summary>
-    /// 取应用图标，返回缓存文件路径；失败返回 null（UI 用字形回退）。
+    /// 取应用图标，返回缓存 PNG 路径；失败返回 null（UI 用字形回退）。
     /// </summary>
-    public async Task<string?> EnsureIconAsync(string? filePath, int size = 48)
+    public Task<string?> EnsureIconAsync(string? filePath, int size = 48) =>
+        Task.Run(() => EnsureIcon(filePath, size));
+
+    /// <summary>
+    /// 计算某个来源对应的缓存键（供 UI 直接查已生成的缓存，避免重复生成/串图）。
+    /// </summary>
+    public string? GetCachedPath(string? sourcePath, int size = 48)
     {
-        if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+        if (string.IsNullOrEmpty(sourcePath))
+        {
+            return null;
+        }
+
+        var exists = File.Exists(sourcePath);
+        var stamp = exists ? File.GetLastWriteTimeUtc(sourcePath).Ticks.ToString() : "lnk";
+        var key = ComputeKey(sourcePath, stamp, size);
+        var cached = Path.Combine(_iconsDir, key + ".png");
+        return File.Exists(cached) ? cached : null;
+    }
+
+    private static string ComputeKey(string path, string stamp, int size) =>
+        Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"{path}|{stamp}|{size}")))[..16];
+
+    private string? EnsureIcon(string? filePath, int size)
+    {
+        if (string.IsNullOrEmpty(filePath))
+        {
+            return null;
+        }
+
+        // 快捷方式本身可取图标；exe/其它文件需存在
+        var exists = File.Exists(filePath);
+        if (!exists && !filePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
         try
         {
-            var lastWrite = File.GetLastWriteTimeUtc(filePath);
-            var key = Convert.ToHexString(
-                System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes($"{filePath}|{lastWrite:O}|{size}")))[..16];
+            var stamp = exists ? File.GetLastWriteTimeUtc(filePath).Ticks.ToString() : "lnk";
+            var key = ComputeKey(filePath, stamp, size);
             var cached = Path.Combine(_iconsDir, key + ".png");
             if (File.Exists(cached))
             {
                 return cached;
             }
 
-            var storage = await StorageFile.GetFileFromPathAsync(filePath);
-            var thumbnail = await storage.GetThumbnailAsync(
-                ThumbnailMode.ListView, (uint)size,
-                ThumbnailOptions.UseCurrentScale);
+            var info = new NativeMethods.SHFILEINFO();
+            var flags = NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_LARGEICON
+                      | NativeMethods.SHGFI_ADDOVERLAYS;
+            var ret = NativeMethods.SHGetFileInfo(
+                filePath, 0, ref info,
+                (uint)Marshal.SizeOf<NativeMethods.SHFILEINFO>(), flags);
 
-            if (thumbnail is null || thumbnail.Size == 0)
+            if (ret == nint.Zero || info.hIcon == nint.Zero)
             {
                 return null;
             }
 
-            // StorageItemThumbnail 本身即 IRandomAccessStream
-            using var fs = File.Create(cached);
-            await thumbnail.AsStream().CopyToAsync(fs);
+            try
+            {
+                using var icon = Icon.FromHandle(info.hIcon);
+                using var bitmap = icon.ToBitmap();
+
+                // 统一缩放到目标尺寸
+                using var scaled = new Bitmap(size, size);
+                using (var g = Graphics.FromImage(scaled))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(bitmap, 0, 0, size, size);
+                }
+                scaled.Save(cached, ImageFormat.Png);
+            }
+            finally
+            {
+                NativeMethods.DestroyIcon(info.hIcon);
+            }
 
             return cached;
         }

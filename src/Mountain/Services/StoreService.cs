@@ -9,6 +9,9 @@ namespace Mountain.Services;
 /// </summary>
 public sealed class StoreService
 {
+    /// <summary>任一存储文件发生变化（Dock 等监听者据此刷新）。</summary>
+    public event Action? Changed;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -52,7 +55,7 @@ public sealed class StoreService
         }
     }
 
-    private static void WriteAtomic<T>(string path, T value)
+    private void WriteAtomic<T>(string path, T value)
     {
         var temp = path + ".tmp";
         try
@@ -60,6 +63,7 @@ public sealed class StoreService
             var json = JsonSerializer.Serialize(value, JsonOptions);
             File.WriteAllText(temp, json);
             File.Move(temp, path, overwrite: true);
+            Changed?.Invoke();
         }
         finally
         {
@@ -77,6 +81,72 @@ public sealed class StoreService
     public StoreFile LoadStore() => ReadOrNew<StoreFile>(StorePath);
 
     public void SaveStore(StoreFile store) => WriteAtomic(StorePath, store);
+
+    /// <summary>新建自定义分组。</summary>
+    public string CreateGroup(string name)
+    {
+        var store = LoadStore();
+        var id = "group-" + Guid.NewGuid().ToString("N")[..8];
+        store.Groups.Add(new GroupDto { Id = id, Name = name, Paths = new List<string>() });
+        SaveStore(store);
+        return id;
+    }
+
+    /// <summary>重命名分组（内置分组可改名，但按需求其实内置不建议改，这里只改自定义）。</summary>
+    public void RenameGroup(string id, string name)
+    {
+        var store = LoadStore();
+        var group = store.Groups.FirstOrDefault(g => g.Id == id);
+        if (group is not null && !id.StartsWith("mountain-", StringComparison.Ordinal))
+        {
+            group.Name = name;
+            SaveStore(store);
+        }
+    }
+
+    /// <summary>删除自定义分组（内置分组不可删）。</summary>
+    public bool DeleteGroup(string id)
+    {
+        if (id.StartsWith("mountain-", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var store = LoadStore();
+        var group = store.Groups.FirstOrDefault(g => g.Id == id);
+        if (group is null)
+        {
+            return false;
+        }
+
+        store.Groups.Remove(group);
+        SaveStore(store);
+        return true;
+    }
+
+    /// <summary>把条目加入分组（去重）。</summary>
+    public void AddToGroup(string groupId, string entryId)
+    {
+        var store = LoadStore();
+        var group = store.Groups.FirstOrDefault(g => g.Id == groupId);
+        if (group is not null && !group.Paths.Contains(entryId, StringComparer.OrdinalIgnoreCase))
+        {
+            group.Paths.Add(entryId);
+            SaveStore(store);
+        }
+    }
+
+    /// <summary>把条目从分组移出。</summary>
+    public void RemoveFromGroup(string groupId, string entryId)
+    {
+        var store = LoadStore();
+        var group = store.Groups.FirstOrDefault(g => g.Id == groupId);
+        if (group is not null && group.Paths.RemoveAll(p =>
+                string.Equals(p, entryId, StringComparison.OrdinalIgnoreCase)) > 0)
+        {
+            SaveStore(store);
+        }
+    }
 
     #endregion
 
