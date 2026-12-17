@@ -12,7 +12,7 @@
     Title="Mountain Dock">
 
     <Window.SystemBackdrop>
-        <MicaBackdrop />
+        <DesktopAcrylicBackdrop />
     </Window.SystemBackdrop>
 
     <Grid>
@@ -44,9 +44,9 @@
         </tb:TaskbarIcon>
 
         <Border x:Name="RootBorder"
-                CornerRadius="14"
-                Padding="10,6"
-                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                CornerRadius="16"
+                Padding="10,8"
+                Background="{ThemeResource SystemFillColorSolidNeutralBackgroundBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 HorizontalAlignment="Stretch"
@@ -69,31 +69,31 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:AppEntry">
-                            <Button Width="44" Height="44" Padding="2"
+                            <Button Width="58" Height="58" Padding="3"
                                     Background="Transparent" BorderThickness="0"
-                                    CornerRadius="8"
+                                    CornerRadius="10"
                                     Tag="{x:Bind}"
                                     Click="Tile_Click"
                                     ToolTipService.ToolTip="{x:Bind DisplayName}">
-                                <controls:AppIconView Entry="{x:Bind}" Width="36" Height="36" />
+                                <controls:AppIconView Entry="{x:Bind}" Width="48" Height="48" />
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
                 <!-- 分隔线（无固定项时隐藏） -->
-                <Border Width="1" Height="32" Margin="2,0"
+                <Border Width="1" Height="40" Margin="2,0"
                         Background="{ThemeResource DividerStrokeColorDefaultBrush}"
                         VerticalAlignment="Center"
                         Visibility="{x:Bind ViewModel.DividerVisibility, Mode=OneWay}" />
 
                 <!-- 打开启动台 -->
-                <Button Width="44" Height="44" Padding="2"
+                <Button Width="58" Height="58" Padding="2"
                         Background="Transparent" BorderThickness="0"
-                        CornerRadius="8"
+                        CornerRadius="10"
                         Command="{x:Bind ViewModel.OpenLibraryCommand}"
                         ToolTipService.ToolTip="打开启动台 (Alt+Shift+M)">
-                    <FontIcon Glyph="&#xE71D;" FontSize="20" />
+                    <FontIcon Glyph="&#xE71D;" FontSize="26" />
                 </Button>
             </StackPanel>
         </Border>

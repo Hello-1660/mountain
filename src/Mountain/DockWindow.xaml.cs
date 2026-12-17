@@ -32,7 +32,7 @@ public sealed partial class DockWindow : Window
         RootBorder.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             var w = ComputeDockWidth();
-            _appWindow?.Resize(new Windows.Graphics.SizeInt32(w, 72));
+            _appWindow?.Resize(new Windows.Graphics.SizeInt32(w, DockHeight));
             PositionAtBottomCenter(w);
         });
     }
@@ -48,17 +48,17 @@ public sealed partial class DockWindow : Window
             presenter.IsResizable = false;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
-            // 不调用 SetBorderAndTitleBar(false,false)：那会让 WinUI 不合成客户区背景，
-            // 导致整个 Dock 透明只剩图标。保留边框，用 ExtendsContentIntoTitleBar 隐藏标题栏。
+            // 真正去掉边框和标题栏（含关闭按钮）。之前透明问题是 WS_EX_LAYERED 和
+            // 尺寸死循环导致的，都已修复，现在可以安全地完全无边框。
+            presenter.SetBorderAndTitleBar(false, false);
         }
 
-        _appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
-        _appWindow.Title = "Mountain Dock";
+        _appWindow.Title = string.Empty;
 
         // 窗口宽度由固定项数量决定，不用 ActualWidth 反推（会形成
         // "窗口小→内容被裁→读到小尺寸→窗口更小"的死循环，磁贴被裁光只剩一个按钮）
         var width = ComputeDockWidth();
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, 72));
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(width, DockHeight));
 
         // 智能置顶 / 跳过任务栏 / 不抢焦点
         _layoutService = new DockLayoutService(hwnd);
@@ -71,16 +71,18 @@ public sealed partial class DockWindow : Window
             DispatcherQueue.TryEnqueue(() =>
             {
                 var w = ComputeDockWidth();
-                _appWindow.Resize(new Windows.Graphics.SizeInt32(w, 72));
+                _appWindow.Resize(new Windows.Graphics.SizeInt32(w, DockHeight));
                 PositionAtBottomCenter(w);
             });
     }
 
-    /// <summary>每个磁贴 48px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
+    private const int DockHeight = 84;
+
+    /// <summary>每个磁贴 62px + 分隔线/按钮/边距，按固定项数量算出窗口宽度。</summary>
     private int ComputeDockWidth()
     {
-        const int tileWidth = 48;
-        const int openButton = 52;
+        const int tileWidth = 62;
+        const int openButton = 70;
         const int padding = 24;
         return padding + ViewModel.PinnedEntries.Count * tileWidth + openButton;
     }
@@ -96,7 +98,7 @@ public sealed partial class DockWindow : Window
         var work = displayArea.WorkArea;
         const int marginBottom = 16;
         var x = work.X + (work.Width - windowWidth) / 2;
-        var y = work.Y + work.Height - 64 - marginBottom;
+        var y = work.Y + work.Height - DockHeight - marginBottom;
         _appWindow?.Move(new Windows.Graphics.PointInt32(x, y));
     }
 
