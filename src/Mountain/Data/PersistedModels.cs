@@ -100,6 +100,9 @@ public class UiSettingsDto
 /// <summary>catalog.json：扫描索引缓存（可重建）。</summary>
 public class CatalogFile
 {
+    /// <summary>当前目录结构版本：3 起持久化目标/快捷方式/图标文件戳与规范化目标标识。</summary>
+    public const int CurrentVersion = 3;
+
     [JsonPropertyName("apps")]
     public List<ScannedAppDto> Apps { get; set; } = new();
 
@@ -114,7 +117,7 @@ public class CatalogFile
     public List<ScannedAppDto> RemovedApps { get; set; } = new();
 
     [JsonPropertyName("version")]
-    public int Version { get; set; } = 2;
+    public int Version { get; set; } = CurrentVersion;
 }
 
 public class ScannedAppDto
@@ -142,6 +145,26 @@ public class ScannedAppDto
 
     [JsonPropertyName("iconKey")]
     public string? IconKey { get; set; }
+
+    /// <summary>解析后的真实启动目标（Win32 为规范化 exe 全路径；AUMID 快捷方式为空）。</summary>
+    [JsonPropertyName("targetPath")]
+    public string? TargetPath { get; set; }
+
+    /// <summary>TargetPath 文件的最后修改时间（UTC Ticks）；0 表示扫描时已知缺失/不适用。</summary>
+    [JsonPropertyName("targetStamp")]
+    public long TargetStamp { get; set; }
+
+    /// <summary>快捷方式（.lnk）文件最后修改时间（UTC Ticks）；非快捷方式/缺失为 0。</summary>
+    [JsonPropertyName("shortcutStamp")]
+    public long ShortcutStamp { get; set; }
+
+    /// <summary>有效图标文件（IconKey 解析出的 icon 路径）最后修改时间（UTC Ticks）；未知为 0。</summary>
+    [JsonPropertyName("iconStamp")]
+    public long IconStamp { get; set; }
+
+    /// <summary>发布者（商店应用），用于无目标条目的兜底去重键。</summary>
+    [JsonPropertyName("publisher")]
+    public string? Publisher { get; set; }
 
     [JsonPropertyName("source")]
     public string? Source { get; set; }

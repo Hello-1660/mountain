@@ -2,9 +2,12 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Mountain.Data;
 using Mountain.Models;
 using Mountain.ViewModels;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Core;
 
 namespace Mountain;
@@ -41,48 +44,77 @@ public sealed partial class MainPage : Page
         RebuildNavigationItems();
     }
 
+    /// <summary>重建导航期间忽略 NavigationView 因清空/添加项产生的瞬时 SelectionChanged。</summary>
+    private bool _rebuildingNavigation;
+
     private void RebuildNavigationItems()
     {
-        RootNavigation.MenuItems.Clear();
-        foreach (var nav in ViewModel.NavItems)
+        _rebuildingNavigation = true;
+        try
         {
-            var item = new NavigationViewItem
+            var selectedId = ViewModel.SelectedNavId;
+            RootNavigation.MenuItems.Clear();
+            NavigationViewItem? selectedItem = null;
+            foreach (var nav in ViewModel.NavItems)
             {
-                Tag = nav.Id,
-                Content = nav.Label,
-                Icon = new FontIcon { Glyph = nav.Glyph },
-                IsSelected = nav.IsSelected
-            };
+                var item = new NavigationViewItem
+                {
+                    Tag = nav.Id,
+                    Content = nav.Label,
+                    Icon = new FontIcon { Glyph = nav.Glyph },
+                    IsSelected = nav.Id == selectedId
+                };
 
-            // 自定义分组：右键重命名/删除
-            var group = ViewModel.Groups.FirstOrDefault(g => g.Id == nav.Id && !g.IsBuiltIn);
-            if (group is not null)
-            {
-                var groupMenu = new MenuFlyout();
-                groupMenu.Items.Add(new MenuFlyoutItem
+                // 自定义分组：右键重命名/删除
+                var group = ViewModel.Groups.FirstOrDefault(g => g.Id == nav.Id && !g.IsBuiltIn);
+                if (group is not null)
                 {
-                    Text = "编辑分组…",
-                    Icon = new FontIcon { Glyph = "\uE8AC" },
-                    Command = ViewModel.RequestRenameGroupCommand,
-                    CommandParameter = group
-                });
-                groupMenu.Items.Add(new MenuFlyoutItem
+                    var groupMenu = new MenuFlyout();
+                    groupMenu.Items.Add(new MenuFlyoutItem
+                    {
+                        Text = "编辑分组…",
+                        Icon = new FontIcon { Glyph = "\uE8AC" },
+                        Command = ViewModel.RequestRenameGroupCommand,
+                        CommandParameter = group
+                    });
+                    groupMenu.Items.Add(new MenuFlyoutItem
+                    {
+                        Text = "删除分组",
+                        Icon = new FontIcon { Glyph = "\uE711" },
+                        Command = ViewModel.DeleteGroupCommand,
+                        CommandParameter = group
+                    });
+                    item.ContextFlyout = groupMenu;
+                }
+
+                RootNavigation.MenuItems.Add(item);
+                if (nav.Id == selectedId)
                 {
-                    Text = "删除分组",
-                    Icon = new FontIcon { Glyph = "\uE711" },
-                    Command = ViewModel.DeleteGroupCommand,
-                    CommandParameter = group
-                });
-                item.ContextFlyout = groupMenu;
+                    selectedItem = item;
+                }
             }
 
-            RootNavigation.MenuItems.Add(item);
+            // 清空重建后显式恢复当前选中项，避免迁移/刷新分组后导航失去选中态
+            if (selectedItem is not null)
+            {
+                RootNavigation.SelectedItem = selectedItem;
+                selectedItem.IsSelected = true;
+            }
+        }
+        finally
+        {
+            _rebuildingNavigation = false;
         }
     }
 
     private void NavigationView_SelectionChanged(NavigationView sender,
         NavigationViewSelectionChangedEventArgs args)
     {
+        if (_rebuildingNavigation)
+        {
+            return;
+        }
+
         if (args.SelectedItem is NavigationViewItem item && item.Tag is string id)
         {
             ViewModel.SelectedNavId = id;
@@ -178,8 +210,7 @@ public sealed partial class MainPage : Page
             Command = ViewModel.EditAliasCommand
         });
 
-        var pinned = App.Services?.Store.LoadStore().Dock
-            .Any(d => string.Equals(d.Id, entry.Id, StringComparison.OrdinalIgnoreCase)) == true;
+        var pinned = ViewModel.IsPinnedToDock(entry);
         menu.Items.Add(new MenuFlyoutItem
         {
             Text = pinned ? "从 Dock 栏移除" : "固定到 Dock 栏",
@@ -278,6 +309,55 @@ public sealed partial class MainPage : Page
             MaxHeight = 360,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
+        var statusText = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        var busy = false;
+        string? restoringId = null;
+
+        static string GetDisplayName(ScannedAppDto app)
+        {
+            if (!string.IsNullOrWhiteSpace(app.Name) &&
+                !string.Equals(app.Name, app.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                return app.Name;
+            }
+
+            // 旧版黑名单可能只存了 id（exe/lnk 路径）：目录迁移未命中时退化显示可读文件名
+            try
+            {
+                var fileName = Path.GetFileNameWithoutExtension(
+                    !string.IsNullOrWhiteSpace(app.Path) ? app.Path : app.Id);
+                if (!string.IsNullOrWhiteSpace(fileName))
+                {
+                    return fileName;
+                }
+            }
+            catch
+            {
+                // 非法路径字符：退回原 id
+            }
+            return app.Id;
+        }
+
+        void SetStatus(string? message, bool isError = false)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                statusText.Text = string.Empty;
+                statusText.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            statusText.Text = message;
+            statusText.Visibility = Visibility.Visible;
+            statusText.Foreground = new SolidColorBrush(isError
+                ? Color.FromArgb(255, 196, 43, 28)
+                : Color.FromArgb(255, 15, 123, 15));
+        }
 
         void Rebuild()
         {
@@ -285,12 +365,20 @@ public sealed partial class MainPage : Page
             var removed = catalog.GetRemovedApps();
             if (removed.Count == 0)
             {
-                listPanel.Children.Add(new TextBlock { Text = "没有已移除的应用", Opacity = 0.65 });
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = "没有已移除的应用。在启动台右键选择“从启动台移除”的应用会列在这里。",
+                    Opacity = 0.65,
+                    TextWrapping = TextWrapping.Wrap
+                });
                 return;
             }
 
             foreach (var app in removed)
             {
+                var id = app.Id;
+                var displayName = GetDisplayName(app);
+
                 var row = new Grid { ColumnSpacing = 12 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -298,7 +386,7 @@ public sealed partial class MainPage : Page
                 var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
                 info.Children.Add(new TextBlock
                 {
-                    Text = string.IsNullOrEmpty(app.Name) ? app.Id : app.Name,
+                    Text = displayName,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 320
                 });
@@ -318,14 +406,54 @@ public sealed partial class MainPage : Page
 
                 var restoreButton = new Button
                 {
-                    Content = "重新添加",
+                    Content = string.Equals(id, restoringId, StringComparison.OrdinalIgnoreCase)
+                        ? "正在重新添加…"
+                        : "重新添加",
+                    IsEnabled = !busy,
                     VerticalAlignment = VerticalAlignment.Center
                 };
-                var id = app.Id;
-                restoreButton.Click += (_, _) =>
+                restoreButton.Click += async (_, _) =>
                 {
-                    catalog.Restore(id);
-                    ViewModel.RefreshFromCatalog();
+                    if (busy)
+                    {
+                        return;
+                    }
+
+                    // Restore 会重新扫描目录（同步、可能耗时），放到后台线程并禁用按钮防重复点击
+                    busy = true;
+                    restoringId = id;
+                    SetStatus($"正在重新添加“{displayName}”…");
+                    Rebuild();
+
+                    bool restored;
+                    try
+                    {
+                        restored = await Task.Run(() => catalog.Restore(id));
+                    }
+                    catch (Exception ex)
+                    {
+                        restored = false;
+                        System.Diagnostics.Debug.WriteLine($"[RemovedApps] Restore({id}) 失败: {ex}");
+                    }
+                    finally
+                    {
+                        busy = false;
+                        restoringId = null;
+                    }
+
+                    if (restored)
+                    {
+                        // 先通知全局（Dock/其它 ViewModel）目录已变化，再立即刷新启动台
+                        App.NotifyCatalogChanged();
+                        ViewModel.RefreshFromCatalog();
+                        SetStatus($"已将“{displayName}”重新添加到启动台。");
+                    }
+                    else
+                    {
+                        SetStatus($"重新添加“{displayName}”失败：未找到可用的启动目标，请确认应用仍已安装后重试。",
+                            isError: true);
+                    }
+
                     Rebuild();
                 };
                 Grid.SetColumn(restoreButton, 1);
@@ -346,6 +474,7 @@ public sealed partial class MainPage : Page
             TextWrapping = TextWrapping.Wrap
         });
         content.Children.Add(scroll);
+        content.Children.Add(statusText);
 
         var dialog = new ContentDialog
         {
@@ -355,7 +484,18 @@ public sealed partial class MainPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
         };
-        await dialog.ShowAsync();
+
+        // 对话框打开期间若目录被后台扫描/迁移更新（例如旧黑名单补全了应用名），实时重建行
+        void OnCatalogChangedWhileOpen() => Rebuild();
+        App.CatalogChanged += OnCatalogChangedWhileOpen;
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        finally
+        {
+            App.CatalogChanged -= OnCatalogChangedWhileOpen;
+        }
     }
 
     /// <summary>可选分组图标（Segoe Fluent Icons 字形 + 中文名）。</summary>

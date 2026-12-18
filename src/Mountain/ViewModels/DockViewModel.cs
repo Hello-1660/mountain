@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
+using Mountain.Data;
 using Mountain.Models;
 using Mountain.Services;
 
@@ -142,12 +143,13 @@ public partial class DockViewModel : ObservableObject
         var catalog = _services?.Catalog.Load();
         if (store is null || catalog is null)
         {
+            OnPropertyChanged(nameof(EmptyHintVisibility));
+            OnPropertyChanged(nameof(DividerVisibility));
             return;
         }
 
-        // 同一应用可能被固定多次（桌面快捷方式 + exe 两条记录，id 不同但 path 相同），按 path 去重
-        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
+        // 先解析每个固定项对应的目录应用（规范 Id → 路径/AUMID 兼容旧版 .lnk 路径数据）
+        var resolved = new List<(DockItemDto Dock, ScannedAppDto? App)>();
         foreach (var dockItem in store.Dock)
         {
             // 过滤无效项：空标题 / 窗口类名残留（如 "xxxWindowClass 0x..."）
@@ -157,33 +159,76 @@ public partial class DockViewModel : ObservableObject
                 continue;
             }
 
-            var app = catalog.Apps.FirstOrDefault(a =>
-                string.Equals(a.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
-            var iconSource = app?.IconKey ?? dockItem.Path;
+            resolved.Add((dockItem, MatchCatalogApp(catalog, dockItem)));
+        }
 
-            // 去重键：优先用 path（同一快捷方式/程序路径），缺失时退回 id
-            var dedupeKey = (dockItem.Path
-                              ?? app?.Path
-                              ?? dockItem.Id).Trim();
-            if (!seenPaths.Add(dedupeKey))
+        // 匹配到目录的应用按规范 Id 去重（匹配项优先）；未匹配的旧项按路径/Id 去重，
+        // 路径若已被某个匹配项认领则视为重复（迁移前遗留的重复快捷方式固定项）。
+        var matchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, app) in resolved)
+        {
+            if (app is null)
             {
                 continue;
             }
+            if (!string.IsNullOrWhiteSpace(app.Id))
+            {
+                matchedKeys.Add(app.Id.Trim());
+            }
+            if (!string.IsNullOrWhiteSpace(app.Path))
+            {
+                matchedKeys.Add(app.Path.Trim());
+            }
+        }
+
+        var seenAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (dockItem, app) in resolved)
+        {
+            if (app is not null)
+            {
+                if (!seenAppIds.Add(app.Id))
+                {
+                    continue;
+                }
+                if (!string.IsNullOrWhiteSpace(app.Path) && !seenPaths.Add(app.Path.Trim()))
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                var rawKey = (!string.IsNullOrWhiteSpace(dockItem.Path) ? dockItem.Path : dockItem.Id).Trim();
+                if (rawKey.Length == 0 || matchedKeys.Contains(rawKey) || !seenPaths.Add(rawKey))
+                {
+                    continue;
+                }
+            }
+
+            // 匹配到目录时优先用目录里的规范路径 / 图标 token；未匹配时退回固定项自身保存的信息
+            var iconSource = app is not null
+                ? (!string.IsNullOrEmpty(app.IconKey)
+                    ? app.IconKey
+                    : !string.IsNullOrEmpty(app.Path) ? app.Path : dockItem.Path)
+                : dockItem.Path;
+            var aumid = app is not null && !string.IsNullOrEmpty(app.Aumid) ? app.Aumid : dockItem.Aumid;
+            var path = app is not null && !string.IsNullOrEmpty(app.Path) ? app.Path : dockItem.Path;
 
             var entry = new AppEntry
             {
-                Id = dockItem.Id,
-                Aumid = dockItem.Aumid ?? app?.Aumid,
+                Id = app is not null && !string.IsNullOrEmpty(app.Id) ? app.Id : dockItem.Id,
+                Aumid = aumid,
                 Kind = app is not null && Enum.TryParse<AppEntryKind>(app.Kind, out var k)
                     ? k : AppEntryKind.Win32,
-                Path = dockItem.Path ?? app?.Path,
+                Path = path,
                 Arguments = app?.Arguments,
                 WorkingDirectory = app?.WorkingDirectory,
                 DisplayName = dockItem.Title,
                 OriginalName = dockItem.Title,
                 IconSourcePath = iconSource,
                 IconPath = _services?.Icons.GetCachedPath(iconSource),
-                IconGlyph = app?.Aumid is not null ? "\uE7F0" : "\uE7C5",
+                IconGlyph = !string.IsNullOrEmpty(aumid) ? "\uE7F0" : "\uE7C5",
                 TileSize = IconSize,
                 TileMargin = new Microsoft.UI.Xaml.Thickness(ItemSpacing / 2.0, 0, ItemSpacing / 2.0, 0)
             };
@@ -198,6 +243,46 @@ public partial class DockViewModel : ObservableObject
 
         OnPropertyChanged(nameof(EmptyHintVisibility));
         OnPropertyChanged(nameof(DividerVisibility));
+    }
+
+    /// <summary>把一个 Dock 固定项匹配到目录里的规范应用（规范 Id → AUMID → Path → 旧 Id 兜底）。</summary>
+    private static ScannedAppDto? MatchCatalogApp(CatalogFile catalog, DockItemDto dockItem)
+    {
+        var apps = catalog.Apps;
+
+        var match = apps.FirstOrDefault(a =>
+            string.Equals(a.Id, dockItem.Id, StringComparison.OrdinalIgnoreCase));
+        if (match is not null)
+        {
+            return match;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dockItem.Aumid))
+        {
+            var aumid = dockItem.Aumid.Trim();
+            match = apps.FirstOrDefault(a =>
+                string.Equals(a.Aumid, aumid, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(dockItem.Path))
+        {
+            var path = dockItem.Path.Trim();
+            match = apps.FirstOrDefault(a =>
+                (!string.IsNullOrEmpty(a.Path) && string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(a.Id, path, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        // 旧版 Dock.Id 可能直接是 exe 路径或 AUMID
+        return apps.FirstOrDefault(a =>
+            string.Equals(a.Aumid, dockItem.Id, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task LoadIconAsync(AppEntry entry, string source)

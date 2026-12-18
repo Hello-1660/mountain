@@ -37,8 +37,8 @@ public partial class MainViewModel : ObservableObject
         var services = App.Services;
         _themeService = services?.Theme ?? new ThemeService();
 
-        var groups = LoadGroups(services);
-        foreach (var g in groups)
+        // 先建立分组与导航（默认选中“全部应用”），再加载目录与别名
+        foreach (var g in LoadGroups(services))
         {
             Groups.Add(g);
         }
@@ -46,9 +46,9 @@ public partial class MainViewModel : ObservableObject
         BuildNavItems();
         SelectedNavId = BuiltInGroups.All;
 
-        ReloadFromCatalog();
+        ReloadFromCatalog(reloadGroups: false);
 
-        // 扫描完成后刷新数据（首次扫描/目录变化）
+        // 扫描完成后刷新数据（首次扫描/目录变化/存储迁移）
         App.CatalogChanged += OnCatalogChanged;
 
         // 设置项：是否双击启动（存储变化时同步）
@@ -64,13 +64,21 @@ public partial class MainViewModel : ObservableObject
         LaunchOnDoubleClick = App.Services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true;
     }
 
-    /// <summary>从目录重建应用列表并刷新视图，然后异步加载图标。</summary>
-    private void ReloadFromCatalog()
+    /// <summary>
+    /// 从目录重建应用列表并刷新视图：套用 store 别名、同步已缓存图标、刷新当前分组并异步加载图标。
+    /// <paramref name="reloadGroups"/> 为 true 时同时从 store 重载分组/导航（目录刷新、迁移、恢复后调用）。
+    /// </summary>
+    private void ReloadFromCatalog(bool reloadGroups)
     {
         var services = App.Services;
         var catalog = services?.Catalog.Load();
-        _allEntries = catalog is not null && catalog.Apps.Count > 0
-            ? catalog.Apps.Select(ToAppEntry).ToList()
+        var aliases = LoadAliases(services?.Store.LoadStore());
+
+        // 有真实目录数据就使用它：即使 Apps 为空（全部应用都被移除）也不能回退到示例数据，
+        // 否则“全部移除”后会重新冒出示例应用。仅在没有后端服务的预览场景才用 SampleData。
+        _allEntries = services is not null && catalog is not null
+            ? (catalog.Apps ?? new List<ScannedAppDto>())
+                .Select(dto => ToAppEntry(dto, aliases)).ToList()
             : SampleData.CreateEntries();
 
         // 重建 Id 索引（分组切换时快速查找）
@@ -90,6 +98,11 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
+        if (reloadGroups)
+        {
+            ReloadGroupsFromStore();
+        }
+
         RefreshVisibleEntries();
 
         if (services is not null)
@@ -101,11 +114,12 @@ public partial class MainViewModel : ObservableObject
     private void OnCatalogChanged()
     {
         // 事件在 UI 线程触发（App.ScanAndNotifyAsync 经 DispatcherQueue）
-        ReloadFromCatalog();
+        // 扫描/刷新可能迁移了 store 里的 Dock/Groups/Aliases：条目、分组、导航、别名必须一起重载
+        ReloadFromCatalog(reloadGroups: true);
     }
 
     /// <summary>外部修改 catalog（如从“已移除的应用”恢复条目）后刷新视图。</summary>
-    public void RefreshFromCatalog() => ReloadFromCatalog();
+    public void RefreshFromCatalog() => ReloadFromCatalog(reloadGroups: true);
 
     /// <summary>
     /// 为有提取来源的应用生成图标缓存，生成后回填 IconPath 触发 UI 刷新。
@@ -138,11 +152,31 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>从持久化 DTO 转换为 UI 实体。</summary>
-    private static AppEntry ToAppEntry(ScannedAppDto dto)
+    /// <summary>读取 store 别名表（键为小写 Id）；大小写不敏感以兼容旧数据里的混合大小写键。</summary>
+    private static Dictionary<string, string> LoadAliases(StoreFile? store)
+    {
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (store is null)
+        {
+            return aliases;
+        }
+
+        foreach (var (key, value) in store.Aliases)
+        {
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+            aliases[key.Trim()] = value.Trim();
+        }
+        return aliases;
+    }
+
+    /// <summary>从持久化 DTO 转换为 UI 实体，并套用 store 里持久化的用户别名。</summary>
+    private static AppEntry ToAppEntry(ScannedAppDto dto, IReadOnlyDictionary<string, string> aliases)
     {
         var kind = Enum.TryParse<AppEntryKind>(dto.Kind, out var k) ? k : AppEntryKind.Win32;
-        return new AppEntry
+        var entry = new AppEntry
         {
             Id = dto.Id,
             Aumid = dto.Aumid,
@@ -158,26 +192,71 @@ public partial class MainViewModel : ObservableObject
             IsManual = dto.Manual,
             IsValid = dto.Valid
         };
+
+        // 别名键为小写 Id（字典大小写不敏感）；没有别名时保留扫描名/用户已设置的状态
+        if (!string.IsNullOrEmpty(dto.Id) && aliases.TryGetValue(dto.Id, out var alias))
+        {
+            entry.Alias = alias;
+            entry.DisplayName = alias;
+        }
+
+        return entry;
     }
 
-    /// <summary>读取用户分组：有持久化用之，否则示例分组。</summary>
+    /// <summary>读取用户分组：有 store 就按 store（无自定义分组即空），无后端服务时才回退示例分组。</summary>
     private static List<AppGroup> LoadGroups(AppServices? services)
     {
         var store = services?.Store.LoadStore();
-        if (store is not null && store.Groups.Count > 0)
+        if (store is null)
         {
-            return store.Groups.Select(g => new AppGroup
-            {
-                Id = g.Id,
-                Name = g.Name,
-                IconGlyph = g.Icon,
-                IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
-                EntryIds = g.Paths.ToList()
-            }).ToList();
+            return SampleData.CreateGroups();
         }
 
-        return SampleData.CreateGroups();
+        return store.Groups.Select(g => new AppGroup
+        {
+            Id = g.Id,
+            Name = g.Name,
+            IconGlyph = g.Icon,
+            IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
+            EntryIds = g.Paths.ToList()
+        }).ToList();
     }
+
+    /// <summary>
+    /// 从 store 重新加载分组并刷新导航：保留仍有效的当前选择；仅当导航结构/标题/图标确实变化时
+    /// 才通知 UI 清空重建（避免每次目录刷新导致选中项闪烁、丢失或重复导航项）。
+    /// </summary>
+    private void ReloadGroupsFromStore()
+    {
+        var oldSignature = NavSignature(NavItems);
+
+        Groups.Clear();
+        foreach (var g in LoadGroups(App.Services))
+        {
+            Groups.Add(g);
+        }
+
+        // 当前选中的自定义分组已不存在（被删除/被迁移合并）时回退“全部应用”
+        var selectionReset = false;
+        if (SelectedNavId != BuiltInGroups.All &&
+            !Groups.Any(g => !g.IsBuiltIn && string.Equals(g.Id, SelectedNavId, StringComparison.Ordinal)))
+        {
+            SelectedNavId = BuiltInGroups.All;
+            selectionReset = true;
+        }
+
+        BuildNavItems();
+
+        if (selectionReset ||
+            !string.Equals(oldSignature, NavSignature(NavItems), StringComparison.Ordinal))
+        {
+            GroupsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>导航项签名（Id + 显示名 + 图标），用于判断是否需要让 UI 重建导航。</summary>
+    private static string NavSignature(IEnumerable<NavItem> items) =>
+        string.Join("\u001f", items.Select(i => string.Concat(i.Id, "\u001e", i.Label, "\u001e", i.Glyph)));
 
     #region 导航
 
@@ -363,11 +442,52 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial AppEntry? MenuTarget { get; set; }
 
-    private bool IsPinned(AppEntry entry)
+    /// <summary>
+    /// 固定项是否对应当前应用：规范 Id、启动路径或 AUMID 任一命中即视为同一应用。
+    /// 兼容旧版 store（Dock.Id 是 .lnk 路径、与目录规范 Id 不一致）以及重复固定项。
+    /// </summary>
+    private static bool MatchesDockItem(DockItemDto dock, AppEntry entry)
+    {
+        if (string.Equals(dock.Id, entry.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // 旧数据里 Dock.Id/Path 与目录规范 Id/Path 可能互换（lnk 路径 / exe 路径），两个方向都匹配
+        if (!string.IsNullOrEmpty(dock.Id) && !string.IsNullOrEmpty(entry.Path) &&
+            string.Equals(dock.Id, entry.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(dock.Path) && !string.IsNullOrEmpty(entry.Id) &&
+            string.Equals(dock.Path, entry.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(dock.Path) && !string.IsNullOrEmpty(entry.Path) &&
+            string.Equals(dock.Path, entry.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(dock.Aumid) &&
+            (string.Equals(dock.Aumid, entry.Id, StringComparison.OrdinalIgnoreCase) ||
+             (!string.IsNullOrEmpty(entry.Aumid) &&
+              string.Equals(dock.Aumid, entry.Aumid, StringComparison.OrdinalIgnoreCase))))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>供 UI（右键菜单文案/固定状态）判断某应用是否已固定到 Dock。</summary>
+    public bool IsPinnedToDock(AppEntry entry)
     {
         var store = App.Services?.Store.LoadStore();
-        return store?.Dock.Any(d =>
-            string.Equals(d.Id, entry.Id, StringComparison.OrdinalIgnoreCase)) == true;
+        return store?.Dock.Any(d => MatchesDockItem(d, entry)) == true;
     }
 
     [RelayCommand]
@@ -379,16 +499,13 @@ public partial class MainViewModel : ObservableObject
         }
 
         var store = App.Services.Store.LoadStore();
-        // 同一应用可能以不同 id（桌面 lnk / exe）存在，按 id 或 path 任一命中都视为已固定
-        if (store.Dock.Any(d =>
-                string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrEmpty(d.Path) && !string.IsNullOrEmpty(MenuTarget.Path) &&
-                 string.Equals(d.Path, MenuTarget.Path, StringComparison.OrdinalIgnoreCase))))
+        // 同一应用可能以不同 id（桌面 lnk / exe）或旧版重复项存在：按 id/path/aumid 任一命中都视为已固定
+        if (store.Dock.Any(d => MatchesDockItem(d, MenuTarget)))
         {
             return;
         }
 
-        store.Dock.Add(new Data.DockItemDto
+        store.Dock.Add(new DockItemDto
         {
             Id = MenuTarget.Id,
             Path = MenuTarget.Path,
@@ -408,8 +525,12 @@ public partial class MainViewModel : ObservableObject
         }
 
         var store = App.Services.Store.LoadStore();
-        store.Dock.RemoveAll(d => string.Equals(d.Id, MenuTarget.Id, StringComparison.OrdinalIgnoreCase));
-        App.Services.Store.SaveStore(store);
+        // 迁移前的旧数据可能同时存在 id 命中与 path 命中的重复固定项，全部移除
+        var removed = store.Dock.RemoveAll(d => MatchesDockItem(d, MenuTarget));
+        if (removed > 0)
+        {
+            App.Services.Store.SaveStore(store);
+        }
         RefreshVisibleEntries();
     }
 
@@ -422,7 +543,9 @@ public partial class MainViewModel : ObservableObject
         }
 
         App.Services.Catalog.Remove(MenuTarget.Id);
-        ReloadFromCatalog();
+        // 通知其它界面（Dock/打开中的“已移除的应用”对话框等）目录已变化，再立即刷新启动台
+        App.NotifyCatalogChanged();
+        ReloadFromCatalog(reloadGroups: false);
     }
 
     /// <summary>打开别名编辑由 UI 层弹窗处理，这里仅提供设置入口。</summary>
@@ -439,22 +562,27 @@ public partial class MainViewModel : ObservableObject
 
     public void SetAlias(AppEntry entry, string alias)
     {
-        entry.Alias = string.IsNullOrWhiteSpace(alias) ? null : alias.Trim();
-        entry.DisplayName = string.IsNullOrWhiteSpace(alias)
-            ? entry.OriginalName
-            : alias.Trim();
+        var normalized = string.IsNullOrWhiteSpace(alias) ? null : alias.Trim();
+        entry.Alias = normalized;
+        entry.DisplayName = normalized ?? entry.OriginalName;
 
         var services = App.Services;
         if (services is not null)
         {
             var store = services.Store.LoadStore();
-            if (string.IsNullOrWhiteSpace(alias))
+            var key = entry.Id.Trim().ToLowerInvariant();
+
+            // 清掉同一 Id 的大小写变体旧键，统一以小写 Id 重新写入，避免 reload 后出现两个别名
+            foreach (var existingKey in store.Aliases.Keys
+                         .Where(k => string.Equals(k.Trim(), key, StringComparison.OrdinalIgnoreCase))
+                         .ToList())
             {
-                store.Aliases.Remove(entry.Id.ToLowerInvariant());
+                store.Aliases.Remove(existingKey);
             }
-            else
+
+            if (normalized is not null)
             {
-                store.Aliases[entry.Id.ToLowerInvariant()] = alias.Trim();
+                store.Aliases[key] = normalized;
             }
             services.Store.SaveStore(store);
         }
@@ -571,23 +699,15 @@ public partial class MainViewModel : ObservableObject
     /// <summary>从 store 重新同步内存分组（含内置分组的条目）。</summary>
     private void SyncGroupsFromStore()
     {
-        var store = App.Services?.Store.LoadStore();
-        if (store is null)
+        if (App.Services is null)
         {
             return;
         }
 
         Groups.Clear();
-        foreach (var g in store.Groups)
+        foreach (var g in LoadGroups(App.Services))
         {
-            Groups.Add(new AppGroup
-            {
-                Id = g.Id,
-                Name = g.Name,
-                IconGlyph = g.Icon,
-                IsBuiltIn = g.Id.StartsWith("mountain-", StringComparison.Ordinal),
-                EntryIds = g.Paths.ToList()
-            });
+            Groups.Add(g);
         }
     }
 

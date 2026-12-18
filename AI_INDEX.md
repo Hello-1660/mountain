@@ -17,7 +17,7 @@ Mountain 是 Windows 11 桌面启动台：一个常驻桌面底层、不遮挡�
 | 托盘 | `H.NotifyIcon.WinUI` 2.4.1，`TaskbarIcon` 放在 `DockWindow.xaml` 里 |
 | DPI | 当前机器 150% 缩放；**AppWindow.Resize/Move/Position 与 DisplayArea.WorkArea 用物理像素，XAML DIP 要乘 `GetDpiForWindow/96`** |
 | 数据目录 | `Windows.Storage.ApplicationData.Current.LocalFolder.Path`（MSIX LocalState），不要用 `Environment.GetFolderPath`（会被重定向） |
-| 测试 | 仓库里没有单元测试；验证靠 `dotnet run` + `winapp ui` / 截屏 |
+| 测试 | 源码中无持久化单元测试；本次修复用 `.workbuddy/verify/Run-Verification.ps1`（独立 harness，不入库）+ `winapp ui` 实测 |
 
 ## 3. 目录地图
 
@@ -49,29 +49,35 @@ mountain/
 
 1. `App.xaml.cs` — 启动流程、窗口管理、全局事件、主题分发。
 2. `Services/AppServices.cs` — 服务容器，看有哪些后端能力。
-3. `Services/CatalogService.cs` — 应用源扫描、去重、移除/恢复。
-4. `MainPage.xaml.cs` + `ViewModels/MainViewModel.cs` — 启动台主交互。
+3. `Services/CatalogService.cs` + `CatalogIdentity.cs` + `CatalogReferenceMigrator.cs` — 应用源扫描、身份去重、黑名单/恢复、旧引用迁移。
+4. `MainPage.xaml.cs` + `ViewModels/MainViewModel.cs` — 启动台主交互、已移除应用弹窗。
 5. `DockWindow.xaml.cs` + `ViewModels/DockViewModel.cs` — Dock 常驻、拖拽/置底、磁贴。
 6. `Services/StoreService.cs` + `Data/PersistedModels.cs` — 持久化 schema 与读写。
-7. `Services/IconService.cs` + `Interop/ShellLink.cs` — 图标提取与缓存。
-8. `App.xaml`/`DockWindow.xaml` 的资源字典 — 主题、hover、字体。
-9. `Package.appxmanifest` / `Mountain.csproj` / `AGENTS.md` — 打包与工具链。
+7. `Services/IconService.cs` + `IconSourceSpec.cs` + `Interop/ShellLink.cs` — 图标来源/索引/缓存与快捷方式解析。
+8. `Services/CatalogCachePolicy.cs` + `App.xaml.cs` / `AppServices.cs` / `DirectoryWatcherService.cs` — 缓存失效、看门狗、watcher、扫描合并。
+9. `App.xaml`/`DockWindow.xaml` 的资源字典 — 主题、hover、字体。
+10. `Package.appxmanifest` / `Mountain.csproj` / `AGENTS.md` — 打包与工具链。
 
 ## 5. 关键类型速查
 
 | 文件 | 类型 | 职责 |
 |---|---|---|
-| `App.xaml.cs` | `App` | 静态 `Services` / `Window` / `Dock`；`CatalogChanged` / `StoreChanged`；`ShowLibrary` / `HideLibrary` / `ToggleLibrary` / `ExitApp`；启动台位置保存 |
+| `App.xaml.cs` | `App` | 静态 `Services` / `Window` / `Dock`；`CatalogChanged` / `StoreChanged` / `NotifyCatalogChanged()`；启动扫描、watcher、20s 看门狗；`ShowLibrary` / `HideLibrary` / `ToggleLibrary` / `ExitApp`；启动台位置保存 |
 | `Services/StoreService.cs` | `StoreService` | `store.json` / `catalog.json` / `usage.json` 原子读写；`Changed` 事件；分组 CRUD；启动记录 |
-| `Services/CatalogService.cs` | `CatalogService` | `Refresh()` 全量扫描（快捷方式 + PackageManager）；`Apps`；`Remove(id)` / `GetRemovedApps()` / `Restore(id)` / `AddManual(path)`；内部 `_gate` 锁 |
-| `Services/DirectoryWatcherService.cs` | `DirectoryWatcherService` | 监听用户/公共开始菜单、用户/公共桌面的 `*.lnk`，800ms 节流触发 `Changed` |
-| `Services/IconService.cs` | `IconService` | `EnsureIconAsync` / `GetCachedPath` / `ClearCache`；SHGetFileInfo 提图标，缓存键=路径+修改时间+尺寸 |
+| `Services/CatalogService.cs` | `CatalogService` | 候选优先的全量扫描；`Refresh()` / `IsStale(maxAge)`；`Remove(id)` / `GetRemovedApps()` / `Restore(id)` / `AddManual(path)`；黑名单/墓碑迁移与 store 引用迁移；内部 `_gate` 锁 |
+| `Services/CatalogIdentity.cs` | `CatalogIdentity` | 规范化目标路径（环境变量/引号/短名/符号链接）、AUMID 判定、去重键、图标 token+时间戳、墓碑 DTO 复制 |
+| `Services/CatalogReferenceMigrator.cs` | `CatalogReferenceIndex` / `CatalogReferenceMigrator` | 旧 exe id / `.lnk` 路径 / AUMID → 当前规范 id 索引；迁移 Dock / Groups / Aliases / AppOrder |
+| `Services/CatalogCachePolicy.cs` | `CatalogCachePolicy` | 缓存过期策略：`ScannedAt`/版本/快捷方式/exe/图标 mtime；20s 轮询、5min 最大缓存时长 |
+| `Services/DirectoryWatcherService.cs` | `DirectoryWatcherService` | 监听用户/公共开始菜单与桌面的 `*.lnk`；800ms 防抖；`Error`（缓冲溢出）也触发重扫；64KB 缓冲 |
+| `Services/IconService.cs` | `IconService` | `EnsureIconAsync` / `GetCachedPath` / `PruneUnused` / `ClearCache`；`SHDefExtractIconW` + `SHGetFileInfo`；v3 缓存键含 `path,index` 与文件 mtime/长度 |
+| `Services/IconSourceSpec.cs` | `IconSourceSpec` | 图标 token 契约 `path,index`（负索引=资源 ID）；兼容旧纯路径；解析快捷方式 `IconLocation` |
 | `Services/LaunchService.cs` | `LaunchService` | 按 Kind 走 Packaged / Win32 / ShellExecute 三条启动路径，成功后写使用记录 |
 | `Services/HotkeyService.cs` | `HotkeyService` | 后台线程 RegisterHotKey(Alt+Shift+M)，持续 PeekMessage 消息循环 |
 | `Services/DockLayoutService.cs` | `DockLayoutService` | Dock 永久置底（HWND_BOTTOM）+ 每秒重压；跳过任务栏/不抢焦点 |
 | `Services/ThemeService.cs` | `ThemeService` | 广播 `ElementTheme`；运行期**不改** `Application.RequestedTheme`（WinUI 3 会挂起） |
-| `ViewModels/MainViewModel.cs` | `MainViewModel` | 应用列表、搜索/分组过滤、别名、固定 Dock、移除/恢复启动台应用、主题命令 |
-| `ViewModels/DockViewModel.cs` | `DockViewModel` | 固定项列表、图标大小/间距、外观持久化、启动/打开启动台事件 |
+| `Services/AppServices.cs` | `AppServices` | 容器；`ScanAsync()` 合并扫描（不重叠，期间请求追加一次）；图标缓存清理 |
+| `ViewModels/MainViewModel.cs` | `MainViewModel` | 应用列表、搜索/分组过滤、持久化别名、固定 Dock、移除/恢复启动台应用、目录变化时重载分组/导航、主题命令 |
+| `ViewModels/DockViewModel.cs` | `DockViewModel` | 固定项列表（按规范 Id/AUMID/Path 匹配目录并去重）、图标大小/间距、外观持久化、启动/打开启动台事件 |
 | `Controls/AppIconView.xaml.cs` | `AppIconView` | 真图标/字形回退/失效角标；`DockStyle` 决定 Dock 磁贴样式 |
 | `SettingsDialog.cs` | `SettingsDialog` | 启动方式、Dock 图标大小/间距、开机自启开关 |
 
@@ -85,20 +91,42 @@ App.OnLaunched
   ├─ MainWindow 创建并立即 Hide（启动只显示 Dock）
   ├─ Dock = new DockWindow() → ShowDock()（永久置底）
   ├─ HotkeyService.Start()（Alt+Shift+M）
-  └─ ScanAndNotifyAsync() → CatalogService.Refresh() → SaveCatalog → CatalogChanged → MainViewModel/DockViewModel 重载
+  ├─ ScanAndNotifyAsync() → AppServices.ScanAsync()（合并/排队）→ CatalogService.Refresh()
+  │     → 迁移旧 store 引用 → SaveStore → SaveCatalog(v3) → PruneIconCache → CatalogChanged
+  ├─ Services.Watcher.Changed → ScanAndNotifyAsync()
+  └─ 20s 看门狗：Catalog.IsStale(MaxCacheAge) 为真时 ScanAndNotifyAsync()
 ```
 
 用户点 Dock 启动台按钮 / 托盘 / 热键 → `ShowLibrary()`：首次显示时恢复 `launcherX/Y`，显示并激活。
 
 ### 6.2 应用源（catalog）如何更新（重要）
 
-- **全量重建，不是增量**：`CatalogService.Refresh()` 每次扫描桌面 + 开始菜单（用户/公共）+ `.lnk` + `PackageManager` 商店应用，保留 `Manual` 项，去重过滤后写回 `catalog.json`，并触发 `CatalogChanged`。
-- **触发时机**：应用启动；`DirectoryWatcherService` 检测到 `*.lnk` 新建/删除/重命名/修改（用户/公共开始菜单 + 用户/公共桌面，800ms 节流）；调用 `Catalog.Refresh()` 的其他显式操作。
-- **去重**：按 AUMID；否则按**目标 exe**（`IconKey` 或 `Id`）规范化小写，而不是按 `.lnk` 路径——多个快捷方式指向同一 exe 只保留一条（优先级：桌面 > 开始菜单 > PackageManager > 手动添加）。
-- **应用换了位置**：旧 `.lnk` 目标失效会被跳过；新位置的 `.lnk` 被监听捕获后下一次全量扫描加入。没有 `.lnk` 变动的 exe 移动不会自动感知。
-- **新增/删除应用**：对应的 `.lnk` 增删改触发监听 → 全量重建；商店应用的安装/卸载没有独立监听，通常在下次扫描时更新。
-- **图标更新**：`IconService` 缓存键 = `SHA256(sourcePath|LastWriteTimeUtc|size|v2)[..16]`。exe 被更新（修改时间变化）后 `GetCachedPath` 返回 null → `LoadIconsAsync` 重新提取 PNG；旧 PNG 不会自动删除（`ClearCache()` 手动清）。图标来源优先解析 `.lnk` 的真实目标 exe，避免快捷方式小箭头。
-- **移除/恢复**：`Remove(id)` 把条目移到 `catalog.removedApps` 并把 id 加入 `catalog.removed` 黑名单；`Refresh()` 会过滤黑名单；MainPage 侧栏「已移除的应用」可查看并 `Restore(id)` 恢复（清黑名单、重新校验路径有效性、放回 Apps）。
+- **全量重建 + 合并调度**：`AppServices.ScanAsync()` 保证同一时刻最多一次 `CatalogService.Refresh()`；扫描期间到达的任意多个 watcher/看门狗/启动请求只追加一次后续扫描。`Refresh()` 每次扫描桌面/公共桌面 + 用户/公共开始菜单的 `*.lnk` + `PackageManager` 商店应用 + 保留的 Manual 项；**先去重全部候选，再按黑名单过滤，最后整体替换 `catalog.json`（`version=3`）**。
+- **触发时机**：
+  1. 应用启动 → 始终全量刷新一次；
+  2. `DirectoryWatcherService` 检测到四个目录内 `*.lnk` 的 Created/Deleted/Renamed/LastWrite（800ms 防抖）→ 全量刷新；watcher 缓冲溢出/内部 Error 也调度一次刷新；64KB 缓冲降低漏事件；
+  3. App 的 20s 看门狗调用 `Catalog.IsStale(MaxCacheAge=5min)`：逐项校验快捷方式、目标 exe、有效图标文件的存在性和 mtime（以及目录年龄）；过期才触发合并刷新；
+  4. 显式操作：`Remove` / `Restore` / `AddManual` 保存目录，UI 通过 `App.NotifyCatalogChanged()` 刷新其它界面。
+- **去重规则（`CatalogIdentity.DedupeKey`）**：AUMID 优先；否则按**规范化目标 exe 全路径**（展开环境变量、去引号、`Path.GetFullPath`、`GetFinalPathNameByHandle` 解析符号链接/8.3 短名、`GetLongPathName` 兜底、小写不变文化）——**不是按 `.lnk` 路径，也不是按 IconKey token**（token 可包含自定义 `.ico` 路径与索引）。没有目标时才退回 名称+发布者。来源优先级：桌面（用户/公共）> 开始菜单（用户/公共）> AppsFolder > PackageManager > 手动添加。AUMID 目标的快捷方式（如 `ChatGPT.lnk`）作为 `Kind=Packaged, Path=.lnk, Aumid=...` 候选参与去重，能胜过 PackageManager 行并继承 `.lnk` 的显示名/图标/路径映射。
+- **旧引用迁移（`CatalogReferenceMigrator`）**：去重后的规范 Id 与旧版 store 的 `.lnk` 路径 Id 不同，因此每次刷新用「本次全部候选（含落选快捷方式、AUMID 快捷方式）+ 上一份 catalog」建索引，把 `store.json` 的 Dock（迁移并去重）、Groups（保留无法解析的旧项）、Aliases（小写规范 Id 键）和 AppOrder 重映射；只在确有变化时保存 store，所以第二次 Refresh 不重写 store。`MainViewModel` 在 `CatalogChanged` 时同时重载条目、分组、导航与别名。
+- **应用换了位置 / 新增删除**：
+  - 新增/删除/重命名/修改 `.lnk`：watcher 800ms 内全量重建（旧目标失效被跳过，新目标加入）。
+  - 修改原 `.lnk` 指向新 exe（快捷方式路径不变）：索引按快捷方式路径把旧目录 Id 映射到新 Id，store 的 Dock/分组/别名随之迁移。
+  - 只移动/删除 exe 而未改快捷方式：20s 看门狗发现 `TargetStamp` 对应的目标缺失/mtime 变化 → 触发全量刷新，旧条目被移除；新位置若有新/改好的 `.lnk` 则加入。**若既不改快捷方式也不新建快捷方式，只移动 exe 是无法自动猜出新位置的**（旧项会在校验后从应用源移除，重新建快捷方式或手动添加即可恢复）。
+  - 新增/删除/更新图标文件：见下条；图标 mtime/路径/索引变化会令目录过期并触发刷新。
+  - 商店应用安装/卸载：无独立 PackageManager 事件；由 5 分钟最大缓存年龄的周期全量刷新兜底（或其它 `.lnk` 变化提前触发）。
+- **图标缓存（v3）**：
+  - `ShellLinkFactory` 用 `WScript.Shell` 读取目标/参数/工作目录/**IconLocation**（速度约 200ms/211 个链接）；AUMID 快捷方式回退 `Shell.Application` 的 `TargetParsingPath`。
+  - catalog 的 `IconKey` 是 `IconSourceSpec` token：`有效图标路径,index`（自定义 `.ico`/dll 优先，否则目标 exe；负 index 是资源 ID，如 `imageres.dll,-114`）；旧数据纯路径按 index=0。`iconStamp` 记录有效图标文件 mtime。
+  - `IconService` 的缓存键 v3 = `SHA256(v3|来源路径|索引|尺寸|mtimeTicks|文件长度|（.lnk 还含 lnk mtime/长度、解析目标路径+mtime+长度、有效图标路径+索引+mtime+长度）)[..16].png`；`GetCachedPath` 与 `EnsureIcon` 共用 `BuildRequest`，必定一致。
+  - 提取：显式索引/自定义图标优先 `SHDefExtractIconW`，失败回退 `SHGetFileInfo`（不加 `SHGFI_ADDOVERLAYS`，无箭头）；`.lnk` 作为来源时会解析有效图标，目标 exe 更新也会换键。
+  - 更新流程：exe / `.ico` 被原地更新（mtime 或长度变化）或快捷方式 IconLocation 变化 → 目录过期/全量刷新 → UI 重载时 `GetCachedPath` 新键未命中 → `LoadIconsAsync` 生成新 PNG → 新缓存键生效；旧 PNG 由 `PruneUnused` 在刷新后清理。若文件内容变了但 mtime 与长度都不变，无法用该签名察觉（可删 `icons` 或调用 `ClearCache`）。
+  - 缓存 PNG 被手动删除/损坏时，`GetCachedPath` 返回 null，`LoadIconsAsync` 会按当前键重新提取并生成；**文件内容变化但 mtime 与长度均不变是已知盲区**。
+- **移除/恢复**：
+  - `Remove(id)`：从 Apps 移除，把条目详情（名称/Path/TargetPath/IconKey/token/时间戳）存入 `removedApps` 墓碑，并把规范 Id 加入 `removed` 黑名单。
+  - `RefreshCore` 先扫描全部候选，再把旧 `removed`（exe id / 旧 `.lnk` 路径 / AUMID）和旧 `removedApps` 按候选刷新为规范详情（旧版只有 id 的黑名单也会补出友好名称与真实路径），最后才按黑名单过滤；未匹配候选的旧 id 保留文件名友好名/占位并继续生效。
+  - `Restore(id)`：在 `_gate` 内扫描候选 → 清除指向同一应用的所有黑名单别名/墓碑 → 复用候选重新 `RefreshCore` → 确认应用确实回到 Apps 才返回 `true`；未安装/快捷方式失效时回滚黑名单与墓碑并返回 `false`。支持旧版只有 id 的黑名单、已移除的手动项。
+  - UI：侧栏「已移除的应用」弹出 ContentDialog，显示友好名称/路径；点击「重新添加」在后台 `Task.Run(() => Catalog.Restore(id))`，忙碌期间仅该行显示“正在重新添加…”并禁用全部按钮，行内显示成功/失败状态，成功后 `App.NotifyCatalogChanged()` + 启动台/导航即时重载，失败保留行；弹窗打开期间订阅 `CatalogChanged` 实时重建。移除/恢复均会同步 Dock 等界面。
 
 ### 6.3 设置与窗口位置
 
@@ -115,7 +143,10 @@ App.OnLaunched
 - **Dock 置底**：`HWND_BOTTOM`，所以会被应用窗口盖住，这是预期；靠热键/托盘唤起启动台。
 - **WinUI 事件顺序**：松手时先来一个 `IsLeftButtonPressed=false` 的 `PointerMoved`，不能在该分支清拖拽状态，否则 `SavePosition()` 不执行。
 - **主题**：运行期修改 `Application.Current.RequestedTheme` 会挂起；只给窗口根元素设 `ElementTheme`，笔刷放在 `ThemeDictionaries`。
-- **图标**：`IconService` 用 Win32 `SHGetFileInfo`（MSIX 下 WinRT StorageFile 访问 Program Files 会被拒）；`GetCachedPath` 与 `EnsureIcon` 的键规则必须一致。
+- **图标**：`IconService` 用 Win32 `SHDefExtractIconW` + `SHGetFileInfo`（MSIX 下 WinRT StorageFile 访问 Program Files 会被拒）；`GetCachedPath` 与 `EnsureIcon` 必须共用 `BuildRequest`，任何一侧单独改键规则都会导致“缓存永远不命中/串图”。自定义图标与负索引已纳入 token；`IconKey` 不再等同于 exe 路径，去重必须用 `TargetPath`。
+- **目录版本**：`CatalogFile.CurrentVersion = 3` 且 `Refresh` 必须写 `Version=3`；`CatalogCachePolicy.IsStale` 对 `Version<3` 一律判过期（用于旧缓存一次性升级重扫），漏写会造成每 20s 全量扫描循环。
+- **缓存失效边界**：`CatalogCachePolicy.IsPackaged` 只跳过 `Path` 为空的纯商店应用；AUMID 快捷方式（Kind=Packaged + Path=.lnk）仍需校验 Path/图标 mtime。`stamp==0` 表示扫描时已知缺失（如失效手动项），不能再触发“缺失→过期”，否则看门狗死循环。
+- **store 迁移时序**：`RefreshCore` 在 `SaveCatalog` 之前完成 `CatalogReferenceMigrator` 并只在变化时保存 store；`CatalogChanged` 到达 UI 时，MainViewModel 必须同时重载 entries + Groups/Nav + aliases（只重载 entries 会表现为分组少项/别名消失）。
 - **托盘**：`ToggleMenuFlyoutItem` 状态在 `TrayMenu_Opening` 里异步查 StartupTask；托盘菜单的 Popup 不在主窗口树里，注意自动化时 `-w` 选对窗口。
 - **UI 自动化**：`winapp ui click/invoke --right` 前需要 `winapp ui focus -w <hwnd>`；截图优先 `winapp ui screenshot -w <hwnd> --focus`。
 
@@ -124,7 +155,7 @@ App.OnLaunched
 | 要做什么 | 去哪里改 |
 |---|---|
 | 加一个设置项 | `Data/PersistedModels.cs` 的 `UiSettingsDto` + `SettingsDialog.cs` 加控件 + 保存时写 store |
-| 加一个应用数据源 | `CatalogService.Refresh()` 里加扫描来源，并在 `DeduplicateAndFilter` 里定义去重键；必要时扩展 `DirectoryWatcherService` 监听目录 |
+| 加一个应用数据源 | `CatalogService.Scan*` 里加扫描来源，并在 `CatalogIdentity.DedupeKey` 里定义身份；必要时扩展 `DirectoryWatcherService` 监听目录、`CatalogCachePolicy` 校验文件 |
 | 改启动台列表/搜索 | `ViewModels/MainViewModel.cs` 的 `ReloadFromCatalog` / `RefreshVisibleEntries`；`MainPage.xaml` 的 GridView |
 | 改 Dock 外观/磁贴 | `DockWindow.xaml` 的 `Grid.Resources`（主题字典、`DockTileButtonStyle`）+ `DockWindow.xaml.cs` 的 `ApplyDockSize` |
 | 改托盘菜单 | `DockWindow.xaml` 的 `TaskbarIcon.ContextFlyout` + `DockWindow.xaml.cs` 的 `Tray*` 处理器 |
@@ -156,8 +187,10 @@ winapp package src/Mountain/Mountain.csproj -c Release --arch x64 \
 
 ## 10. 已知边界 / 待办
 
-- 商店应用（PackageManager）没有独立监听，安装/卸载通常下次扫描才更新。
-- exe 本体被替换但 `.lnk` 没变时，图标在新缓存键下重取，但列表刷新仍依赖下一次扫描/重启。
-- 旧图标 PNG 不自动清理，需要 `IconService.ClearCache()`。
+- 商店应用（PackageManager）没有独立安装/卸载监听；`Watchdog` 最长 5 分钟的周期全量刷新兜底，快捷方式变更仍约 800ms 生效。
+- 只移动 exe、既不修改旧 `.lnk` 也不新建 `.lnk` 时无法自动发现新位置：旧项会因目标缺失在看门狗校验后被移除，需要重新建快捷方式或手动添加。
+- 文件内容变更但 mtime 与长度均未变化时，mtime/长度签名无法察觉；可在图标缓存损坏/强制换图时调用 `IconService.ClearCache()`（暂未暴露 UI 按钮）。
+- 图标缓存 v3 仅生成 48px；`PruneUnused` 按 48px 计算活跃键（未来新增其它尺寸需同时扩展）。
+- 商店应用图标：无 `.lnk` 的纯 PackageManager 行目前走字形回退；有 AUMID 快捷方式的商店应用（如 ChatGPT）使用 `.lnk` 的 Shell 图标。
 - 正式发布签名（SignPath / CA 证书）尚未接入，当前只有自签名开发证书。
 - `ViewModels/MainPageViewModel.cs` 是未使用的遗留文件。

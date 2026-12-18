@@ -34,7 +34,10 @@ public partial class App : Application
     public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
-    private static bool _exiting;
+    private static volatile bool _exiting;
+    private static Timer? _watchdogTimer;
+    private static int _watchdogBusy;
+    private static int _catalogNotifyQueued;
 
     // 启动台位置持久化
     private static bool _launcherRestored;
@@ -93,20 +96,144 @@ public partial class App : Application
 
         // 首次异步扫描应用目录（缓存为空时）；并监听开始菜单变化
         _ = ScanAndNotifyAsync();
-        Services.Watcher.Changed += () => _ = ScanAndNotifyAsync();
+        Services.Watcher.Changed += OnWatcherChanged;
         Services.StartWatching();
+
+        // 周期看门狗（~20s，线程池回调）：后台校验目录缓存是否过期（目标 exe 被移动/删除、
+        // exe/ico 原地更新、商店应用安装/卸载、watcher 漏事件等），过期才触发合并重扫。
+        // 最长 MaxCacheAge（5 分钟）兜底；lnk 增删改仍由 watcher 走到 ~800ms 内的重扫。
+        _watchdogTimer?.Dispose();
+        _watchdogTimer = new Timer(
+            OnWatchdogTick,
+            null,
+            CatalogCachePolicy.PollInterval,
+            CatalogCachePolicy.PollInterval);
     }
 
+    private static void OnWatcherChanged()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _ = ScanAndNotifyAsync();
+    }
+
+    /// <summary>
+    /// 目录扫描统一入口（启动 / watcher / 看门狗 / 手动刷新共用）。AppServices.ScanAsync 负责
+    /// 合并请求（同一时刻最多一个扫描在跑；扫描期间到达的请求追加一次后续扫描）。
+    /// 扫描成功后清理不再引用的旧图标缓存，再通知 UI 重读目录；任何异常都不允许掀翻调用线程。
+    /// </summary>
     private static async Task ScanAndNotifyAsync()
     {
         try
         {
-            await Services.ScanAsync();
-            DispatcherQueue?.TryEnqueue(() => CatalogChanged?.Invoke());
+            if (_exiting)
+            {
+                return;
+            }
+
+            var catalog = await Services.ScanAsync();
+            if (catalog is null || _exiting)
+            {
+                return;
+            }
+
+            Services.PruneIconCache(catalog);
+            NotifyCatalogChanged();
         }
         catch
         {
-            // 扫描失败不影响应用运行
+            // 扫描失败不影响应用运行；下一轮 watcher/看门狗会再试
+        }
+    }
+
+    /// <summary>看门狗回调（线程池线程）：只读校验缓存；过期才触发一次合并扫描，异常绝不外抛。</summary>
+    private static void OnWatchdogTick(object? state)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        // 上一轮校验/触发尚未结束时跳过本次，避免回调堆积。
+        if (Interlocked.Exchange(ref _watchdogBusy, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_exiting)
+            {
+                return;
+            }
+
+            if (Services.Catalog.IsStale(CatalogCachePolicy.MaxCacheAge) && !_exiting)
+            {
+                _ = ScanAndNotifyAsync();
+            }
+        }
+        catch
+        {
+            // 看门狗异常不能逃逸到线程池；下个周期再试。
+        }
+        finally
+        {
+            Volatile.Write(ref _watchdogBusy, 0);
+        }
+    }
+
+    /// <summary>
+    /// 通知所有界面目录已变化（在 UI 线程触发 <see cref="CatalogChanged"/>）。
+    /// 连续多次调用会合并为一次（入队后到回调执行前不重复入队）；目录重读以最新持久化状态为准。
+    /// 供扫描完成，以及 UI 层（如“已移除的应用”重新添加成功）主动刷新其它界面使用。
+    /// </summary>
+    public static void NotifyCatalogChanged()
+    {
+        var dispatcher = DispatcherQueue;
+        if (dispatcher is null)
+        {
+            try
+            {
+                CatalogChanged?.Invoke();
+            }
+            catch
+            {
+                // 单个订阅方异常不影响其它
+            }
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _catalogNotifyQueued, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var enqueued = dispatcher.TryEnqueue(() =>
+            {
+                Interlocked.Exchange(ref _catalogNotifyQueued, 0);
+                try
+                {
+                    CatalogChanged?.Invoke();
+                }
+                catch
+                {
+                    // 单个订阅方异常不影响其它刷新
+                }
+            });
+
+            if (!enqueued)
+            {
+                Interlocked.Exchange(ref _catalogNotifyQueued, 0);
+            }
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _catalogNotifyQueued, 0);
         }
     }
 
@@ -272,6 +399,26 @@ public partial class App : Application
     {
         _exiting = true; // 允许真正关闭窗口，不再拦截为隐藏
         SaveLauncherPositionNow();
+
+        // 停止看门狗与 watcher，退出过程中不再触发扫描/刷新。
+        try
+        {
+            _watchdogTimer?.Dispose();
+            _watchdogTimer = null;
+        }
+        catch
+        {
+            // 忽略
+        }
+        try
+        {
+            Services?.Watcher.Dispose();
+        }
+        catch
+        {
+            // 忽略
+        }
+
         _instance?._hotkeyService?.Dispose();
         Application.Current.Exit();
     }

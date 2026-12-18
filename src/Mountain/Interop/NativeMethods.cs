@@ -288,6 +288,20 @@ internal static class NativeMethods
         string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi,
         uint cbFileInfo, uint uFlags);
 
+    /// <summary>
+    /// 按「图标文件 + 索引」导出图标（exe/dll 资源索引、.ico 内序号）。
+    /// iIndex 为负数时表示资源 ID（如 imageres.dll,-114）。成功返回 S_OK(0)；
+    /// 返回的 HICON 由调用方负责 DestroyIcon。nIconSize 低 16 位 = 大图标边长，高 16 位 = 小图标边长。
+    /// </summary>
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHDefExtractIconW(
+        string pszIconFile,
+        int iIndex,
+        uint uFlags,
+        out nint phiconLarge,
+        out nint phiconSmall,
+        uint nIconSize);
+
     [DllImport("user32.dll")]
     public static extern bool DestroyIcon(nint hIcon);
 
