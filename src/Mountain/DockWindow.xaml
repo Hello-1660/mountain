@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Mountain.DockWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:controls="using:Mountain.Controls"
+    xmlns:models="using:Mountain.Models"
+    xmlns:tb="using:H.NotifyIcon"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="Mountain Dock">
+
+    <Grid>
+        <!-- Dock 主题资源：随 ElementTheme（Light/Dark）切换。
+             通透模式叠在系统 DesktopAcrylic 上，仅用很淡的蒙层保证文字/图标可读；
+             纯色模式用不透明渐变覆盖（窗口仍保留亚克力底层，资源与通透模式基本持平）。 -->
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <!-- Default = 暗色 -->
+                    <ResourceDictionary x:Key="Default">
+                        <LinearGradientBrush x:Key="DockAcrylicBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#081B2433" Offset="0" />
+                            <GradientStop Color="#0F101520" Offset="1" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="DockSolidBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FF2B3240" Offset="0" />
+                            <GradientStop Color="#FF181D27" Offset="1" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="DockRimBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#70FFFFFF" Offset="0" />
+                            <GradientStop Color="#24FFFFFF" Offset="0.45" />
+                            <GradientStop Color="#12FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="DockSeparatorBrush" Color="#38FFFFFF" />
+                        <SolidColorBrush x:Key="DockHoverBrush" Color="#22FFFFFF" />
+                        <SolidColorBrush x:Key="DockPressedBrush" Color="#38FFFFFF" />
+                    </ResourceDictionary>
+                    <!-- 亮色 -->
+                    <ResourceDictionary x:Key="Light">
+                        <LinearGradientBrush x:Key="DockAcrylicBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#4DFFFFFF" Offset="0" />
+                            <GradientStop Color="#26ECF1F8" Offset="1" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="DockSolidBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FFFAFBFD" Offset="0" />
+                            <GradientStop Color="#FFE9EEF6" Offset="1" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="DockRimBrush" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#CCFFFFFF" Offset="0" />
+                            <GradientStop Color="#66FFFFFF" Offset="0.45" />
+                            <GradientStop Color="#24000000" Offset="1" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="DockSeparatorBrush" Color="#26000000" />
+                        <SolidColorBrush x:Key="DockHoverBrush" Color="#14000000" />
+                        <SolidColorBrush x:Key="DockPressedBrush" Color="#24000000" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+
+                <!-- Dock 外轮廓圆角（DIP）：比原来的 24 更收敛，更接近 Win11 的悬浮面板而不是 macOS 胶囊。
+                     改这里时要同步 DockWindow.DockCornerRadius（SetWindowRgn 用同一数值）。 -->
+                <CornerRadius x:Key="DockCornerRadius">16</CornerRadius>
+
+                <!-- Dock 磁贴/启动台按钮：自定义模板实现 Win11 任务栏式 hover/pressed 圆角高亮 -->
+                <Style x:Key="DockTileButtonStyle" TargetType="Button">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="CornerRadius" Value="12" />
+                    <Setter Property="Padding" Value="4" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Grid Background="Transparent">
+                                    <Border x:Name="HoverLayer"
+                                            Background="{ThemeResource DockHoverBrush}"
+                                            CornerRadius="{TemplateBinding CornerRadius}"
+                                            Opacity="0" />
+                                    <Border x:Name="PressedLayer"
+                                            Background="{ThemeResource DockPressedBrush}"
+                                            CornerRadius="{TemplateBinding CornerRadius}"
+                                            Opacity="0" />
+                                    <ContentPresenter x:Name="ContentPresenter"
+                                                      Padding="{TemplateBinding Padding}"
+                                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                      Content="{TemplateBinding Content}"
+                                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal" />
+                                            <VisualState x:Name="PointerOver">
+                                                <VisualState.Setters>
+                                                    <Setter Target="HoverLayer.Opacity" Value="1" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="Pressed">
+                                                <VisualState.Setters>
+                                                    <Setter Target="PressedLayer.Opacity" Value="1" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="Disabled" />
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ResourceDictionary>
+        </Grid.Resources>
+
+        <!-- 系统托盘 -->
+        <tb:TaskbarIcon x:Name="TrayIcon"
+                        ToolTipText="Mountain 启动器"
+                        IconSource="ms-appx:///Assets/AppIcon.ico">
+            <tb:TaskbarIcon.ContextFlyout>
+                <MenuFlyout Opening="TrayMenu_Opening">
+                    <MenuFlyoutItem Text="打开启动台" Click="TrayOpenLibrary_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE71D;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="显示 / 隐藏 Dock" Click="TrayToggleDock_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE7F8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <ToggleMenuFlyoutItem x:Name="TrayAutoStartToggle"
+                                          Text="开机自动启动"
+                                          Click="TrayAutoStart_Click" />
+                    <MenuFlyoutItem Text="设置…" Click="TrayDockSettings_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="退出 Mountain" Click="TrayExit_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE711;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </tb:TaskbarIcon.ContextFlyout>
+        </tb:TaskbarIcon>
+
+        <!-- Dock 主体：16px 圆角悬浮条。
+             通透模式下亚克力由视觉树里的 SystemBackdropElement 绘制（Composition RectangleClip 按
+             CornerRadius 裁出圆角），不再挂到 Window.SystemBackdrop 上由 DWM 画整窗矩形底板——
+             否则底板在 XAML 圆角外仍会露出一圈矩形“阴影/底板”边。 -->
+        <Border x:Name="RootBorder"
+                CornerRadius="{StaticResource DockCornerRadius}"
+                Padding="0"
+                Background="Transparent"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch">
+
+            <!-- 右键菜单：设置 / 启动台 / 隐藏 -->
+            <Border.ContextFlyout>
+                <MenuFlyout>
+                    <MenuFlyoutItem Text="打开启动台" Click="DockOpenLibrary_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE71D;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Dock 设置…" Click="TrayDockSettings_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="隐藏 Dock" Click="DockHide_Click">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE7F8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </Border.ContextFlyout>
+
+            <Grid>
+                <!-- 背景层：同一时刻只显示一层；切主题时 ThemeResource 自动换色 -->
+                <!-- 亚克力底板：元素级 SystemBackdrop（ContentExternalBackdropLink，WinAppSDK 2.0+）。它带圆角裁剪，
+                     所以圆角外不会再露出整窗矩形底板。SystemBackdrop 在代码里注入 DockAcrylicBackdrop。
+                     不绑定 GlassVisibility：保持连接，Solid 模式下由上方不透明 SolidLayer 盖住即可（与原 Window.SystemBackdrop 行为一致）。 -->
+                <SystemBackdropElement x:Name="BackdropElement"
+                                       CornerRadius="{StaticResource DockCornerRadius}"
+                                       IsHitTestVisible="False" />
+                <Border x:Name="GlassLayer"
+                        CornerRadius="{StaticResource DockCornerRadius}"
+                        Background="{ThemeResource DockAcrylicBackgroundBrush}"
+                        Visibility="{x:Bind ViewModel.GlassVisibility, Mode=OneWay}" />
+                <Border x:Name="SolidLayer"
+                        CornerRadius="{StaticResource DockCornerRadius}"
+                        Background="{ThemeResource DockSolidBackgroundBrush}"
+                        Visibility="{x:Bind ViewModel.SolidVisibility, Mode=OneWay}" />
+                <!-- 玻璃边缘：顶部亮、底部淡，避免一整圈硬边框 -->
+                <Border CornerRadius="{StaticResource DockCornerRadius}"
+                        BorderBrush="{ThemeResource DockRimBrush}"
+                        BorderThickness="1"
+                        IsHitTestVisible="False" />
+
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="14,11,14,11">
+
+                    <!-- 时钟小组件：纯本地时间/日期，10 秒刷新一次，不启动额外进程 -->
+                    <StackPanel x:Name="ClockWidget"
+                                Width="100"
+                                VerticalAlignment="Center"
+                                Margin="0,0,10,0"
+                                Visibility="{x:Bind ViewModel.ClockVisibility, Mode=OneWay}">
+                        <TextBlock x:Name="ClockTimeText"
+                                   Text="--:--"
+                                   FontSize="21"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="ClockDateText"
+                                   Text=""
+                                   FontSize="11"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Border Width="1" Height="34" Margin="0,0,10,0"
+                            Background="{ThemeResource DockSeparatorBrush}"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.ClockVisibility, Mode=OneWay}" />
+
+                    <!-- 空状态提示 -->
+                    <TextBlock Text="右键应用 → 固定到 Dock 栏"
+                               FontSize="12" Opacity="0.65"
+                               VerticalAlignment="Center" Margin="4,0"
+                               Visibility="{x:Bind ViewModel.EmptyHintVisibility, Mode=OneWay}" />
+
+                    <!-- 固定项磁贴：尺寸/间距由 Dock 设置动态赋值 -->
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.PinnedEntries, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:AppEntry">
+                                <!-- 注意：x:Bind 默认 OneTime！必须 OneWay 才能在设置里调图标大小/间距时动态更新 -->
+                                <Button Width="{x:Bind TileSize, Mode=OneWay}"
+                                        Height="{x:Bind TileSize, Mode=OneWay}"
+                                        Margin="{x:Bind TileMargin, Mode=OneWay}"
+                                        Style="{StaticResource DockTileButtonStyle}"
+                                        Tag="{x:Bind}"
+                                        Click="Tile_Click"
+                                        ToolTipService.ToolTip="{x:Bind DisplayName}">
+                                    <controls:AppIconView Entry="{x:Bind}" DockStyle="True" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 分隔线（无固定项时隐藏） -->
+                    <Border Width="1" Height="26" Margin="2,0"
+                            Background="{ThemeResource DockSeparatorBrush}"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.DividerVisibility, Mode=OneWay}" />
+
+                    <!-- 启动台按钮（大小和字形都跟随图标设置，始终保留） -->
+                    <Button Width="{x:Bind ViewModel.IconSize, Mode=OneWay}"
+                            Height="{x:Bind ViewModel.IconSize, Mode=OneWay}"
+                            Style="{StaticResource DockTileButtonStyle}"
+                            Padding="0" Margin="4,0"
+                            Command="{x:Bind ViewModel.OpenLibraryCommand}"
+                            ToolTipService.ToolTip="打开启动台 (Alt+Shift+M)">
+                        <FontIcon Glyph="&#xE71D;"
+                                  FontSize="{x:Bind ViewModel.LauncherGlyphSize, Mode=OneWay}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
