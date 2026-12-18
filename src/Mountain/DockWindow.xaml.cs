@@ -21,6 +21,7 @@ public sealed partial class DockWindow : Window
 
     private AppWindow? _appWindow;
     private DockLayoutService? _layoutService;
+    private DockAcrylicBackdrop? _acrylicBackdrop;
     private nint _hwnd;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _clockTimer;
 
@@ -40,6 +41,10 @@ public sealed partial class DockWindow : Window
     public DockWindow()
     {
         InitializeComponent();
+        // Dock 永不激活（WS_EX_NOACTIVATE）：默认 DesktopAcrylicBackdrop 会退化为 #2C2C2C，
+        // 必须用自定义背景强制 IsInputActive=true 才会得到真实 DWM 亚克力模糊。
+        _acrylicBackdrop = new DockAcrylicBackdrop();
+        SystemBackdrop = _acrylicBackdrop;
         SetupWindow();
         StartClock();
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
@@ -193,7 +198,11 @@ public sealed partial class DockWindow : Window
     #endregion
 
     /// <summary>应用主题（ElementTheme）：Dock 根元素切换主题。</summary>
-    public void ApplyTheme(ElementTheme theme) => RootBorder.RequestedTheme = theme;
+    public void ApplyTheme(ElementTheme theme)
+    {
+        RootBorder.RequestedTheme = theme;
+        _acrylicBackdrop?.SetTheme(theme);
+    }
 
     private void SetupWindow()
     {
@@ -274,6 +283,7 @@ public sealed partial class DockWindow : Window
         var heightPx = (int)Math.Ceiling(heightDip * scale);
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(widthPx, heightPx));
+        ApplyWindowShape(widthPx, heightPx);
         if (_userMoved && _pendingPosition is { } pos)
         {
             // 有手动位置（本次拖动或上次保存）：保持在原位，仅夹紧到工作区内
@@ -282,6 +292,27 @@ public sealed partial class DockWindow : Window
         else
         {
             PositionAtBottomCenter(widthPx, heightPx, scale);
+        }
+    }
+
+    /// <summary>
+    /// 用窗口区域裁出与 Dock 玻璃一致的 24 DIP 圆角。
+    /// 否则系统亚克力底板/纯色回退底会在玻璃圆角外露出一圈矩形边（用户反馈的“黑框”）。
+    /// </summary>
+    private void ApplyWindowShape(int widthPx, int heightPx)
+    {
+        if (_hwnd == nint.Zero || widthPx <= 0 || heightPx <= 0)
+        {
+            return;
+        }
+
+        var radiusPx = (int)Math.Round(24 * GetDpiScale());
+        var rgn = NativeMethods.CreateRoundRectRgn(0, 0, widthPx + 1, heightPx + 1,
+            radiusPx * 2, radiusPx * 2);
+        if (rgn != nint.Zero)
+        {
+            // SetWindowRgn 成功后区域归系统所有，不能再 DeleteObject。
+            NativeMethods.SetWindowRgn(_hwnd, rgn, true);
         }
     }
 

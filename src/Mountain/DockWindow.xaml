@@ -11,11 +11,6 @@
     mc:Ignorable="d"
     Title="Mountain Dock">
 
-    <!-- 应用内材质：Acrylic 在无边框小窗口可渲染（Mica 会变黑） -->
-    <Window.SystemBackdrop>
-        <DesktopAcrylicBackdrop />
-    </Window.SystemBackdrop>
-
     <Grid>
         <!-- Dock 主题资源：随 ElementTheme（Light/Dark）切换。
              通透模式叠在系统 DesktopAcrylic 上，仅用很淡的蒙层保证文字/图标可读；
@@ -149,8 +144,9 @@
         </tb:TaskbarIcon>
 
         <!-- Dock 主体：24px 圆角悬浮胶囊。
-             通透模式（默认）由 Window.SystemBackdrop 的 DesktopAcrylic 做真实背景模糊，
-             这里只叠一层很淡的渐变蒙层 + 顶部玻璃高光边；纯色模式用完全不透明渐变覆盖。 -->
+             通透模式由 DockAcrylicBackdrop（自定义 SystemBackdrop，强制 IsInputActive=true 让
+             不激活的 Dock 也能用真实 DWM 亚克力）做背景模糊；这里只叠极淡渐变蒙层 + 顶部 rim。
+             窗口本身用 SetWindowRgn 裁成同半径圆角，避免底板在圆角外露出黑色矩形边。 -->
         <Border x:Name="RootBorder"
                 CornerRadius="24"
                 Padding="0"

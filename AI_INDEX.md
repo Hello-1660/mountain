@@ -31,6 +31,7 @@ mountain/
     ├── MainWindow.xaml/.cs  启动台窗口壳（TitleBar + RootFrame）
     ├── MainPage.xaml/.cs    启动台主 UI（搜索、分组导航、GridView、右键菜单、对话框）
     ├── DockWindow.xaml/.cs  Dock 窗口（24px 玻璃胶囊 / 时钟小组件 / 托盘 / 拖拽 / 启动逻辑）
+    ├── DockAcrylicBackdrop.cs Dock 专用 SystemBackdrop：强制 IsInputActive 的真实 DWM 亚克力
     ├── SettingsDialog.xaml/.cs Win11 Fluent 设置页（外观 / 启动与 Dock / 应用管理）
     ├── Controls/AppIconView 图标显示控件（真图标 / 字形回退 / 失效角标 / Dock 模式）
     ├── Models/              运行时实体：AppEntry / AppGroup / AppEntryKind / UsageRecord
@@ -139,7 +140,7 @@ App.OnLaunched
 
 - **启动台（精简后）**：顶部只保留搜索框；左侧 NavigationView 列出分组 + Footer「新建分组」+ 内置「设置」（`IsSettingsVisible=True`，中文 Content/AutomationName 在 `MainPage_Loaded` 覆盖）。主题快捷按钮、设置齿轮、侧栏「已移除的应用」全部移入设置页；`ItemInvoked` 判断 `args.IsSettingsInvoked` 后打开设置，`finally` 中 `RebuildNavigationItems()` 恢复原分组选中态（`SelectionChanged` 中 `args.IsSettingsSelected` 直接返回，避免把设置项当成失效分组导致空网格）。
 - **设置页**：`SettingsDialog` 是 850×560 DIP 内容区的 ContentDialog（`ContentDialogMaxWidth=920` / `MaxHeight=720`），左侧分类栏「外观 / 启动与 Dock / 应用管理」，右侧独立 ScrollViewer。切换主题调用 `App.ApplyTheme`（保存 `Ui.Theme` 并广播 `ThemeService`，主窗口+Dock+对话框立即换肤；启动时 `App.OnLaunched` 在建好 Main/Dock 后套用持久化主题）；启动方式、Dock 滑杆、背景材质与时钟开关在切换主题、刷新/添加/恢复应用前与关闭时 `PersistPendingEdits`（幂等，仅变化写 store），避免 `StoreChanged` 把实时预览回退；开机自启通过 `StartupTask` 并给出被用户/策略禁用时的提示。
-- **Dock 外观（最新）**：24px 圆角悬浮胶囊，`DesktopAcrylicBackdrop` 做真实背景模糊；通透模式（默认 `dockBackdrop=Acrylic`）只叠低 alpha 的深/浅主题渐变蒙层 + 顶部 rim 高光边；纯色模式（`Solid`）用不透明深蓝灰/浅灰渐变覆盖。`DockWindow.ApplyDockSize` 按 `clockDip = DockShowClock ? 121 : 0` 计入 `ClockBlockWidth`，其余用 `RootPadH=14 / RootPadV=11 / BottomMargin=14`；`ClockWidget` 显示 `HH:mm` + `M月d日 周X`，由 Dock 内 10s `DispatcherQueueTimer` 本地刷新（无额外进程/网络，开销可忽略）。设置页「背景材质」（通透玻璃/纯色）与「显示时钟小组件」开关实时改 `DockViewModel.DockGlass/DockShowClock` 并随 `PersistPendingEdits` 落盘；Acrylic 与 Solid 实测内存差异在 1–3MB 噪声内。
+- **Dock 外观（最新）**：24px 圆角悬浮胶囊。**真实亚克力**由 `DockAcrylicBackdrop`（自定义 `SystemBackdrop` + `DesktopAcrylicController`）提供：Dock 使用 `WS_EX_NOACTIVATE` 永不激活，默认 `DesktopAcrylicBackdrop` 会因 `IsInputActive=false` 退化为 `#2C2C2C` 纯色抬底（在圆角外露黑框且看不到壁纸模糊），所以自定义背景强制 `SystemBackdropConfiguration.IsInputActive=true`，并让 `Theme` 跟随 `ApplyTheme`。`ApplyDockSize` 每次 Resize 后调用 `ApplyWindowShape`：用 `CreateRoundRectRgn` + `SetWindowRgn` 把**窗口本身**裁成 24 DIP 圆角，窗口默认底板/亚克力圆角外不再露出（纯色模式同样干净）。通透模式（默认 `dockBackdrop=Acrylic`）只叠低 alpha 的深/浅主题渐变蒙层 + 顶部 rim 高光边；纯色模式（`Solid`）用完全不透明深蓝灰/浅灰渐变覆盖。`DockWindow.ApplyDockSize` 按 `clockDip = DockShowClock ? 121 : 0` 计入 `ClockBlockWidth`，其余用 `RootPadH=14 / RootPadV=11 / BottomMargin=14`；`ClockWidget` 显示 `HH:mm` + `M月d日 周X`，由 Dock 内 10s `DispatcherQueueTimer` 本地刷新（无额外进程/网络，开销可忽略）。设置页「背景材质」（通透玻璃/纯色）与「显示时钟小组件」开关实时改 `DockViewModel.DockGlass/DockShowClock` 并随 `PersistPendingEdits` 落盘；真实 Acrylic 相对纯色/旧退化底实测内存差约 1–2MB 内。
 - **应用管理**：顶部显示应用总数与上次扫描时间（监听 `App.CatalogChanged` 刷新）；「手动添加应用…」通过 WinRT `FileOpenPicker`（`InitializeWithWindow(App.WindowHandle)`）选程序/快捷方式/脚本/url/任意文件 → `CatalogService.AddManual` → `NotifyCatalogChanged`，InfoBar 区分新增/已存在/失败（手动项 `Manual=true`，重扫保留）；「立即刷新」调用 `App.RefreshCatalogAsync`，显示 ProgressRing 与成功/失败 InfoBar；「已移除的应用」为设置页内联列表（非嵌套 ContentDialog），复用 `GetRemovedApps` / `Restore` 的忙碌行/成功失败 InfoBar/`CatalogChanged` 实时重建逻辑。设置入口同时服务启动台内置设置项与 Dock/托盘「设置…」；托盘路径先 `App.ShowLibrary()` 确保 XamlRoot 所属窗口可见，`SettingsDialog._isOpen` 防止重复弹窗。
 - **主题持久化**：`store.json → ui.theme` 存 `"System" | "Light" | "Dark"`；`App.ApplyTheme` 写入并广播，启动时读取。此前顶部主题按钮只在当前会话生效、重启回 System，现已修正。
 
@@ -147,7 +148,7 @@ App.OnLaunched
 
 - **DPI 单位**：`AppWindow.Resize/Move/Position`、`DisplayArea.WorkArea` 是物理像素；XAML 的 `Width/Height/Margin` 是 DIP。Dock 尺寸用 DIP 计算后乘 scale。
 - **x:Bind 默认 OneTime**：需要随设置变化的绑定必须写 `Mode=OneWay`（Dock 磁贴尺寸、启动台按钮字形都踩过）。
-- **标题栏/材质**：无边框窗口上 Mica 会变黑；Dock 用 `DesktopAcrylicBackdrop` + 低 alpha 主题渐变（纯色模式换不透明渐变层），外加 1px 渐变 rim；去掉 `WS_BORDER` + DWM border color 才能没有 1px 白线。`GlassLayer`/`SolidLayer` 的 Visibility 由 `DockViewModel` 的 x:Bind OneWay 控制，切换模式无需重建窗口。
+- **标题栏/材质**：无边框窗口上 Mica 会变黑；Dock 用 `DockAcrylicBackdrop`（真实 DWM 亚克力）+ 低 alpha 主题渐变（纯色模式换不透明渐变层），外加 1px 渐变 rim；窗口用 `SetWindowRgn` 裁圆角，否则 `WS_EX_NOACTIVATE` 下默认 Acrylic 退化为 #2C2C2C 黑底、在圆角外露一圈黑框。去掉 `WS_BORDER` + DWM border color 才能没有 1px 白线。`GlassLayer`/`SolidLayer` 的 Visibility 由 `DockViewModel` 的 x:Bind OneWay 控制，切换模式无需重建窗口。
 - **Dock 置底**：`HWND_BOTTOM`，所以会被应用窗口盖住，这是预期；靠热键/托盘唤起启动台。
 - **WinUI 事件顺序**：松手时先来一个 `IsLeftButtonPressed=false` 的 `PointerMoved`，不能在该分支清拖拽状态，否则 `SavePosition()` 不执行。
 - **主题**：运行期修改 `Application.Current.RequestedTheme` 会挂起；只给窗口根元素设 `ElementTheme`，笔刷放在 `ThemeDictionaries`。

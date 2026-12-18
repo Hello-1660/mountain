@@ -48,6 +48,13 @@ internal static class NativeMethods
     public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int X, int Y,
         int cx, int cy, uint uFlags);
 
+    /// <summary>把窗口裁剪成圆角矩形（用于去掉无边框窗口圆角外的系统底板/黑框）。</summary>
+    [DllImport("gdi32.dll")]
+    public static extern nint CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+
+    [DllImport("user32.dll")]
+    public static extern int SetWindowRgn(nint hWnd, nint hRgn, bool bRedraw);
+
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
 
