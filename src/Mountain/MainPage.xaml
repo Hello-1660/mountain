@@ -16,42 +16,22 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 命令栏：搜索 + 主题切换 -->
-        <Grid Grid.Row="0" Padding="24,16,24,8" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
+        <!-- 顶栏只保留搜索：主题、启动方式、Dock 尺寸与已移除应用统一收进设置页 -->
+        <Grid Grid.Row="0" Padding="24,16,24,8">
             <AutoSuggestBox x:Name="SearchBox"
-                            Grid.Column="0"
                             PlaceholderText="搜索应用（名称 / 别名 / 路径）"
                             QueryIcon="Find"
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                <Button ToolTipService.ToolTip="设置" Click="SettingsButton_Click">
-                    <FontIcon Glyph="&#xE713;" FontSize="16" />
-                </Button>
-                <Button ToolTipService.ToolTip="跟随系统主题" Command="{x:Bind ViewModel.SetThemeSystemCommand}">
-                    <FontIcon Glyph="&#xE7F4;" FontSize="16" />
-                </Button>
-                <Button ToolTipService.ToolTip="亮色主题" Command="{x:Bind ViewModel.SetThemeLightCommand}">
-                    <FontIcon Glyph="&#xE786;" FontSize="16" />
-                </Button>
-                <Button ToolTipService.ToolTip="暗色主题" Command="{x:Bind ViewModel.SetThemeDarkCommand}">
-                    <FontIcon Glyph="&#xE708;" FontSize="16" />
-                </Button>
-            </StackPanel>
         </Grid>
 
         <!-- 主体：导航 + 内容 + 详情 -->
         <NavigationView Grid.Row="1"
                         x:Name="RootNavigation"
                         IsBackButtonVisible="Collapsed"
-                        IsSettingsVisible="False"
+                        IsSettingsVisible="True"
                         PaneDisplayMode="Left"
-                        SelectionChanged="NavigationView_SelectionChanged">
+                        SelectionChanged="NavigationView_SelectionChanged"
+                        ItemInvoked="NavigationView_ItemInvoked">
 
             <NavigationView.MenuItems>
                 <!-- 由代码动态填充，见 MainPage.xaml.cs -->
@@ -63,13 +43,6 @@
                                     Tapped="AddGroupNavItem_Tapped">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE710;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="RemovedAppsNavItem"
-                                    Content="已移除的应用"
-                                    Tapped="RemovedAppsNavItem_Tapped">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE74D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>

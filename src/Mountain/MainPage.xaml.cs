@@ -2,12 +2,9 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Mountain.Data;
 using Mountain.Models;
 using Mountain.ViewModels;
 using Windows.System;
-using Windows.UI;
 using Windows.UI.Core;
 
 namespace Mountain;
@@ -37,6 +34,14 @@ public sealed partial class MainPage : Page
     private void MainPage_Loaded(object sender, RoutedEventArgs e)
     {
         SearchBox.Focus(FocusState.Programmatic);
+
+        // WinUI 内置设置项的文字来自系统资源（本机显示为英文 “Settings”），统一改成中文“设置”。
+        if (RootNavigation.SettingsItem is NavigationViewItem settingsItem)
+        {
+            settingsItem.Content = "设置";
+            settingsItem.Icon = new FontIcon { Glyph = "\uE713" };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settingsItem, "设置");
+        }
     }
 
     private void PopulateNavigation()
@@ -115,6 +120,12 @@ public sealed partial class MainPage : Page
             return;
         }
 
+        // 选中内置“设置”项时不改动当前分组；否则内容区会被清空。
+        if (args.IsSettingsSelected)
+        {
+            return;
+        }
+
         if (args.SelectedItem is NavigationViewItem item && item.Tag is string id)
         {
             ViewModel.SelectedNavId = id;
@@ -155,9 +166,20 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private async void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        await SettingsDialog.ShowAsync(XamlRoot);
+        if (args.IsSettingsInvoked)
+        {
+            try
+            {
+                await SettingsDialog.ShowAsync(XamlRoot);
+            }
+            finally
+            {
+                // 设置对话框关闭后恢复原先的分组选中态，避免内置设置项保持高亮。
+                RebuildNavigationItems();
+            }
+        }
     }
 
     private void OnLaunchRequested(AppEntry entry)
@@ -291,211 +313,6 @@ public sealed partial class MainPage : Page
     private void AddGroupNavItem_Tapped(object sender, TappedRoutedEventArgs e)
     {
         ViewModel.RequestCreateGroupCommand.Execute(null);
-    }
-
-    /// <summary>查看已从启动台移除的应用，支持一键重新添加回启动台。</summary>
-    private async void RemovedAppsNavItem_Tapped(object sender, TappedRoutedEventArgs e)
-    {
-        var catalog = App.Services?.Catalog;
-        if (catalog is null)
-        {
-            return;
-        }
-
-        var listPanel = new StackPanel { Spacing = 8 };
-        var scroll = new ScrollViewer
-        {
-            Content = listPanel,
-            MaxHeight = 360,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-        var statusText = new TextBlock
-        {
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed
-        };
-        var busy = false;
-        string? restoringId = null;
-
-        static string GetDisplayName(ScannedAppDto app)
-        {
-            if (!string.IsNullOrWhiteSpace(app.Name) &&
-                !string.Equals(app.Name, app.Id, StringComparison.OrdinalIgnoreCase))
-            {
-                return app.Name;
-            }
-
-            // 旧版黑名单可能只存了 id（exe/lnk 路径）：目录迁移未命中时退化显示可读文件名
-            try
-            {
-                var fileName = Path.GetFileNameWithoutExtension(
-                    !string.IsNullOrWhiteSpace(app.Path) ? app.Path : app.Id);
-                if (!string.IsNullOrWhiteSpace(fileName))
-                {
-                    return fileName;
-                }
-            }
-            catch
-            {
-                // 非法路径字符：退回原 id
-            }
-            return app.Id;
-        }
-
-        void SetStatus(string? message, bool isError = false)
-        {
-            if (string.IsNullOrEmpty(message))
-            {
-                statusText.Text = string.Empty;
-                statusText.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            statusText.Text = message;
-            statusText.Visibility = Visibility.Visible;
-            statusText.Foreground = new SolidColorBrush(isError
-                ? Color.FromArgb(255, 196, 43, 28)
-                : Color.FromArgb(255, 15, 123, 15));
-        }
-
-        void Rebuild()
-        {
-            listPanel.Children.Clear();
-            var removed = catalog.GetRemovedApps();
-            if (removed.Count == 0)
-            {
-                listPanel.Children.Add(new TextBlock
-                {
-                    Text = "没有已移除的应用。在启动台右键选择“从启动台移除”的应用会列在这里。",
-                    Opacity = 0.65,
-                    TextWrapping = TextWrapping.Wrap
-                });
-                return;
-            }
-
-            foreach (var app in removed)
-            {
-                var id = app.Id;
-                var displayName = GetDisplayName(app);
-
-                var row = new Grid { ColumnSpacing = 12 };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-                info.Children.Add(new TextBlock
-                {
-                    Text = displayName,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = 320
-                });
-                if (!string.IsNullOrEmpty(app.Path))
-                {
-                    info.Children.Add(new TextBlock
-                    {
-                        Text = app.Path,
-                        FontSize = 11,
-                        Opacity = 0.55,
-                        TextTrimming = TextTrimming.CharacterEllipsis,
-                        MaxWidth = 320
-                    });
-                }
-                Grid.SetColumn(info, 0);
-                row.Children.Add(info);
-
-                var restoreButton = new Button
-                {
-                    Content = string.Equals(id, restoringId, StringComparison.OrdinalIgnoreCase)
-                        ? "正在重新添加…"
-                        : "重新添加",
-                    IsEnabled = !busy,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                restoreButton.Click += async (_, _) =>
-                {
-                    if (busy)
-                    {
-                        return;
-                    }
-
-                    // Restore 会重新扫描目录（同步、可能耗时），放到后台线程并禁用按钮防重复点击
-                    busy = true;
-                    restoringId = id;
-                    SetStatus($"正在重新添加“{displayName}”…");
-                    Rebuild();
-
-                    bool restored;
-                    try
-                    {
-                        restored = await Task.Run(() => catalog.Restore(id));
-                    }
-                    catch (Exception ex)
-                    {
-                        restored = false;
-                        System.Diagnostics.Debug.WriteLine($"[RemovedApps] Restore({id}) 失败: {ex}");
-                    }
-                    finally
-                    {
-                        busy = false;
-                        restoringId = null;
-                    }
-
-                    if (restored)
-                    {
-                        // 先通知全局（Dock/其它 ViewModel）目录已变化，再立即刷新启动台
-                        App.NotifyCatalogChanged();
-                        ViewModel.RefreshFromCatalog();
-                        SetStatus($"已将“{displayName}”重新添加到启动台。");
-                    }
-                    else
-                    {
-                        SetStatus($"重新添加“{displayName}”失败：未找到可用的启动目标，请确认应用仍已安装后重试。",
-                            isError: true);
-                    }
-
-                    Rebuild();
-                };
-                Grid.SetColumn(restoreButton, 1);
-                row.Children.Add(restoreButton);
-
-                listPanel.Children.Add(row);
-            }
-        }
-
-        Rebuild();
-
-        var content = new StackPanel { Spacing = 10, MinWidth = 420 };
-        content.Children.Add(new TextBlock
-        {
-            Text = "从启动台移除的应用会列在这里，点“重新添加”即可恢复。",
-            FontSize = 12,
-            Opacity = 0.65,
-            TextWrapping = TextWrapping.Wrap
-        });
-        content.Children.Add(scroll);
-        content.Children.Add(statusText);
-
-        var dialog = new ContentDialog
-        {
-            Title = "已移除的应用",
-            Content = content,
-            CloseButtonText = "关闭",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot
-        };
-
-        // 对话框打开期间若目录被后台扫描/迁移更新（例如旧黑名单补全了应用名），实时重建行
-        void OnCatalogChangedWhileOpen() => Rebuild();
-        App.CatalogChanged += OnCatalogChangedWhileOpen;
-        try
-        {
-            await dialog.ShowAsync();
-        }
-        finally
-        {
-            App.CatalogChanged -= OnCatalogChangedWhileOpen;
-        }
     }
 
     /// <summary>可选分组图标（Segoe Fluent Icons 字形 + 中文名）。</summary>

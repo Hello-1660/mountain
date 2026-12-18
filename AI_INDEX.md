@@ -31,7 +31,7 @@ mountain/
     ├── MainWindow.xaml/.cs  启动台窗口壳（TitleBar + RootFrame）
     ├── MainPage.xaml/.cs    启动台主 UI（搜索、分组导航、GridView、右键菜单、对话框）
     ├── DockWindow.xaml/.cs  Dock 窗口、托盘菜单、拖拽、主题化样式、启动逻辑
-    ├── SettingsDialog.cs    统一设置对话框（启动方式 / 图标大小间距 / 开机自启）
+    ├── SettingsDialog.xaml/.cs Win11 Fluent 设置页（外观 / 启动与 Dock / 应用管理）
     ├── Controls/AppIconView 图标显示控件（真图标 / 字形回退 / 失效角标 / Dock 模式）
     ├── Models/              运行时实体：AppEntry / AppGroup / AppEntryKind / UsageRecord
     ├── Data/PersistedModels JSON DTO：StoreFile / CatalogFile / UiSettingsDto / ScannedAppDto 等
@@ -50,7 +50,7 @@ mountain/
 1. `App.xaml.cs` — 启动流程、窗口管理、全局事件、主题分发。
 2. `Services/AppServices.cs` — 服务容器，看有哪些后端能力。
 3. `Services/CatalogService.cs` + `CatalogIdentity.cs` + `CatalogReferenceMigrator.cs` — 应用源扫描、身份去重、黑名单/恢复、旧引用迁移。
-4. `MainPage.xaml.cs` + `ViewModels/MainViewModel.cs` — 启动台主交互、已移除应用弹窗。
+4. `MainPage.xaml.cs` + `ViewModels/MainViewModel.cs` — 启动台主交互；已移除应用与设置页在 `SettingsDialog.xaml/.cs`。
 5. `DockWindow.xaml.cs` + `ViewModels/DockViewModel.cs` — Dock 常驻、拖拽/置底、磁贴。
 6. `Services/StoreService.cs` + `Data/PersistedModels.cs` — 持久化 schema 与读写。
 7. `Services/IconService.cs` + `IconSourceSpec.cs` + `Interop/ShellLink.cs` — 图标来源/索引/缓存与快捷方式解析。
@@ -76,10 +76,10 @@ mountain/
 | `Services/DockLayoutService.cs` | `DockLayoutService` | Dock 永久置底（HWND_BOTTOM）+ 每秒重压；跳过任务栏/不抢焦点 |
 | `Services/ThemeService.cs` | `ThemeService` | 广播 `ElementTheme`；运行期**不改** `Application.RequestedTheme`（WinUI 3 会挂起） |
 | `Services/AppServices.cs` | `AppServices` | 容器；`ScanAsync()` 合并扫描（不重叠，期间请求追加一次）；图标缓存清理 |
-| `ViewModels/MainViewModel.cs` | `MainViewModel` | 应用列表、搜索/分组过滤、持久化别名、固定 Dock、移除/恢复启动台应用、目录变化时重载分组/导航、主题命令 |
+| `ViewModels/MainViewModel.cs` | `MainViewModel` | 应用列表、搜索/分组过滤、持久化别名、固定 Dock、从启动台移除应用、目录变化时重载分组/导航（主题在 `App.ApplyTheme` + `SettingsDialog`） |
 | `ViewModels/DockViewModel.cs` | `DockViewModel` | 固定项列表（按规范 Id/AUMID/Path 匹配目录并去重）、图标大小/间距、外观持久化、启动/打开启动台事件 |
 | `Controls/AppIconView.xaml.cs` | `AppIconView` | 真图标/字形回退/失效角标；`DockStyle` 决定 Dock 磁贴样式 |
-| `SettingsDialog.cs` | `SettingsDialog` | 启动方式、Dock 图标大小/间距、开机自启开关 |
+| `SettingsDialog.xaml/.cs` | `SettingsDialog` | ContentDialog 内的 Win11 风格设置页：外观（主题卡片，持久化）、启动与 Dock（启动方式/Dock 大小间距/开机自启）、应用管理（手动添加/立即刷新/内联已移除应用恢复）；`ShowAsync(XamlRoot)` 静态入口 + `_isOpen` 重入保护 |
 
 ## 6. 关键数据流
 
@@ -106,7 +106,7 @@ App.OnLaunched
   1. 应用启动 → 始终全量刷新一次；
   2. `DirectoryWatcherService` 检测到四个目录内 `*.lnk` 的 Created/Deleted/Renamed/LastWrite（800ms 防抖）→ 全量刷新；watcher 缓冲溢出/内部 Error 也调度一次刷新；64KB 缓冲降低漏事件；
   3. App 的 20s 看门狗调用 `Catalog.IsStale(MaxCacheAge=5min)`：逐项校验快捷方式、目标 exe、有效图标文件的存在性和 mtime（以及目录年龄）；过期才触发合并刷新；
-  4. 显式操作：`Remove` / `Restore` / `AddManual` 保存目录，UI 通过 `App.NotifyCatalogChanged()` 刷新其它界面。
+  4. 显式操作：`Remove` / `Restore` / `AddManual` 保存目录，UI 通过 `App.NotifyCatalogChanged()` 刷新其它界面；设置页「立即刷新」调用 `App.RefreshCatalogAsync()`，等价于合并扫描 + prune + Notify。
 - **去重规则（`CatalogIdentity.DedupeKey`）**：AUMID 优先；否则按**规范化目标 exe 全路径**（展开环境变量、去引号、`Path.GetFullPath`、`GetFinalPathNameByHandle` 解析符号链接/8.3 短名、`GetLongPathName` 兜底、小写不变文化）——**不是按 `.lnk` 路径，也不是按 IconKey token**（token 可包含自定义 `.ico` 路径与索引）。没有目标时才退回 名称+发布者。来源优先级：桌面（用户/公共）> 开始菜单（用户/公共）> AppsFolder > PackageManager > 手动添加。AUMID 目标的快捷方式（如 `ChatGPT.lnk`）作为 `Kind=Packaged, Path=.lnk, Aumid=...` 候选参与去重，能胜过 PackageManager 行并继承 `.lnk` 的显示名/图标/路径映射。
 - **旧引用迁移（`CatalogReferenceMigrator`）**：去重后的规范 Id 与旧版 store 的 `.lnk` 路径 Id 不同，因此每次刷新用「本次全部候选（含落选快捷方式、AUMID 快捷方式）+ 上一份 catalog」建索引，把 `store.json` 的 Dock（迁移并去重）、Groups（保留无法解析的旧项）、Aliases（小写规范 Id 键）和 AppOrder 重映射；只在确有变化时保存 store，所以第二次 Refresh 不重写 store。`MainViewModel` 在 `CatalogChanged` 时同时重载条目、分组、导航与别名。
 - **应用换了位置 / 新增删除**：
@@ -135,6 +135,13 @@ App.OnLaunched
 - `Store.Changed` → `StoreChanged` 事件 → Dock/启动台设置刷新；`CatalogChanged` → 列表刷新。
 - 开机自启由 MSIX `StartupTask` 控制（SettingsDialog 与托盘菜单都能切换），登录后只显示 Dock。
 
+### 6.4 设置页与启动台布局
+
+- **启动台（精简后）**：顶部只保留搜索框；左侧 NavigationView 列出分组 + Footer「新建分组」+ 内置「设置」（`IsSettingsVisible=True`，中文 Content/AutomationName 在 `MainPage_Loaded` 覆盖）。主题快捷按钮、设置齿轮、侧栏「已移除的应用」全部移入设置页；`ItemInvoked` 判断 `args.IsSettingsInvoked` 后打开设置，`finally` 中 `RebuildNavigationItems()` 恢复原分组选中态（`SelectionChanged` 中 `args.IsSettingsSelected` 直接返回，避免把设置项当成失效分组导致空网格）。
+- **设置页**：`SettingsDialog` 是 850×560 DIP 内容区的 ContentDialog（`ContentDialogMaxWidth=920` / `MaxHeight=720`），左侧分类栏「外观 / 启动与 Dock / 应用管理」，右侧独立 ScrollViewer。切换主题调用 `App.ApplyTheme`（保存 `Ui.Theme` 并广播 `ThemeService`，主窗口+Dock+对话框立即换肤；启动时 `App.OnLaunched` 在建好 Main/Dock 后套用持久化主题）；启动方式与 Dock 滑杆在切换主题、刷新/添加/恢复应用前与关闭时 `PersistPendingEdits`（幂等，仅变化写 store），避免 `StoreChanged` 把实时预览回退；开机自启通过 `StartupTask` 并给出被用户/策略禁用时的提示。
+- **应用管理**：顶部显示应用总数与上次扫描时间（监听 `App.CatalogChanged` 刷新）；「手动添加应用…」通过 WinRT `FileOpenPicker`（`InitializeWithWindow(App.WindowHandle)`）选程序/快捷方式/脚本/url/任意文件 → `CatalogService.AddManual` → `NotifyCatalogChanged`，InfoBar 区分新增/已存在/失败（手动项 `Manual=true`，重扫保留）；「立即刷新」调用 `App.RefreshCatalogAsync`，显示 ProgressRing 与成功/失败 InfoBar；「已移除的应用」为设置页内联列表（非嵌套 ContentDialog），复用 `GetRemovedApps` / `Restore` 的忙碌行/成功失败 InfoBar/`CatalogChanged` 实时重建逻辑。设置入口同时服务启动台内置设置项与 Dock/托盘「设置…」；托盘路径先 `App.ShowLibrary()` 确保 XamlRoot 所属窗口可见，`SettingsDialog._isOpen` 防止重复弹窗。
+- **主题持久化**：`store.json → ui.theme` 存 `"System" | "Light" | "Dark"`；`App.ApplyTheme` 写入并广播，启动时读取。此前顶部主题按钮只在当前会话生效、重启回 System，现已修正。
+
 ## 7. 重要实现约定与坑
 
 - **DPI 单位**：`AppWindow.Resize/Move/Position`、`DisplayArea.WorkArea` 是物理像素；XAML 的 `Width/Height/Margin` 是 DIP。Dock 尺寸用 DIP 计算后乘 scale。
@@ -154,11 +161,12 @@ App.OnLaunched
 
 | 要做什么 | 去哪里改 |
 |---|---|
-| 加一个设置项 | `Data/PersistedModels.cs` 的 `UiSettingsDto` + `SettingsDialog.cs` 加控件 + 保存时写 store |
+| 加一个设置项 | `Data/PersistedModels.cs` 的 `UiSettingsDto` + `SettingsDialog.xaml/.cs` 对应分类加卡片/控件 + 保存时写 store（主题用 `App.ApplyTheme`，Dock 用 `PersistPendingEdits`） |
 | 加一个应用数据源 | `CatalogService.Scan*` 里加扫描来源，并在 `CatalogIdentity.DedupeKey` 里定义身份；必要时扩展 `DirectoryWatcherService` 监听目录、`CatalogCachePolicy` 校验文件 |
 | 改启动台列表/搜索 | `ViewModels/MainViewModel.cs` 的 `ReloadFromCatalog` / `RefreshVisibleEntries`；`MainPage.xaml` 的 GridView |
 | 改 Dock 外观/磁贴 | `DockWindow.xaml` 的 `Grid.Resources`（主题字典、`DockTileButtonStyle`）+ `DockWindow.xaml.cs` 的 `ApplyDockSize` |
 | 改托盘菜单 | `DockWindow.xaml` 的 `TaskbarIcon.ContextFlyout` + `DockWindow.xaml.cs` 的 `Tray*` 处理器 |
+| 手动添加/刷新/已移除应用 | `SettingsDialog.xaml` 的「应用管理」+ `SettingsDialog.xaml.cs` 的 `AddAppButton_Click` / `RefreshAppsButton_Click` / `RestoreRemovedAppAsync`；App 侧 `RefreshCatalogAsync` / `NotifyCatalogChanged` |
 | 换应用图标 | `Assets/` 下全套资源（AppIcon.ico 多尺寸 + Square/Store/Wide/Splash） |
 | 加开机自启 | manifest 的 `uap5:startupTask` + `SettingsDialog` / 托盘 `TrayAutoStart_Click` |
 | 打包 | `winapp cert generate` + `winapp package ...`（见第 9 节） |
@@ -188,6 +196,7 @@ winapp package src/Mountain/Mountain.csproj -c Release --arch x64 \
 ## 10. 已知边界 / 待办
 
 - 商店应用（PackageManager）没有独立安装/卸载监听；`Watchdog` 最长 5 分钟的周期全量刷新兜底，快捷方式变更仍约 800ms 生效。
+- 手动添加目前通过文件选择器添加**已存在的文件**（exe/lnk/cmd/bat/url/任意文件）；暂不支持输入自定义命令、文件夹或选择已安装商店应用。`AddManual` 本身只要求文件存在；手动 `.url/.cmd` 依赖 ShellExecute。
 - 只移动 exe、既不修改旧 `.lnk` 也不新建 `.lnk` 时无法自动发现新位置：旧项会因目标缺失在看门狗校验后被移除，需要重新建快捷方式或手动添加。
 - 文件内容变更但 mtime 与长度均未变化时，mtime/长度签名无法察觉；可在图标缓存损坏/强制换图时调用 `IconService.ClearCache()`（暂未暴露 UI 按钮）。
 - 图标缓存 v3 仅生成 48px；`PruneUnused` 按 48px 计算活跃键（未来新增其它尺寸需同时扩展）。

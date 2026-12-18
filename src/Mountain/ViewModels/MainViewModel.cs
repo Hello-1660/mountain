@@ -12,8 +12,6 @@ namespace Mountain.ViewModels;
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
-    private readonly ThemeService _themeService;
-
     /// <summary>全部应用（扫描目录 / 示例数据）。扫描完成后可整体替换。</summary>
     private List<AppEntry> _allEntries = new();
 
@@ -35,7 +33,6 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         var services = App.Services;
-        _themeService = services?.Theme ?? new ThemeService();
 
         // 先建立分组与导航（默认选中“全部应用”），再加载目录与别名
         foreach (var g in LoadGroups(services))
@@ -391,24 +388,6 @@ public partial class MainViewModel : ObservableObject
     public partial AppEntry? SelectedEntry { get; set; }
 
     public bool HasSelection => SelectedEntry is not null;
-
-    #endregion
-
-    #region 主题
-
-    [ObservableProperty]
-    public partial AppTheme CurrentTheme { get; set; } = AppTheme.System;
-
-    partial void OnCurrentThemeChanged(AppTheme value) => _themeService.Apply(value);
-
-    [RelayCommand]
-    private void SetThemeLight() => CurrentTheme = AppTheme.Light;
-
-    [RelayCommand]
-    private void SetThemeDark() => CurrentTheme = AppTheme.Dark;
-
-    [RelayCommand]
-    private void SetThemeSystem() => CurrentTheme = AppTheme.System;
 
     #endregion
 

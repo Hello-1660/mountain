@@ -73,19 +73,23 @@ public partial class App : Application
         Services = new AppServices();
         Services.Store.Changed += () =>
             DispatcherQueue?.TryEnqueue(() => StoreChanged?.Invoke());
+        // 主题切换：给各窗口根元素设 ElementTheme（运行期改 Application.RequestedTheme 会挂起）。
+        // 先订阅再建窗，启动末尾再套用持久化主题，保证 Main/Dock 都拿到正确主题。
+        Services.Theme.ThemeApplied += ApplyThemeToWindows;
 
         // 启动时只显示 Dock；启动台不自动弹出，改为手动唤起（Dock 启动台按钮 / 热键 / 托盘菜单）
         Window = new MainWindow();
         // 关闭启动台窗口改为隐藏（不能销毁：销毁后 Dock 的"打开启动台"会操作失效窗口导致卡死）
         GetAppWindow(Window)!.Closing += OnMainWindowClosing;
-        // 主题切换：给各窗口根元素设 ElementTheme（运行期改 Application.RequestedTheme 会挂起）
-        Services.Theme.ThemeApplied += ApplyThemeToWindows;
         GetAppWindow(Window)?.Hide();
 
         // Dock 常驻
         Dock = new DockWindow();
         Dock.OpenLibraryRequested += ShowLibrary;
         Dock.ShowDock();
+
+        // 套用上次保存的主题（System/Light/Dark）。
+        Services.Theme.Apply(ParseStoredTheme(Services.Store.LoadStore().Ui.Theme));
 
         // 全局热键 Alt+Shift+M
         _hotkeyService = new HotkeyService();
@@ -127,25 +131,36 @@ public partial class App : Application
     /// </summary>
     private static async Task ScanAndNotifyAsync()
     {
+        await RefreshCatalogAsync();
+    }
+
+    /// <summary>
+    /// 手动/显式刷新应用目录：合并扫描、清理旧图标缓存并通知 UI；设置页的“立即刷新”使用。
+    /// 返回是否成功完成一次刷新。
+    /// </summary>
+    public static async Task<bool> RefreshCatalogAsync()
+    {
         try
         {
-            if (_exiting)
+            if (_exiting || Services is null)
             {
-                return;
+                return false;
             }
 
             var catalog = await Services.ScanAsync();
             if (catalog is null || _exiting)
             {
-                return;
+                return false;
             }
 
             Services.PruneIconCache(catalog);
             NotifyCatalogChanged();
+            return true;
         }
         catch
         {
             // 扫描失败不影响应用运行；下一轮 watcher/看门狗会再试
+            return false;
         }
     }
 
@@ -256,6 +271,29 @@ public partial class App : Application
             mainRoot.RequestedTheme = theme;
         }
         Dock?.ApplyTheme(theme);
+    }
+
+    private static AppTheme ParseStoredTheme(string? value) =>
+        Enum.TryParse<AppTheme>(value, ignoreCase: true, out var theme) ? theme : AppTheme.System;
+
+    /// <summary>
+    /// 切换并持久化主题（外观设置使用）。System / Light / Dark 通过 ThemeService 广播到 Main/Dock。
+    /// </summary>
+    public static void ApplyTheme(AppTheme theme)
+    {
+        if (Services is null || _exiting)
+        {
+            return;
+        }
+
+        Services.Theme.Apply(theme);
+        var store = Services.Store.LoadStore();
+        var value = theme.ToString();
+        if (!string.Equals(store.Ui.Theme, value, StringComparison.OrdinalIgnoreCase))
+        {
+            store.Ui.Theme = value;
+            Services.Store.SaveStore(store);
+        }
     }
 
     /// <summary>显示启动台。首次显示时恢复上次保存的位置。</summary>

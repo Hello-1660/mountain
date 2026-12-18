@@ -370,16 +370,19 @@ public sealed partial class DockWindow : Window
     private async void TrayDockSettings_Click(object sender, RoutedEventArgs e)
     {
         // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）。
-        // 启动时启动台默认不显示，XamlRoot 可能尚未就绪：先显示启动台再弹设置。
-        var dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
-        if (dialogRoot is null)
+        // 无论启动台是首次打开还是已被隐藏，都先确保窗口显示；隐藏窗口的 XamlRoot
+        // 仍然非空，直接弹 ContentDialog 会出现在不可见的位置。
+        App.ShowLibrary();
+
+        XamlRoot? dialogRoot = null;
+        for (var i = 0; i < 20; i++)
         {
-            App.ShowLibrary();
-            for (var i = 0; i < 20 && dialogRoot is null; i++)
+            dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
+            if (dialogRoot is not null)
             {
-                await Task.Delay(50);
-                dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
+                break;
             }
+            await Task.Delay(50);
         }
 
         if (dialogRoot is not null)
