@@ -78,6 +78,14 @@ public class UiSettingsDto
     [JsonPropertyName("dockSpacing")]
     public int DockSpacing { get; set; } = 10;
 
+    /// <summary>Dock 背景材质：Acrylic=通透亚克力玻璃（默认），Solid=纯色玻璃。</summary>
+    [JsonPropertyName("dockBackdrop")]
+    public string DockBackdrop { get; set; } = "Acrylic";
+
+    /// <summary>Dock 左侧是否显示时间/日期小组件（纯本地时钟，无额外进程）。</summary>
+    [JsonPropertyName("dockShowClock")]
+    public bool DockShowClock { get; set; } = true;
+
     /// <summary>是否双击启动应用（默认单击启动）。</summary>
     [JsonPropertyName("launchOnDoubleClick")]
     public bool LaunchOnDoubleClick { get; set; }

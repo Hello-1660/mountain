@@ -470,7 +470,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="Dock 外观" FontSize="15" FontWeight="SemiBold" />
-                                        <TextBlock Text="拖动滑块实时预览 Dock 图标大小和间距，关闭设置时自动保存。"
+                                        <TextBlock Text="调整 Dock 的尺寸、背景材质与时钟小组件；滑杆会实时预览，关闭时自动保存。"
                                                    FontSize="12"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
@@ -518,6 +518,52 @@
                                     <TextBlock Text="0–24 px" FontSize="11"
                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
+
+                                <Grid ColumnSpacing="12" Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="背景材质" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="通透玻璃会模糊壁纸并透出色彩；纯色模式更沉稳。"
+                                                   FontSize="11"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                                                VerticalAlignment="Center">
+                                        <RadioButton x:Name="DockGlassRadio"
+                                                     Content="通透玻璃"
+                                                     GroupName="DockBackdrop"
+                                                     Checked="DockBackdrop_Checked" />
+                                        <RadioButton x:Name="DockSolidRadio"
+                                                     Content="纯色"
+                                                     GroupName="DockBackdrop"
+                                                     Checked="DockBackdrop_Checked" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnSpacing="12" Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="显示时钟小组件" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="在 Dock 左侧显示时间与日期；每 10 秒本地刷新，无额外进程。"
+                                                   FontSize="11"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1"
+                                                  x:Name="DockClockToggle"
+                                                  OnContent="开"
+                                                  OffContent="关"
+                                                  Toggled="DockClockToggle_Toggled"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="显示时钟小组件" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 

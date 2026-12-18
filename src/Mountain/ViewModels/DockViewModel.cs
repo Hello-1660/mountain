@@ -64,6 +64,32 @@ public partial class DockViewModel : ObservableObject
         RequestLayoutRefresh();
     }
 
+    /// <summary>Dock 是否使用通透亚克力玻璃背景（false = 纯色背景）。</summary>
+    [ObservableProperty]
+    public partial bool DockGlass { get; set; } = true;
+
+    partial void OnDockGlassChanged(bool value)
+    {
+        OnPropertyChanged(nameof(GlassVisibility));
+        OnPropertyChanged(nameof(SolidVisibility));
+    }
+
+    public Visibility GlassVisibility => DockGlass ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility SolidVisibility => DockGlass ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Dock 左侧是否显示时间/日期小组件。</summary>
+    [ObservableProperty]
+    public partial bool DockShowClock { get; set; } = true;
+
+    partial void OnDockShowClockChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ClockVisibility));
+        RequestLayoutRefresh();
+    }
+
+    public Visibility ClockVisibility => DockShowClock ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>外观或尺寸设置变化，UI 据此重算窗口尺寸/重新居中。</summary>
     public event Action? LayoutRefreshRequested;
 
@@ -80,6 +106,8 @@ public partial class DockViewModel : ObservableObject
         var store = _services.Store.LoadStore();
         store.Ui.DockIconSize = IconSize;
         store.Ui.DockSpacing = ItemSpacing;
+        store.Ui.DockBackdrop = DockGlass ? "Acrylic" : "Solid";
+        store.Ui.DockShowClock = DockShowClock;
         _services.Store.SaveStore(store);
     }
 
@@ -114,6 +142,8 @@ public partial class DockViewModel : ObservableObject
         // 先设字段再触发刷新，避免构造期事件抖动
         IconSize = ui.DockIconSize > 0 ? ui.DockIconSize : 44;
         ItemSpacing = ui.DockSpacing >= 0 ? ui.DockSpacing : 8;
+        DockGlass = !string.Equals(ui.DockBackdrop, "Solid", StringComparison.OrdinalIgnoreCase);
+        DockShowClock = ui.DockShowClock;
     }
 
     private void OnDataChanged()

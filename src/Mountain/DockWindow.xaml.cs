@@ -22,23 +22,26 @@ public sealed partial class DockWindow : Window
     private AppWindow? _appWindow;
     private DockLayoutService? _layoutService;
     private nint _hwnd;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _clockTimer;
 
     /// <summary>请求打开启动台（由 App 订阅）。</summary>
     public event Action? OpenLibraryRequested;
 
     // 布局常量（DIP）
-    private const double RootPadH = 10;     // RootBorder 左右 padding
-    private const double RootPadV = 8;      // RootBorder 上下 padding
+    private const double RootPadH = 14;     // Dock 内容左右内边距
+    private const double RootPadV = 11;     // Dock 内容上下内边距
     private const double RootBorderW = 0;   // 无边框（原 1px 亮边白线已去掉）
     private const double SeparatorWidth = 1 + 2 * 2; // 1px 线 + 左右 margin 2
     private const double LauncherMargin = 4; // 启动台按钮左右 margin
-    private const double HintEstimate = 150; // 空状态提示文字估计宽度
-    private const int BottomMargin = 12;     // 距工作区底部（DIP）
+    private const double HintEstimate = 172; // 空状态提示文字估计宽度（中文 12px 实测约 154 + 左右 margin 8，留余量）
+    private const double ClockBlockWidth = 100 + 10 + 1 + 10; // 时钟 100 + 右 margin 10 + 分隔线 1+10
+    private const int BottomMargin = 14;     // 距工作区底部（DIP）
 
     public DockWindow()
     {
         InitializeComponent();
         SetupWindow();
+        StartClock();
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
         ViewModel.LaunchRequested += OnLaunch;
 
@@ -57,6 +60,26 @@ public sealed partial class DockWindow : Window
             new PointerEventHandler(OnDockPointerReleased), true);
         RootBorder.AddHandler(UIElement.PointerCaptureLostEvent,
             new PointerEventHandler(OnDockPointerReleased), true);
+    }
+
+    private readonly string[] _weekdayNames = { "周日", "周一", "周二", "周三", "周四", "周五", "周六" };
+
+    /// <summary>Dock 时钟小组件：每 10 秒刷新一次，纯本地计算，无额外进程/网络。</summary>
+    private void StartClock()
+    {
+        UpdateClock();
+        _clockTimer = DispatcherQueue.CreateTimer();
+        _clockTimer.Interval = TimeSpan.FromSeconds(10);
+        _clockTimer.IsRepeating = true;
+        _clockTimer.Tick += (_, _) => UpdateClock();
+        _clockTimer.Start();
+    }
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        ClockTimeText.Text = now.ToString("HH:mm");
+        ClockDateText.Text = $"{now.Month}月{now.Day}日 {_weekdayNames[(int)now.DayOfWeek]}";
     }
 
     #region 拖拽移动
@@ -232,15 +255,19 @@ public sealed partial class DockWindow : Window
         var spacing = (double)ViewModel.ItemSpacing;
         var count = ViewModel.PinnedEntries.Count;
 
-        // 内容宽度（DIP）：padding + 边框 + 磁贴(图标+间距) + 分隔线 + 启动台按钮
+        // 内容宽度（DIP）：padding + 边框 + 时钟小组件 + 磁贴(图标+间距) + 分隔线 + 启动台按钮
+        var clockDip = ViewModel.DockShowClock ? ClockBlockWidth : 0;
         var widthDip = 2 * RootPadH + 2 * RootBorderW
+                     + clockDip
                      + count * (icon + spacing)
                      + (count > 0 ? SeparatorWidth : 0)
                      + (icon + 2 * LauncherMargin)
                      + (count == 0 ? HintEstimate : 0);
 
         // 高度（DIP）：图标 + 上下 padding + 边框 + 余量
-        var heightDip = icon + 2 * RootPadV + 2 * RootBorderW + 4;
+        // 时钟两行约 35 DIP；图标较小时至少保留 44 DIP 内容高度，避免上下留白被时钟挤没。
+        var contentHeightDip = Math.Max(icon, ViewModel.DockShowClock ? 44 : 0);
+        var heightDip = contentHeightDip + 2 * RootPadV + 2 * RootBorderW + 4;
 
         var scale = GetDpiScale();
         var widthPx = (int)Math.Ceiling(widthDip * scale);

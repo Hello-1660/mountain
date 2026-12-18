@@ -44,6 +44,7 @@ public sealed partial class SettingsDialog : ContentDialog
     private AppTheme _selectedTheme = AppTheme.System;
     private string? _restoringId;
     private bool _initializingSliders = true;
+    private bool _initializingDockOptions = true;
     private bool _startupSyncing;
     private bool _addBusy;
     private bool _refreshBusy;
@@ -79,6 +80,12 @@ public sealed partial class SettingsDialog : ContentDialog
         SpacingSlider.Value = spacing;
         _initializingSliders = false;
         UpdateSliderValueLabels();
+
+        var glass = !string.Equals(ui?.DockBackdrop, "Solid", StringComparison.OrdinalIgnoreCase);
+        DockGlassRadio.IsChecked = glass;
+        DockSolidRadio.IsChecked = !glass;
+        DockClockToggle.IsOn = ui?.DockShowClock ?? true;
+        _initializingDockOptions = false;
 
         _selectedTheme = services?.Theme.Current ?? AppTheme.System;
         ApplyThemeToDialog(_selectedTheme);
@@ -266,6 +273,38 @@ public sealed partial class SettingsDialog : ContentDialog
         {
             dockVm.ItemSpacing = value;
         }
+    }
+
+    private void DockBackdrop_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_initializingDockOptions)
+        {
+            return;
+        }
+
+        // 先实时切换 Dock 预览；具体落盘由 PersistPendingEdits 在切主题/管理操作/关闭时统一完成。
+        if (App.Dock?.ViewModel is { } dockVm)
+        {
+            dockVm.DockGlass = DockGlassRadio.IsChecked == true;
+        }
+
+        // 立即持久化，避免后台目录刷新触发 StoreChanged 时把尚未保存的预览退回旧值。
+        PersistPendingEdits();
+    }
+
+    private void DockClockToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializingDockOptions || DockClockToggle is null)
+        {
+            return;
+        }
+
+        if (App.Dock?.ViewModel is { } dockVm)
+        {
+            dockVm.DockShowClock = DockClockToggle.IsOn;
+        }
+
+        PersistPendingEdits();
     }
 
     private void UpdateSliderValueLabels()
@@ -748,6 +787,9 @@ public sealed partial class SettingsDialog : ContentDialog
             var iconSize = Math.Clamp((int)Math.Round(IconSizeSlider.Value), 28, 64);
             var spacing = Math.Clamp((int)Math.Round(SpacingSlider.Value), 0, 24);
             var doubleClick = DoubleClickRadio.IsChecked == true;
+            var glass = DockGlassRadio?.IsChecked != false;
+            var backdrop = glass ? "Acrylic" : "Solid";
+            var showClock = DockClockToggle?.IsOn ?? true;
 
             var store = services.Store.LoadStore();
             store.Ui ??= new UiSettingsDto();
@@ -771,6 +813,18 @@ public sealed partial class SettingsDialog : ContentDialog
                 changed = true;
             }
 
+            if (!string.Equals(store.Ui.DockBackdrop, backdrop, StringComparison.OrdinalIgnoreCase))
+            {
+                store.Ui.DockBackdrop = backdrop;
+                changed = true;
+            }
+
+            if (store.Ui.DockShowClock != showClock)
+            {
+                store.Ui.DockShowClock = showClock;
+                changed = true;
+            }
+
             if (changed)
             {
                 services.Store.SaveStore(store);
@@ -787,6 +841,16 @@ public sealed partial class SettingsDialog : ContentDialog
                 if (dockVm.ItemSpacing != spacing)
                 {
                     dockVm.ItemSpacing = spacing;
+                }
+
+                if (dockVm.DockGlass != glass)
+                {
+                    dockVm.DockGlass = glass;
+                }
+
+                if (dockVm.DockShowClock != showClock)
+                {
+                    dockVm.DockShowClock = showClock;
                 }
             }
         }
