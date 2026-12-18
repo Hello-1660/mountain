@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew Mountain TLS certificate (TLS-ALPN-01)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mountain-renew-cert.sh
+TimeoutStartSec=150

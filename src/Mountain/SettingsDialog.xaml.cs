@@ -3,10 +3,11 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Mountain.Data;
 using Mountain.Services;
-using Windows.ApplicationModel;
 using Windows.Storage.Pickers;
+using Windows.System;
 
 namespace Mountain;
 
@@ -34,29 +35,39 @@ public sealed class RemovedAppItem
 /// </summary>
 public sealed partial class SettingsDialog : ContentDialog
 {
-    private const string StartupTaskId = "MountainStartup";
-
     private static int _isOpen;
+
+    /// <summary>设置对话框是否正在显示（自动更新弹窗先避开它，ContentDialog 不能同时开两个）。</summary>
+    public static bool IsOpen => Volatile.Read(ref _isOpen) == 1;
 
     private readonly CatalogService? _catalog;
 
-    private StartupTask? _startupTask;
+    private StartupController? _startupController;
     private AppTheme _selectedTheme = AppTheme.System;
     private string? _restoringId;
     private bool _initializingSliders = true;
     private bool _initializingDockOptions = true;
+    private bool _initializingUpdateOptions = true;
     private bool _startupSyncing;
     private bool _addBusy;
     private bool _refreshBusy;
     private bool _cleaned;
     private bool _catalogChangedSubscribed;
     private bool _initialized;
+    private bool _manualUpdateCheckRunning;
 
     public ObservableCollection<RemovedAppItem> RemovedApps { get; } = new();
+
+    /// <summary>手动“检查更新”发现可用更新时暂存；设置对话框关闭后由 ShowAsync 弹出更新提示。</summary>
+    public UpdateInfo? PendingUpdate { get; private set; }
 
     public SettingsDialog()
     {
         InitializeComponent();
+
+        // 底部“完成”大按钮已去掉，关闭改由右上角 X 负责；Esc 仍可关闭（ContentDialog 的
+        // 默认 Esc 处理依赖 CloseButton，这里自己兜住，并标记 Handled 避免重复 Hide）。
+        PreviewKeyDown += SettingsDialog_PreviewKeyDown;
 
         RemovedAppsList.ItemsSource = RemovedApps;
 
@@ -87,9 +98,18 @@ public sealed partial class SettingsDialog : ContentDialog
         DockClockToggle.IsOn = ui?.DockShowClock ?? true;
         _initializingDockOptions = false;
 
+        UpdateNotificationsToggle.IsOn = ui?.UpdateNotifications ?? true;
+        _initializingUpdateOptions = false;
+
         _selectedTheme = services?.Theme.Current ?? AppTheme.System;
         ApplyThemeToDialog(_selectedTheme);
         UpdateThemeSelection();
+
+        if (services?.Updates is { } updates)
+        {
+            AppVersionText.Text = $"版本 {updates.CurrentVersion}";
+            UpdateCheckStatusText.Text = $"当前版本 v{updates.CurrentVersion}";
+        }
 
         CategoryList.SelectedIndex = 0;
         UpdateBusyState();
@@ -108,11 +128,13 @@ public sealed partial class SettingsDialog : ContentDialog
         }
 
         SettingsDialog? dialog = null;
+        UpdateInfo? pendingUpdate = null;
         try
         {
             dialog = new SettingsDialog { XamlRoot = xamlRoot };
             await dialog.InitializeAsync();
             await ((ContentDialog)dialog).ShowAsync();
+            pendingUpdate = dialog.PendingUpdate;
         }
         finally
         {
@@ -125,6 +147,23 @@ public sealed partial class SettingsDialog : ContentDialog
                 dialog?.Cleanup();
                 Volatile.Write(ref _isOpen, 0);
             }
+        }
+
+        // 手动检查发现新版本：设置对话框已关闭，再用同一个 XamlRoot 弹更新提示。
+        if (pendingUpdate is not null && App.Services is not null)
+        {
+            await UpdateDialog.ShowAsync(xamlRoot, pendingUpdate, App.Services.Updates);
+        }
+    }
+
+    private void CloseDialogButton_Click(object sender, RoutedEventArgs e) => Hide();
+
+    private void SettingsDialog_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            Hide();
         }
     }
 
@@ -169,6 +208,7 @@ public sealed partial class SettingsDialog : ContentDialog
         AppearancePanel.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
         StartupDockPanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
         AppManagementPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanel.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
 
         switch (index)
         {
@@ -180,9 +220,13 @@ public sealed partial class SettingsDialog : ContentDialog
                 PageTitleText.Text = "启动与 Dock";
                 PageSubtitleText.Text = "设置启动方式、Dock 外观和开机自启。";
                 break;
-            default:
+            case 2:
                 PageTitleText.Text = "应用管理";
                 PageSubtitleText.Text = "手动补充应用、刷新应用列表，并重新添加已移除的应用。";
+                break;
+            default:
+                PageTitleText.Text = "关于与更新";
+                PageSubtitleText.Text = "查看当前版本、访问官网并设置是否接收新版本通知。";
                 break;
         }
 
@@ -192,6 +236,65 @@ public sealed partial class SettingsDialog : ContentDialog
     #endregion
 
     #region 外观与主题
+
+    #region 关于与更新
+
+    private void UpdateNotificationsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializingUpdateOptions)
+        {
+            return;
+        }
+
+        // 先固化 Dock 滑杆等待保存编辑，避免随后的 StoreChanged 把实时预览回退。
+        PersistPendingEdits();
+    }
+
+    private void OpenWebsiteButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(UpdateService.WebsiteUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // 忽略
+        }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var services = App.Services;
+        if (services is null || _manualUpdateCheckRunning)
+        {
+            return;
+        }
+
+        _manualUpdateCheckRunning = true;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateCheckStatusText.Text = "正在检查更新…";
+        try
+        {
+            var result = await services.Updates.CheckAsync(manual: true);
+            UpdateCheckStatusText.Text = result.Message;
+            if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Info is { } info)
+            {
+                PendingUpdate = info;
+                UpdateCheckStatusText.Text = $"{result.Message} 关闭设置后将弹出更新提示。";
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateCheckStatusText.Text = $"检查更新失败：{ex.Message}";
+        }
+        finally
+        {
+            _manualUpdateCheckRunning = false;
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    #endregion
 
     private void ThemeCard_Click(object sender, RoutedEventArgs e)
     {
@@ -317,32 +420,32 @@ public sealed partial class SettingsDialog : ContentDialog
     {
         try
         {
-            _startupTask = await StartupTask.GetAsync(StartupTaskId);
+            _startupController = await StartupController.CreateAsync();
         }
         catch
         {
-            _startupTask = null;
+            _startupController = null;
         }
 
         _startupSyncing = true;
         try
         {
-            StartupToggle.IsEnabled = _startupTask is not null;
-            if (_startupTask is null)
+            StartupToggle.IsEnabled = _startupController is not null;
+            if (_startupController is null)
             {
                 StartupToggle.IsOn = false;
-                ShowStartupHint("仅通过 MSIX 安装的 Mountain 可以设置开机自启。");
+                ShowStartupHint("当前环境无法设置开机自启。");
                 return;
             }
 
-            var state = _startupTask.State;
-            StartupToggle.IsOn = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+            var state = _startupController.State;
+            StartupToggle.IsOn = state == StartupState.Enabled;
 
-            if (state == StartupTaskState.DisabledByUser)
+            if (state == StartupState.DisabledByUser)
             {
                 ShowStartupHint("系统“启动应用”中已禁用本应用，请到任务管理器 → 启动应用里允许。");
             }
-            else if (state == StartupTaskState.DisabledByPolicy)
+            else if (state == StartupState.DisabledByPolicy)
             {
                 ShowStartupHint("系统策略不允许本应用开机自启。");
             }
@@ -359,7 +462,7 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private async void StartupToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_startupSyncing || _startupTask is null)
+        if (_startupSyncing || _startupController is null)
         {
             return;
         }
@@ -370,8 +473,8 @@ public sealed partial class SettingsDialog : ContentDialog
         {
             if (StartupToggle.IsOn)
             {
-                var state = await _startupTask.RequestEnableAsync();
-                var enabled = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+                var state = await _startupController.RequestEnableAsync();
+                var enabled = state == StartupState.Enabled;
                 if (enabled)
                 {
                     HideStartupHint();
@@ -379,14 +482,14 @@ public sealed partial class SettingsDialog : ContentDialog
                 else
                 {
                     StartupToggle.IsOn = false;
-                    ShowStartupHint(state == StartupTaskState.DisabledByUser
+                    ShowStartupHint(state == StartupState.DisabledByUser
                         ? "系统“启动应用”中已禁用本应用，请到任务管理器 → 启动应用里允许。"
                         : "系统策略不允许本应用开机自启。");
                 }
             }
             else
             {
-                _startupTask.Disable();
+                _startupController.Disable();
                 HideStartupHint();
             }
         }
@@ -398,7 +501,7 @@ public sealed partial class SettingsDialog : ContentDialog
         finally
         {
             _startupSyncing = false;
-            StartupToggle.IsEnabled = _startupTask is not null;
+            StartupToggle.IsEnabled = _startupController is not null;
         }
     }
 
@@ -790,6 +893,7 @@ public sealed partial class SettingsDialog : ContentDialog
             var glass = DockGlassRadio?.IsChecked != false;
             var backdrop = glass ? "Acrylic" : "Solid";
             var showClock = DockClockToggle?.IsOn ?? true;
+            var updateNotifications = UpdateNotificationsToggle?.IsOn ?? true;
 
             var store = services.Store.LoadStore();
             store.Ui ??= new UiSettingsDto();
@@ -822,6 +926,12 @@ public sealed partial class SettingsDialog : ContentDialog
             if (store.Ui.DockShowClock != showClock)
             {
                 store.Ui.DockShowClock = showClock;
+                changed = true;
+            }
+
+            if (store.Ui.UpdateNotifications != updateNotifications)
+            {
+                store.Ui.UpdateNotifications = updateNotifications;
                 changed = true;
             }
 

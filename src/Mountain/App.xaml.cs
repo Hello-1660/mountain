@@ -7,15 +7,15 @@ using Windows.Graphics;
 namespace Mountain;
 
 /// <summary>
-/// 应用入口：常驻 Dock + 可唤出的启动台 + 托盘 + 全局热键。
-/// 启动台只隐藏不销毁；登录自启时只显示 Dock。
+/// 应用入口：常驻 Dock + 按需创建的启动台 + 托盘 + 全局热键。
+/// 启动台关闭即销毁，下次打开时重建并只恢复窗口大小/位置；登录自启时只显示 Dock。
 /// </summary>
 public partial class App : Application
 {
     private static App? _instance;
 
-    /// <summary>启动台窗口（按需显示/隐藏，不销毁）。</summary>
-    public static Window Window { get; private set; } = null!;
+    /// <summary>启动台窗口（按需创建；关闭即销毁，未打开时为 null）。</summary>
+    public static Window? Window { get; private set; }
 
     /// <summary>Dock 窗口（常驻）。</summary>
     public static DockWindow Dock { get; private set; } = null!;
@@ -31,17 +31,23 @@ public partial class App : Application
     /// <summary>存储数据变化后触发（UI 线程），Dock/启动台据此刷新。</summary>
     public static event Action? StoreChanged;
 
-    public static nint WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(Window);
+    public static nint WindowHandle =>
+        Window is null ? nint.Zero : WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
     private HotkeyService? _hotkeyService;
     private static volatile bool _exiting;
     private static Timer? _watchdogTimer;
     private static int _watchdogBusy;
     private static int _catalogNotifyQueued;
+    private static int _updateCheckRunning;
 
-    // 启动台位置持久化
-    private static bool _launcherRestored;
+    // 启动台窗口几何（大小 + 位置）持久化；搜索词/分组等数据状态不保存。
     private static DispatcherQueueTimer? _launcherSaveTimer;
+    private static ElementTheme _appliedTheme = ElementTheme.Default;
+
+    // 恢复保存的窗口大小时的下限（物理像素），避免异常值把窗口压成不可用大小。
+    private const int MinLauncherWidth = 640;
+    private const int MinLauncherHeight = 480;
 
     public App()
     {
@@ -53,7 +59,7 @@ public partial class App : Application
         {
             try
             {
-                var dir = Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+                var dir = AppEnvironment.LocalDataDirectory;
                 File.AppendAllText(
                     Path.Combine(dir, "crash.log"),
                     $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n\n");
@@ -77,12 +83,7 @@ public partial class App : Application
         // 先订阅再建窗，启动末尾再套用持久化主题，保证 Main/Dock 都拿到正确主题。
         Services.Theme.ThemeApplied += ApplyThemeToWindows;
 
-        // 启动时只显示 Dock；启动台不自动弹出，改为手动唤起（Dock 启动台按钮 / 热键 / 托盘菜单）
-        Window = new MainWindow();
-        // 关闭启动台窗口改为隐藏（不能销毁：销毁后 Dock 的"打开启动台"会操作失效窗口导致卡死）
-        GetAppWindow(Window)!.Closing += OnMainWindowClosing;
-        GetAppWindow(Window)?.Hide();
-
+        // 启动时只显示 Dock；启动台不预创建，首次唤起时按需 new MainWindow（关闭即销毁，下次重建）。
         // Dock 常驻
         Dock = new DockWindow();
         Dock.OpenLibraryRequested += ShowLibrary;
@@ -112,6 +113,105 @@ public partial class App : Application
             null,
             CatalogCachePolicy.PollInterval,
             CatalogCachePolicy.PollInterval);
+
+        // 版本检查：启动 8 秒后最多检查一次（UpdateService 内部再用 lastCheckUnix 限制为每 24 小时一次）。
+        ScheduleStartupUpdateCheck();
+    }
+
+    /// <summary>启动后的延迟版本检查（不阻塞 UI；失败/无网络静默忽略）。</summary>
+    private static void ScheduleStartupUpdateCheck()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(8);
+        timer.IsRepeating = false;
+        timer.Tick += async (_, _) =>
+        {
+            timer.Stop();
+            await CheckForUpdatesAsync();
+        };
+        timer.Start();
+    }
+
+    private static async Task CheckForUpdatesAsync()
+    {
+        if (_exiting || Services is null)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _updateCheckRunning, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await Services.Updates.CheckAsync(manual: false);
+            if (_exiting || result.Status != UpdateCheckStatus.UpdateAvailable || result.Info is not { } info)
+            {
+                return;
+            }
+
+            await ShowUpdateDialogAsync(info);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Update] check failed: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _updateCheckRunning, 0);
+        }
+    }
+
+    /// <summary>
+    /// 在启动台的 XamlRoot 上弹出更新提示。若启动台没开，会临时打开；对话关闭（且未开始更新）后再关掉。
+    /// 设置对话框打开期间跳过本次弹窗（ContentDialog 不能同时开两个）。
+    /// </summary>
+    private static async Task ShowUpdateDialogAsync(UpdateInfo info)
+    {
+        if (_exiting || Services is null || SettingsDialog.IsOpen)
+        {
+            return;
+        }
+
+        var openedLauncher = Window is null || GetAppWindow(Window)?.IsVisible != true;
+        if (openedLauncher)
+        {
+            ShowLibrary();
+        }
+
+        XamlRoot? root = null;
+        for (var i = 0; i < 40; i++)
+        {
+            root = (Window?.Content as FrameworkElement)?.XamlRoot;
+            if (root is not null)
+            {
+                break;
+            }
+            await Task.Delay(50);
+        }
+
+        if (root is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await UpdateDialog.ShowAsync(root, info, Services.Updates);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Update] dialog failed: {ex.Message}");
+        }
+        finally
+        {
+            if (openedLauncher && !_exiting && Window is not null)
+            {
+                CloseLibrary();
+            }
+        }
     }
 
     private static void OnWatcherChanged()
@@ -252,20 +352,25 @@ public partial class App : Application
         }
     }
 
-    /// <summary>启动台关闭按钮：取消关闭改为隐藏，窗口保持存活供 Dock 再次打开。</summary>
-    private static void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    /// <summary>
+    /// 启动台关闭时真正销毁（不再取消 Closing / Hide），关闭前把窗口大小与位置落盘。
+    /// </summary>
+    private static void OnLauncherWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_exiting)
-        {
-            return;
-        }
-        args.Cancel = true;
-        SaveLauncherPositionNow();
-        sender.Hide();
+        _launcherSaveTimer?.Stop();
+        SaveLauncherGeometry(sender);
+    }
+
+    /// <summary>窗口销毁后清掉引用；下次 ShowLibrary 会重新创建。</summary>
+    private static void OnLauncherWindowClosed(object sender, WindowEventArgs args)
+    {
+        _launcherSaveTimer?.Stop();
+        Window = null;
     }
 
     private static void ApplyThemeToWindows(ElementTheme theme)
     {
+        _appliedTheme = theme;
         if (Window?.Content is FrameworkElement mainRoot)
         {
             mainRoot.RequestedTheme = theme;
@@ -296,36 +401,104 @@ public partial class App : Application
         }
     }
 
-    /// <summary>显示启动台。首次显示时恢复上次保存的位置。</summary>
+    /// <summary>
+    /// 显示启动台。未打开（从未创建或已真关闭）时新建 MainWindow，并恢复上次保存的大小与位置。
+    /// 搜索词、选中分组、滚动位置等数据状态不保存、不恢复。
+    /// </summary>
     public static void ShowLibrary()
     {
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (Window is null)
+        {
+            CreateLauncherWindow();
+        }
+
+        if (Window is null)
+        {
+            return;
+        }
+
         var appWindow = GetAppWindow(Window);
         if (appWindow is null)
         {
             return;
         }
 
-        if (!_launcherRestored)
-        {
-            _launcherRestored = true;
-            RestoreLauncherPosition(appWindow);
-            appWindow.Changed += OnLauncherWindowChanged;
-        }
-
         appWindow.Show();
         Window.Activate();
     }
 
-    #region 启动台位置持久化
+    /// <summary>新建启动台窗口，接上几何持久化、主题与关闭清理。</summary>
+    private static void CreateLauncherWindow()
+    {
+        var window = new MainWindow();
+        Window = window;
 
-    private static void RestoreLauncherPosition(AppWindow appWindow)
+        var appWindow = GetAppWindow(window);
+        if (appWindow is not null)
+        {
+            RestoreLauncherGeometry(appWindow);
+            appWindow.Changed += OnLauncherWindowChanged;
+            appWindow.Closing += OnLauncherWindowClosing;
+        }
+
+        // 新建窗口不会收到之前的 ThemeApplied 广播，按最近一次主题补设
+        // （MainWindow 内部订阅 ActualThemeChanged 会同步标题栏按钮主题）。
+        if (window.Content is FrameworkElement root)
+        {
+            root.RequestedTheme = _appliedTheme;
+        }
+
+        window.Closed += OnLauncherWindowClosed;
+    }
+
+    #region 启动台窗口几何持久化（只保存大小 + 位置）
+
+    /// <summary>
+    /// 恢复上次保存的窗口大小与位置（物理像素），并夹紧到目标显示器工作区。
+    /// 旧 store 没有 launcherWidth/Height 时保持系统默认大小；只恢复几何，不恢复数据状态。
+    /// </summary>
+    private static void RestoreLauncherGeometry(AppWindow appWindow)
     {
         var ui = Services?.Store.LoadStore().Ui;
-        if (ui is null || ui.LauncherX < 0 || ui.LauncherY < 0)
+        if (ui is null)
         {
             return;
         }
-        MoveLauncherClamped(appWindow, ui.LauncherX, ui.LauncherY);
+
+        var hasSize = ui.LauncherWidth > 0 && ui.LauncherHeight > 0;
+        var hasPosition = ui.LauncherX >= 0 && ui.LauncherY >= 0;
+        var size = appWindow.Size;
+        var pos = appWindow.Position;
+
+        var targetW = hasSize ? ui.LauncherWidth : size.Width;
+        var targetH = hasSize ? ui.LauncherHeight : size.Height;
+        var targetX = hasPosition ? ui.LauncherX : pos.X;
+        var targetY = hasPosition ? ui.LauncherY : pos.Y;
+
+        var area = DisplayArea.GetFromPoint(
+            new PointInt32(targetX + targetW / 2, targetY + targetH / 2),
+            DisplayAreaFallback.Primary);
+        var work = area.WorkArea;
+
+        if (hasSize)
+        {
+            targetW = Math.Clamp(targetW, MinLauncherWidth, Math.Max(MinLauncherWidth, work.Width));
+            targetH = Math.Clamp(targetH, MinLauncherHeight, Math.Max(MinLauncherHeight, work.Height));
+            if (targetW != size.Width || targetH != size.Height)
+            {
+                appWindow.Resize(new SizeInt32(targetW, targetH));
+            }
+        }
+
+        if (hasPosition)
+        {
+            MoveLauncherClamped(appWindow, targetX, targetY);
+        }
     }
 
     private static void MoveLauncherClamped(AppWindow appWindow, int x, int y)
@@ -342,20 +515,20 @@ public partial class App : Application
 
     private static void OnLauncherWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
-        if (!args.DidPositionChange)
+        if (!args.DidPositionChange && !args.DidSizeChange)
         {
             return;
         }
-        // 最大化/最小化状态下的位置不是用户想要恢复的窗口位置，跳过
+        // 最大化/最小化状态下的位置和大小不是用户想恢复的窗口几何，跳过
         if (sender.Presenter is OverlappedPresenter p && p.State != OverlappedPresenterState.Restored)
         {
             return;
         }
-        ScheduleLauncherPositionSave();
+        ScheduleLauncherGeometrySave();
     }
 
-    /// <summary>拖动窗口时位置变化频繁，延迟 400ms 落盘避免每帧写文件。</summary>
-    private static void ScheduleLauncherPositionSave()
+    /// <summary>拖动/缩放窗口时几何变化频繁，延迟 400ms 落盘避免每帧写文件。</summary>
+    private static void ScheduleLauncherGeometrySave()
     {
         var dq = DispatcherQueue;
         if (dq is null)
@@ -366,23 +539,31 @@ public partial class App : Application
         timer.Stop();
         timer.Interval = TimeSpan.FromMilliseconds(400);
         timer.IsRepeating = false;
-        timer.Tick -= OnLauncherSaveTimerTick;
-        timer.Tick += OnLauncherSaveTimerTick;
+        timer.Tick -= OnLauncherGeometrySaveTimerTick;
+        timer.Tick += OnLauncherGeometrySaveTimerTick;
         timer.Start();
     }
 
-    private static void OnLauncherSaveTimerTick(DispatcherQueueTimer sender, object args) =>
-        SaveLauncherPositionNow();
+    private static void OnLauncherGeometrySaveTimerTick(DispatcherQueueTimer sender, object args) =>
+        SaveLauncherGeometryNow();
 
-    private static void SaveLauncherPositionNow()
+    private static void SaveLauncherGeometryNow()
     {
-        if (!_launcherRestored || Services is null || Window is null)
+        if (Services is null || Window is null)
         {
             return;
         }
 
         var appWindow = GetAppWindow(Window);
-        if (appWindow is null)
+        if (appWindow is not null)
+        {
+            SaveLauncherGeometry(appWindow);
+        }
+    }
+
+    private static void SaveLauncherGeometry(AppWindow appWindow)
+    {
+        if (Services is null)
         {
             return;
         }
@@ -392,31 +573,35 @@ public partial class App : Application
         }
 
         var pos = appWindow.Position;
+        var size = appWindow.Size;
         var store = Services.Store.LoadStore();
-        if (store.Ui.LauncherX == pos.X && store.Ui.LauncherY == pos.Y)
+        var ui = store.Ui;
+        if (ui.LauncherX == pos.X && ui.LauncherY == pos.Y &&
+            ui.LauncherWidth == size.Width && ui.LauncherHeight == size.Height)
         {
             return;
         }
 
-        store.Ui.LauncherX = pos.X;
-        store.Ui.LauncherY = pos.Y;
+        ui.LauncherX = pos.X;
+        ui.LauncherY = pos.Y;
+        ui.LauncherWidth = size.Width;
+        ui.LauncherHeight = size.Height;
         Services.Store.SaveStore(store);
     }
 
     #endregion
 
-    /// <summary>隐藏启动台（不退出进程）。</summary>
-    public static void HideLibrary() => GetAppWindow(Window)?.Hide();
+    /// <summary>关闭启动台（真关闭窗口；下次 ShowLibrary 重新创建）。</summary>
+    public static void CloseLibrary() => Window?.Close();
 
-    /// <summary>热键切换启动台显隐。</summary>
+    /// <summary>热键切换启动台显隐（可见时真关闭）。</summary>
     private static void ToggleLibrary()
     {
         DispatcherQueue?.TryEnqueue(() =>
         {
-            var appWindow = GetAppWindow(Window);
-            if (appWindow is not null && appWindow.IsVisible)
+            if (Window is not null && GetAppWindow(Window) is { IsVisible: true })
             {
-                HideLibrary();
+                CloseLibrary();
             }
             else
             {
@@ -435,8 +620,8 @@ public partial class App : Application
     /// <summary>退出应用。</summary>
     public static void ExitApp()
     {
-        _exiting = true; // 允许真正关闭窗口，不再拦截为隐藏
-        SaveLauncherPositionNow();
+        _exiting = true;
+        SaveLauncherGeometryNow();
 
         // 停止看门狗与 watcher，退出过程中不再触发扫描/刷新。
         try

@@ -27,10 +27,9 @@ public sealed class StoreService
 
     public StoreService(string? dataDir = null)
     {
-        // MSIX 打包应用下 Environment.GetFolderPath(LocalApplicationData) 会被重定向，
-        // 写进去的数据进程重启后读不到。必须用 WinRT ApplicationData.LocalFolder 才是
-        // 真实持久目录（%LOCALAPPDATA%\Packages\<PFN>\LocalState）。
-        _dataDir = dataDir ?? Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+        // MSIX 打包：用 WinRT ApplicationData.LocalFolder（%LOCALAPPDATA%\Packages\<PFN>\LocalState）；
+        // 未打包 exe（Inno 安装器）：AppEnvironment 会退回 %LOCALAPPDATA%\Mountain。
+        _dataDir = dataDir ?? AppEnvironment.LocalDataDirectory;
         Directory.CreateDirectory(_dataDir);
         Directory.CreateDirectory(IconsDir);
 

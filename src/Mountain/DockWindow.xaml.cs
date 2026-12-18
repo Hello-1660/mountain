@@ -6,7 +6,6 @@ using Mountain.Interop;
 using Mountain.Models;
 using Mountain.Services;
 using Mountain.ViewModels;
-using Windows.ApplicationModel;
 using WinRT.Interop;
 
 namespace Mountain;
@@ -29,6 +28,7 @@ public sealed partial class DockWindow : Window
     public event Action? OpenLibraryRequested;
 
     // 布局常量（DIP）
+    private const double DockCornerRadius = 16; // Dock 外轮廓圆角；须与 XAML 资源 DockCornerRadius 一致
     private const double RootPadH = 14;     // Dock 内容左右内边距
     private const double RootPadV = 11;     // Dock 内容上下内边距
     private const double RootBorderW = 0;   // 无边框（原 1px 亮边白线已去掉）
@@ -43,8 +43,10 @@ public sealed partial class DockWindow : Window
         InitializeComponent();
         // Dock 永不激活（WS_EX_NOACTIVATE）：默认 DesktopAcrylicBackdrop 会退化为 #2C2C2C，
         // 必须用自定义背景强制 IsInputActive=true 才会得到真实 DWM 亚克力模糊。
+        // 亚克力挂在视觉树里的 SystemBackdropElement 上（元素级圆角裁剪），不再设 Window.SystemBackdrop：
+        // 窗口级底板由 DWM 按整窗矩形绘制，SetWindowRgn 裁不到它，圆角外会漏出矩形底板。
         _acrylicBackdrop = new DockAcrylicBackdrop();
-        SystemBackdrop = _acrylicBackdrop;
+        BackdropElement.SystemBackdrop = _acrylicBackdrop;
         SetupWindow();
         StartClock();
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
@@ -238,6 +240,20 @@ public sealed partial class DockWindow : Window
             // 旧系统不支持该属性时忽略
         }
 
+        // 关掉 DWM 给顶层窗口画的系统圆角 + 投影：DWMWCP_DONOTROUND 会让 DWM 连窗口阴影一起停掉
+        // （之前那圈按窗口矩形铺的暗色阴影就是它画的，圆角玻璃外会露出“突出”的暗边）。
+        // Dock 的圆角/玻璃全部由 XAML + 元素级 SystemBackdropElement 自己画，不需要 DWM 再画。
+        try
+        {
+            var corner = NativeMethods.DWMWCP_DONOTROUND;
+            NativeMethods.DwmSetWindowAttribute(
+                _hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+        }
+        catch
+        {
+            // 旧系统不支持该属性时忽略
+        }
+
         // 恢复上次拖动保存的位置
         _pendingPosition = LoadSavedPosition();
         _userMoved = _pendingPosition is not null;
@@ -296,8 +312,9 @@ public sealed partial class DockWindow : Window
     }
 
     /// <summary>
-    /// 用窗口区域裁出与 Dock 玻璃一致的 24 DIP 圆角。
-    /// 否则系统亚克力底板/纯色回退底会在玻璃圆角外露出一圈矩形边（用户反馈的“黑框”）。
+    /// 用窗口区域裁出与 Dock 玻璃一致的圆角（DockCornerRadius）。
+    /// 亚克力本身已改由元素级 SystemBackdropElement 裁剪；这里再兜住窗口默认底板/回退纯色底，
+    /// 避免它们在玻璃圆角外露出一圈矩形边（用户反馈的黑框）。
     /// </summary>
     private void ApplyWindowShape(int widthPx, int heightPx)
     {
@@ -306,7 +323,7 @@ public sealed partial class DockWindow : Window
             return;
         }
 
-        var radiusPx = (int)Math.Round(24 * GetDpiScale());
+        var radiusPx = (int)Math.Round(DockCornerRadius * GetDpiScale());
         var rgn = NativeMethods.CreateRoundRectRgn(0, 0, widthPx + 1, heightPx + 1,
             radiusPx * 2, radiusPx * 2);
         if (rgn != nint.Zero)
@@ -386,10 +403,9 @@ public sealed partial class DockWindow : Window
     {
         try
         {
-            var task = await StartupTask.GetAsync("MountainStartup");
-            TrayAutoStartToggle.IsChecked =
-                task.State == StartupTaskState.Enabled || task.State == StartupTaskState.EnabledByPolicy;
-            TrayAutoStartToggle.IsEnabled = true;
+            var startup = await StartupController.CreateAsync();
+            TrayAutoStartToggle.IsChecked = startup?.IsEnabled == true;
+            TrayAutoStartToggle.IsEnabled = startup is not null;
         }
         catch
         {
@@ -402,16 +418,22 @@ public sealed partial class DockWindow : Window
     {
         try
         {
-            var task = await StartupTask.GetAsync("MountainStartup");
+            var startup = await StartupController.CreateAsync();
+            if (startup is null)
+            {
+                TrayAutoStartToggle.IsChecked = false;
+                TrayAutoStartToggle.IsEnabled = false;
+                return;
+            }
+
             if (TrayAutoStartToggle.IsChecked)
             {
-                var state = await task.RequestEnableAsync();
-                TrayAutoStartToggle.IsChecked =
-                    state == StartupTaskState.Enabled || state == StartupTaskState.EnabledByPolicy;
+                var state = await startup.RequestEnableAsync();
+                TrayAutoStartToggle.IsChecked = state == StartupState.Enabled;
             }
             else
             {
-                task.Disable();
+                startup.Disable();
             }
         }
         catch

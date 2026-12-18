@@ -103,6 +103,17 @@ public class UiSettingsDto
 
     [JsonPropertyName("launcherY")]
     public int LauncherY { get; set; } = -1;
+
+    /// <summary>启动台窗口上次大小（物理像素；-1 表示未保存，使用系统默认大小）。</summary>
+    [JsonPropertyName("launcherWidth")]
+    public int LauncherWidth { get; set; } = -1;
+
+    [JsonPropertyName("launcherHeight")]
+    public int LauncherHeight { get; set; } = -1;
+
+    /// <summary>是否在启动后自动检查新版本并弹窗提示（每天最多一次）。</summary>
+    [JsonPropertyName("updateNotifications")]
+    public bool UpdateNotifications { get; set; } = true;
 }
 
 /// <summary>catalog.json：扫描索引缓存（可重建）。</summary>

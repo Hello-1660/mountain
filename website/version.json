@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "downloadUrl": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.0-x64.exe",
+  "sha256": "2BB4B2DC4496A918F4FD2C6B25863B93535EAC94AFE35FA8D583E4CEE8CF3AD4",
+  "notes": "版本 2.0.0\n• 版本号升级至 2.0.0，重新打包安装器并更新官网版本清单\n• 作者与发布者信息统一为 River Side，安装包与“关于与更新”同步展示\n• 保留玻璃 Dock、启动台搜索与分组、时钟小组件、主题与自动更新功能",
+  "publishedAt": "2026-12-18"
+}

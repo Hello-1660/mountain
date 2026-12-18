@@ -10,6 +10,8 @@ namespace Mountain;
 /// 默认 DesktopAcrylicBackdrop 会跟随窗口激活态，而 Dock 使用 WS_EX_NOACTIVATE 永不激活，
 /// 因此系统会退回 #2C2C2C 纯色底（在圆角外露出一圈“黑框”，且看不到壁纸模糊）。
 /// 这里显式把系统背景配置的 IsInputActive 固定为 true，让 DWM 亚克力始终生效。
+/// 另用 Thin 变体 + 低 TintOpacity/LuminosityOpacity，避免暗色 Acrylic 默认的高不透明度深色 tint
+/// 把壁纸盖成一大块近黑底板。
 /// </summary>
 public sealed class DockAcrylicBackdrop : SystemBackdrop
 {
@@ -24,6 +26,9 @@ public sealed class DockAcrylicBackdrop : SystemBackdrop
         try
         {
             _controller = new DesktopAcrylicController();
+            // Thin 亚克力更清透；默认 Base 暗色材质的深色底很重，容易看起来像大块黑底。
+            _controller.Kind = DesktopAcrylicKind.Thin;
+            ApplyMaterial();
             _controller.AddSystemBackdropTarget(target);
             AttachConfiguration(target, xamlRoot);
         }
@@ -88,6 +93,39 @@ public sealed class DockAcrylicBackdrop : SystemBackdrop
         {
             _configuration.Theme = _theme;
             _controller.SetSystemBackdropConfiguration(_configuration);
+        }
+
+        ApplyMaterial();
+    }
+
+    /// <summary>
+    /// 自定义亚克力的着色与透明度，避免系统暗色 Acrylic 默认的高不透明度深色底把壁纸盖成“黑底”。
+    /// 只保留少量冷色 tint 与亮度层，保证白色图标/时钟文字在壁纸上仍可读。
+    /// </summary>
+    private void ApplyMaterial()
+    {
+        if (_controller is null)
+        {
+            return;
+        }
+
+        var light = _theme == SystemBackdropTheme.Light ||
+                    (_theme == SystemBackdropTheme.Default &&
+                     Application.Current.RequestedTheme == ApplicationTheme.Light);
+
+        if (light)
+        {
+            _controller.TintColor = Windows.UI.Color.FromArgb(255, 244, 247, 252);
+            _controller.TintOpacity = 0.26f;
+            _controller.LuminosityOpacity = 0.28f;
+            _controller.FallbackColor = Windows.UI.Color.FromArgb(255, 232, 237, 245);
+        }
+        else
+        {
+            _controller.TintColor = Windows.UI.Color.FromArgb(255, 10, 16, 28);
+            _controller.TintOpacity = 0.05f;
+            _controller.LuminosityOpacity = 0.08f;
+            _controller.FallbackColor = Windows.UI.Color.FromArgb(255, 20, 26, 36);
         }
     }
 }

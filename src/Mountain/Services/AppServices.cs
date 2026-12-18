@@ -18,6 +18,7 @@ public sealed class AppServices
     public IconService Icons { get; }
     public DirectoryWatcherService Watcher { get; }
     public ThemeService Theme { get; }
+    public UpdateService Updates { get; }
 
     /// <param name="dataDir">
     /// 可选的持久化目录覆盖（测试/验证用临时目录）；null 时使用真实 LocalState。
@@ -35,6 +36,7 @@ public sealed class AppServices
         Icons = new IconService(Store.IconsDir);
         Watcher = new DirectoryWatcherService();
         Theme = new ThemeService();
+        Updates = new UpdateService(Store);
     }
 
     /// <summary>

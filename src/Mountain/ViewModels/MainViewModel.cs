@@ -27,6 +27,14 @@ public partial class MainViewModel : ObservableObject
         private set => SetProperty(ref _visibleEntries, value);
     }
 
+    /// <summary>顶部标题：当前分组名；搜索时显示“xx 的搜索结果”。</summary>
+    [ObservableProperty]
+    public partial string HeaderTitle { get; set; } = "全部应用";
+
+    /// <summary>顶部副标题：当前可见应用数量（搜索时是命中数）。</summary>
+    [ObservableProperty]
+    public partial string HeaderSubtitle { get; set; } = string.Empty;
+
     /// <summary>导航项（内置 + 自定义分组），含显示名与字形图标。</summary>
     public ObservableCollection<NavItem> NavItems { get; } = new();
 
@@ -51,6 +59,15 @@ public partial class MainViewModel : ObservableObject
         // 设置项：是否双击启动（存储变化时同步）
         LaunchOnDoubleClick = services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true;
         App.StoreChanged += OnStoreSettingsChanged;
+    }
+
+    /// <summary>
+    /// 启动台窗口真关闭时退订 App 的全局事件，避免旧的 MainViewModel / MainPage 被静态事件引用而泄漏。
+    /// </summary>
+    public void DetachFromAppEvents()
+    {
+        App.CatalogChanged -= OnCatalogChanged;
+        App.StoreChanged -= OnStoreSettingsChanged;
     }
 
     /// <summary>是否双击启动应用（默认单击启动）。</summary>
@@ -357,7 +374,21 @@ public partial class MainViewModel : ObservableObject
         }
 
         // 整体替换集合：一次性通知 UI，避免 Clear + 逐条 Add 造成多次布局重排/卡顿
-        VisibleEntries = new ObservableCollection<AppEntry>(source);
+        var visible = new ObservableCollection<AppEntry>(source);
+        VisibleEntries = visible;
+
+        // 顶部标题区：标题跟随分组/搜索词，副标题显示当前数量
+        var groupLabel = NavItems.FirstOrDefault(n => n.Id == SelectedNavId)?.Label ?? "全部应用";
+        if (query.Length > 0)
+        {
+            HeaderTitle = $"“{query}”的搜索结果";
+            HeaderSubtitle = $"找到 {visible.Count} 个应用";
+        }
+        else
+        {
+            HeaderTitle = groupLabel;
+            HeaderSubtitle = $"共 {visible.Count} 个应用";
+        }
     }
 
     private IEnumerable<AppEntry> GetGroupEntries(string groupId)

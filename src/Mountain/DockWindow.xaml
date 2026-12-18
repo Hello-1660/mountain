@@ -21,8 +21,8 @@
                     <!-- Default = 暗色 -->
                     <ResourceDictionary x:Key="Default">
                         <LinearGradientBrush x:Key="DockAcrylicBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#301B2433" Offset="0" />
-                            <GradientStop Color="#40101520" Offset="1" />
+                            <GradientStop Color="#081B2433" Offset="0" />
+                            <GradientStop Color="#0F101520" Offset="1" />
                         </LinearGradientBrush>
                         <LinearGradientBrush x:Key="DockSolidBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#FF2B3240" Offset="0" />
@@ -40,8 +40,8 @@
                     <!-- 亮色 -->
                     <ResourceDictionary x:Key="Light">
                         <LinearGradientBrush x:Key="DockAcrylicBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#73FFFFFF" Offset="0" />
-                            <GradientStop Color="#4DECF1F8" Offset="1" />
+                            <GradientStop Color="#4DFFFFFF" Offset="0" />
+                            <GradientStop Color="#26ECF1F8" Offset="1" />
                         </LinearGradientBrush>
                         <LinearGradientBrush x:Key="DockSolidBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#FFFAFBFD" Offset="0" />
@@ -57,6 +57,10 @@
                         <SolidColorBrush x:Key="DockPressedBrush" Color="#24000000" />
                     </ResourceDictionary>
                 </ResourceDictionary.ThemeDictionaries>
+
+                <!-- Dock 外轮廓圆角（DIP）：比原来的 24 更收敛，更接近 Win11 的悬浮面板而不是 macOS 胶囊。
+                     改这里时要同步 DockWindow.DockCornerRadius（SetWindowRgn 用同一数值）。 -->
+                <CornerRadius x:Key="DockCornerRadius">16</CornerRadius>
 
                 <!-- Dock 磁贴/启动台按钮：自定义模板实现 Win11 任务栏式 hover/pressed 圆角高亮 -->
                 <Style x:Key="DockTileButtonStyle" TargetType="Button">
@@ -143,12 +147,12 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <!-- Dock 主体：24px 圆角悬浮胶囊。
-             通透模式由 DockAcrylicBackdrop（自定义 SystemBackdrop，强制 IsInputActive=true 让
-             不激活的 Dock 也能用真实 DWM 亚克力）做背景模糊；这里只叠极淡渐变蒙层 + 顶部 rim。
-             窗口本身用 SetWindowRgn 裁成同半径圆角，避免底板在圆角外露出黑色矩形边。 -->
+        <!-- Dock 主体：16px 圆角悬浮条。
+             通透模式下亚克力由视觉树里的 SystemBackdropElement 绘制（Composition RectangleClip 按
+             CornerRadius 裁出圆角），不再挂到 Window.SystemBackdrop 上由 DWM 画整窗矩形底板——
+             否则底板在 XAML 圆角外仍会露出一圈矩形“阴影/底板”边。 -->
         <Border x:Name="RootBorder"
-                CornerRadius="24"
+                CornerRadius="{StaticResource DockCornerRadius}"
                 Padding="0"
                 Background="Transparent"
                 HorizontalAlignment="Stretch"
@@ -178,16 +182,22 @@
 
             <Grid>
                 <!-- 背景层：同一时刻只显示一层；切主题时 ThemeResource 自动换色 -->
+                <!-- 亚克力底板：元素级 SystemBackdrop（ContentExternalBackdropLink，WinAppSDK 2.0+）。它带圆角裁剪，
+                     所以圆角外不会再露出整窗矩形底板。SystemBackdrop 在代码里注入 DockAcrylicBackdrop。
+                     不绑定 GlassVisibility：保持连接，Solid 模式下由上方不透明 SolidLayer 盖住即可（与原 Window.SystemBackdrop 行为一致）。 -->
+                <SystemBackdropElement x:Name="BackdropElement"
+                                       CornerRadius="{StaticResource DockCornerRadius}"
+                                       IsHitTestVisible="False" />
                 <Border x:Name="GlassLayer"
-                        CornerRadius="24"
+                        CornerRadius="{StaticResource DockCornerRadius}"
                         Background="{ThemeResource DockAcrylicBackgroundBrush}"
                         Visibility="{x:Bind ViewModel.GlassVisibility, Mode=OneWay}" />
                 <Border x:Name="SolidLayer"
-                        CornerRadius="24"
+                        CornerRadius="{StaticResource DockCornerRadius}"
                         Background="{ThemeResource DockSolidBackgroundBrush}"
                         Visibility="{x:Bind ViewModel.SolidVisibility, Mode=OneWay}" />
                 <!-- 玻璃边缘：顶部亮、底部淡，避免一整圈硬边框 -->
-                <Border CornerRadius="24"
+                <Border CornerRadius="{StaticResource DockCornerRadius}"
                         BorderBrush="{ThemeResource DockRimBrush}"
                         BorderThickness="1"
                         IsHitTestVisible="False" />

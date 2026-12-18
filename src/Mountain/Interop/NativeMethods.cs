@@ -135,6 +135,12 @@ internal static class NativeMethods
     /// <summary>DWMWA_BORDER_COLOR：Windows 11 22200+ 支持，设 COLOR_NONE 去掉系统 1px 边框。</summary>
     public const int DWMWA_BORDER_COLOR = 34;
 
+    /// <summary>DWMWA_WINDOW_CORNER_PREFERENCE：Win11 的窗口圆角偏好（22000+）。</summary>
+    public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+
+    /// <summary>DWMWCP_DONOTROUND：不让 DWM 画系统圆角/投影；Dock 自己画圆角，也就没有那圈 DWM 窗口阴影。</summary>
+    public const int DWMWCP_DONOTROUND = 1;
+
     /// <summary>DWMWA_COLOR_NONE = 0xFFFFFFFE。</summary>
     public static readonly int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
 

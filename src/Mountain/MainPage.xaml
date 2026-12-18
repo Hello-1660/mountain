@@ -16,9 +16,28 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 顶栏只保留搜索：主题、启动方式、Dock 尺寸与已移除应用统一收进设置页 -->
-        <Grid Grid.Row="0" Padding="24,16,24,8">
-            <AutoSuggestBox x:Name="SearchBox"
+        <!-- 顶部标题区：左侧当前分组 + 数量，右侧定宽搜索框。
+             不再用一条横跨整窗的长搜索框（之前留下大片空白，显得很空）。 -->
+        <Grid Grid.Row="0" Padding="24,18,24,10" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="330" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.HeaderTitle, Mode=OneWay}"
+                           FontSize="24" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind ViewModel.HeaderSubtitle, Mode=OneWay}"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <AutoSuggestBox Grid.Column="1"
+                            x:Name="SearchBox"
+                            VerticalAlignment="Center"
+                            CornerRadius="8"
                             PlaceholderText="搜索应用（名称 / 别名 / 路径）"
                             QueryIcon="Find"
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />

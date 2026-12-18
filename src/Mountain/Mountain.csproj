@@ -16,6 +16,15 @@
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
+    <Product>Mountain</Product>
+    <Authors>River Side</Authors>
+    <Company>River Side</Company>
+    <Copyright>© 2026 River Side</Copyright>
+    <Description>Mountain — Windows 11 桌面启动台</Description>
   </PropertyGroup>
 
   <ItemGroup>

@@ -4,3 +4,9 @@
 *.appx
 devcert.pfx
 devcert.cer
+*.exe
+publish-unpackaged/
+
+# Development certificate
+devcert-river-side.pfx
+devcert-river-side.cer

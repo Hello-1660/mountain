@@ -1,0 +1,29 @@
+{
+  "name": "Mountain — Windows 11 桌面启动台",
+  "short_name": "Mountain",
+  "description": "为 Windows 11 打造的桌面启动台：玻璃 Dock、应用搜索与分组、全局热键。",
+  "author": "River Side",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050a11",
+  "theme_color": "#050a11",
+  "icons": [
+    {
+      "src": "/assets/icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
