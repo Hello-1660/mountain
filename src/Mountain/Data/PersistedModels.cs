@@ -109,6 +109,10 @@ public class CatalogFile
     [JsonPropertyName("removed")]
     public List<string> Removed { get; set; } = new();
 
+    /// <summary>被用户「从启动台移除」的应用详情（供“已移除的应用”列表查看/恢复）。</summary>
+    [JsonPropertyName("removedApps")]
+    public List<ScannedAppDto> RemovedApps { get; set; } = new();
+
     [JsonPropertyName("version")]
     public int Version { get; set; } = 2;
 }

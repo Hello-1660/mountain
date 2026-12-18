@@ -28,10 +28,11 @@ public sealed class DirectoryWatcherService : IDisposable
         {
             Path.Combine(appData, @"Microsoft\Windows\Start Menu\Programs"),
             Path.Combine(programData, @"Microsoft\Windows\Start Menu\Programs"),
-            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)
         };
 
-        foreach (var dir in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in dirs.Where(d => !string.IsNullOrEmpty(d)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!Directory.Exists(dir))
             {

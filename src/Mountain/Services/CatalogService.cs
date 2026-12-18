@@ -12,6 +12,7 @@ namespace Mountain.Services;
 public sealed class CatalogService
 {
     private readonly StoreService _store;
+    private readonly object _gate = new();
     private CatalogFile _catalog;
 
     public CatalogService(StoreService store)
@@ -26,6 +27,14 @@ public sealed class CatalogService
     /// 全量扫描。手动添加项与黑名单会被保留。返回最新目录。
     /// </summary>
     public CatalogFile Refresh()
+    {
+        lock (_gate)
+        {
+            return RefreshCore();
+        }
+    }
+
+    private CatalogFile RefreshCore()
     {
         var scanned = new List<ScannedAppDto>();
 
@@ -50,15 +59,69 @@ public sealed class CatalogService
 
     public CatalogFile Load() => _store.LoadCatalog();
 
-    /// <summary>拉黑（从启动台移除）。手动重加同一路径即恢复。</summary>
+    /// <summary>从启动台移除：加入黑名单，同时保留应用详情供“已移除的应用”查看/恢复。</summary>
     public void Remove(string id)
     {
-        _catalog.Apps.RemoveAll(a => a.Id == id);
-        if (!_catalog.Removed.Contains(id))
+        lock (_gate)
         {
-            _catalog.Removed.Add(id);
+            var app = _catalog.Apps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
+            _catalog.Apps.RemoveAll(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (app is not null && !_catalog.RemovedApps.Any(r => string.Equals(r.Id, app.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                _catalog.RemovedApps.Add(app);
+            }
+            if (!_catalog.Removed.Contains(id, StringComparer.OrdinalIgnoreCase))
+            {
+                _catalog.Removed.Add(id);
+            }
+            _store.SaveCatalog(_catalog);
         }
-        _store.SaveCatalog(_catalog);
+    }
+
+    /// <summary>列出已移除的应用（含旧版只有 id 黑名单的兜底占位）。</summary>
+    public IReadOnlyList<ScannedAppDto> GetRemovedApps()
+    {
+        lock (_gate)
+        {
+            var list = new List<ScannedAppDto>(_catalog.RemovedApps);
+            var known = new HashSet<string>(list.Select(a => a.Id), StringComparer.OrdinalIgnoreCase);
+            foreach (var id in _catalog.Removed)
+            {
+                if (known.Add(id))
+                {
+                    list.Add(new ScannedAppDto { Id = id, Name = id, Valid = false });
+                }
+            }
+            return list;
+        }
+    }
+
+    /// <summary>把已移除的应用重新加回启动台（清黑名单并恢复条目，重新校验路径是否有效）。</summary>
+    public bool Restore(string id)
+    {
+        lock (_gate)
+        {
+            _catalog.Removed.RemoveAll(r => string.Equals(r, id, StringComparison.OrdinalIgnoreCase));
+            var item = _catalog.RemovedApps.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+            _catalog.RemovedApps.RemoveAll(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (item is null)
+            {
+                _store.SaveCatalog(_catalog);
+                return false;
+            }
+
+            if (string.Equals(item.Kind, AppEntryKind.Win32.ToString(), StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrEmpty(item.Path))
+            {
+                item.Valid = File.Exists(item.Path);
+            }
+            if (_catalog.Apps.All(a => !string.Equals(a.Id, item.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                _catalog.Apps.Add(item);
+            }
+            _store.SaveCatalog(_catalog);
+            return true;
+        }
     }
 
     /// <summary>手动添加可执行文件（保留，重扫不丢）。</summary>
@@ -69,24 +132,28 @@ public sealed class CatalogService
             return null;
         }
 
-        var app = new ScannedAppDto
+        lock (_gate)
         {
-            Id = path.ToLowerInvariant(),
-            Name = Path.GetFileNameWithoutExtension(path),
-            Path = path,
-            Kind = AppEntryKind.Win32.ToString(),
-            Source = "手动添加",
-            Manual = true,
-            Valid = true
-        };
+            var app = new ScannedAppDto
+            {
+                Id = path.ToLowerInvariant(),
+                Name = Path.GetFileNameWithoutExtension(path),
+                Path = path,
+                Kind = AppEntryKind.Win32.ToString(),
+                Source = "手动添加",
+                Manual = true,
+                Valid = true
+            };
 
-        _catalog.Removed.RemoveAll(r => string.Equals(r, app.Id, StringComparison.OrdinalIgnoreCase));
-        if (_catalog.Apps.All(a => a.Id != app.Id))
-        {
-            _catalog.Apps.Add(app);
+            _catalog.Removed.RemoveAll(r => string.Equals(r, app.Id, StringComparison.OrdinalIgnoreCase));
+            _catalog.RemovedApps.RemoveAll(r => string.Equals(r.Id, app.Id, StringComparison.OrdinalIgnoreCase));
+            if (_catalog.Apps.All(a => a.Id != app.Id))
+            {
+                _catalog.Apps.Add(app);
+            }
+            _store.SaveCatalog(_catalog);
+            return app;
         }
-        _store.SaveCatalog(_catalog);
-        return app;
     }
 
     #region 扫描来源 1：快捷方式
@@ -259,9 +326,11 @@ public sealed class CatalogService
 
         foreach (var app in apps.OrderBy(a => priority.GetValueOrDefault(a.Source ?? "", 9)))
         {
+            // 关键：按目标 exe（IconKey/Id）去重，而不是按快捷方式 Path——
+            // 多个 .lnk（桌面/开始菜单/公共桌面…）可能指向同一个可执行文件，必须只保留一条。
             var key = !string.IsNullOrEmpty(app.Aumid)
                 ? "aumid:" + app.Aumid
-                : "path:" + Normalize(app.Path ?? app.Id);
+                : "exe:" + Normalize(app.IconKey ?? app.Id);
             if (seen.Add(key))
             {
                 result.Add(app);

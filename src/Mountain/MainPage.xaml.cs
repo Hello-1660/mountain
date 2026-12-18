@@ -262,6 +262,102 @@ public sealed partial class MainPage : Page
         ViewModel.RequestCreateGroupCommand.Execute(null);
     }
 
+    /// <summary>查看已从启动台移除的应用，支持一键重新添加回启动台。</summary>
+    private async void RemovedAppsNavItem_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        var catalog = App.Services?.Catalog;
+        if (catalog is null)
+        {
+            return;
+        }
+
+        var listPanel = new StackPanel { Spacing = 8 };
+        var scroll = new ScrollViewer
+        {
+            Content = listPanel,
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+
+        void Rebuild()
+        {
+            listPanel.Children.Clear();
+            var removed = catalog.GetRemovedApps();
+            if (removed.Count == 0)
+            {
+                listPanel.Children.Add(new TextBlock { Text = "没有已移除的应用", Opacity = 0.65 });
+                return;
+            }
+
+            foreach (var app in removed)
+            {
+                var row = new Grid { ColumnSpacing = 12 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+                info.Children.Add(new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(app.Name) ? app.Id : app.Name,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 320
+                });
+                if (!string.IsNullOrEmpty(app.Path))
+                {
+                    info.Children.Add(new TextBlock
+                    {
+                        Text = app.Path,
+                        FontSize = 11,
+                        Opacity = 0.55,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        MaxWidth = 320
+                    });
+                }
+                Grid.SetColumn(info, 0);
+                row.Children.Add(info);
+
+                var restoreButton = new Button
+                {
+                    Content = "重新添加",
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var id = app.Id;
+                restoreButton.Click += (_, _) =>
+                {
+                    catalog.Restore(id);
+                    ViewModel.RefreshFromCatalog();
+                    Rebuild();
+                };
+                Grid.SetColumn(restoreButton, 1);
+                row.Children.Add(restoreButton);
+
+                listPanel.Children.Add(row);
+            }
+        }
+
+        Rebuild();
+
+        var content = new StackPanel { Spacing = 10, MinWidth = 420 };
+        content.Children.Add(new TextBlock
+        {
+            Text = "从启动台移除的应用会列在这里，点“重新添加”即可恢复。",
+            FontSize = 12,
+            Opacity = 0.65,
+            TextWrapping = TextWrapping.Wrap
+        });
+        content.Children.Add(scroll);
+
+        var dialog = new ContentDialog
+        {
+            Title = "已移除的应用",
+            Content = content,
+            CloseButtonText = "关闭",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        await dialog.ShowAsync();
+    }
+
     /// <summary>可选分组图标（Segoe Fluent Icons 字形 + 中文名）。</summary>
     private static readonly (string Glyph, string Label)[] GroupIconChoices =
     {

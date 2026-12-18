@@ -104,6 +104,9 @@ public partial class MainViewModel : ObservableObject
         ReloadFromCatalog();
     }
 
+    /// <summary>外部修改 catalog（如从“已移除的应用”恢复条目）后刷新视图。</summary>
+    public void RefreshFromCatalog() => ReloadFromCatalog();
+
     /// <summary>
     /// 为有提取来源的应用生成图标缓存，生成后回填 IconPath 触发 UI 刷新。
     /// </summary>
