@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私说明 — Mountain</title>
+  <meta name="description" content="Mountain 官网与应用的隐私说明：不使用第三方统计与广告，应用配置只保存在本机。">
+  <meta name="author" content="River Side">
+  <meta name="theme-color" content="#050a11">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://mountain.dxinfeng.top/privacy.html">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="128x128" href="assets/icon-128.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="legal-page container">
+    <div class="legal-top">
+      <a class="brand" href="/" aria-label="Mountain 首页">
+        <img src="assets/icon-128.png" width="40" height="40" alt="">
+        <span class="brand-word">Mountain</span>
+      </a>
+      <a class="legal-back" href="/">返回官网 <span aria-hidden="true">→</span></a>
+    </div>
+
+    <p class="eyebrow"><span>LEGAL</span> / PRIVACY</p>
+    <h1>隐私说明</h1>
+    <p class="legal-lead">Mountain（作者 River Side）希望保持简单：不需要账号，不追踪你的使用，也不把你的桌面数据带到云端。下面说明本站与应用分别会处理哪些信息。</p>
+
+    <div class="legal-body">
+      <h2>这个网站</h2>
+      <p>本站是纯静态网站，不设置 Cookie，不加载第三方统计、广告、评论或远程字体，也不会在浏览器中生成用于识别你的标识。页面样式、脚本、图片与安装包均从本站加载。</p>
+      <p>与大多数网站一样，服务器会为保障安全与稳定记录常规访问日志，例如访问时间、IP 地址、请求路径、浏览器 User-Agent 与响应状态。这些日志仅用于运维、故障排查和防止滥用，不会用于建立个人画像。</p>
+
+      <h2>Mountain 应用</h2>
+      <ul>
+        <li><strong>配置与使用记录：</strong>分组、Dock 布局、别名、主题、窗口位置、使用记录与图标缓存保存在你的电脑本地，默认位于 <code>%LOCALAPPDATA%\Mountain\</code>。这些内容不会由应用上传到本站。</li>
+        <li><strong>无需账号：</strong>Mountain 当前版本不要求注册、登录或绑定邮箱，也不包含云同步。</li>
+        <li><strong>应用扫描：</strong>应用列表、快捷方式与商店应用信息只在本机读取和处理，用于在启动台中展示与启动。</li>
+        <li><strong>检查更新：</strong>应用启动后可能访问 <code>https://mountain.dxinfeng.top/version.json</code> 获取公开的版本清单；下载安装包时也会请求本站。与普通网页访问相同，服务器可以收到 IP 地址与包含应用版本的 User-Agent，但请求中不包含你的分组、别名、使用记录或其他个人配置。</li>
+      </ul>
+
+      <h2>经典版归档下载</h2>
+      <p>历史版本下载区中的经典版安装包来自 Mountain 的公开 GitHub Releases，并由本站原样镜像归档。下载这些文件只会经过本站，不会在你的浏览器中加载 GitHub 的脚本或追踪组件；点击“在 GitHub 查看此版本”后，你将离开本站并受 GitHub 自身隐私政策约束。</p>
+
+      <h2>数据保存与删除</h2>
+      <p>你可以在应用的“设置 → 应用管理”中刷新应用列表或恢复已移除的应用。卸载 Mountain 不会自动删除 <code>%LOCALAPPDATA%\Mountain\</code>，如确认不再需要，可在卸载后手动删除该目录。</p>
+
+      <h2>说明更新</h2>
+      <p>如果本站的功能或应用的数据处理方式发生变化，我们会同步更新本页并修改下方日期。重大变化会在官网首页给出提示。</p>
+      <p class="legal-updated">最后更新：2026 年 12 月 18 日</p>
+    </div>
+
+    <div class="legal-footer">
+      <span>© 2026 River Side. 保留所有权利。</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">赣ICP备2025072789号-3</a>
+    </div>
+  </main>
+</body>
+</html>

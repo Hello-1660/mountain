@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mountain — 为 Windows 11 打造的桌面启动台</title>
+  <meta name="description" content="Mountain 是一款为 Windows 11 打造的桌面启动台：通透玻璃 Dock、应用搜索与分组、全局热键唤起、自动更新。下载最新版或查看历史版本。">
+  <meta name="keywords" content="Mountain,Windows 11,桌面启动台,Dock,应用启动器,软件下载">
+  <meta name="author" content="River Side">
+  <meta name="copyright" content="© 2026 River Side">
+  <meta name="theme-color" content="#050a11">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://mountain.dxinfeng.top/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="Mountain">
+  <meta property="og:title" content="Mountain — 桌面，轻一点。">
+  <meta property="og:description" content="为 Windows 11 打造的桌面启动台。一个热键唤起，常用应用触手可及。">
+  <meta property="og:url" content="https://mountain.dxinfeng.top/">
+  <meta property="og:image" content="https://mountain.dxinfeng.top/assets/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mountain — 桌面，轻一点。">
+  <meta name="twitter:description" content="为 Windows 11 打造的桌面启动台，下载最新版或历史版本。">
+  <meta name="twitter:image" content="https://mountain.dxinfeng.top/assets/og-cover.jpg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="128x128" href="assets/icon-128.png">
+  <link rel="apple-touch-icon" href="assets/icon-256.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- Inline icon sprite: no icon font, no third-party requests. -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v15m0 0 6-6m-6 6-6-6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 20V5m0 0 6 6m-6-6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4.5 19h15"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.4"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></symbol>
+    <symbol id="i-dock" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="19" height="9" rx="3"/><path d="M6.5 12h.01M10.5 12h.01M14.5 12h.01M18 12h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8m4 0h4M4 17h3m4 0h9M4 12h1m4 0h11"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="7" cy="12" r="2"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6h1.3a2.3 2.3 0 0 0 0-4.6h-.8a1.8 1.8 0 0 1 0-3.6H17a3.8 3.8 0 0 0 3.8-3.8c0-3.1-3.8-5.6-8.8-5.6Z"/><path d="M7.5 11.5h.01M9.5 7.5h.01M14 6.6h.01M17.6 10h.01"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.7" y="5.5" width="18.6" height="13" rx="3"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 13.5h.01M10 13.5h.01M13.5 13.5h.01M17 13.5h.01M8 17h8"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.4 4.3L17.5 9l-4.1 1.7L12 15l-1.4-4.3L6.5 9l4.1-1.7L12 3ZM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14ZM5.5 14l.7 1.8 1.8.7-1.8.7L5.5 19l-.7-1.8-1.8-.7 1.8-.7L5.5 14Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.3c0 4.4-2.8 7.8-7 9.5-4.2-1.7-7-5.1-7-9.5V6l7-2.8Z"/><path d="m8.8 12.1 2.2 2.2 4.2-4.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4L4 9m0 0V4m0 5h5M4 13a8 8 0 0 0 14.5 4L20 15m0 0v5m0-5h-5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.4 5.7M4 11V5m0 6h6"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.3L19 7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.8 1.8 0 0 0-1.8-1.8H6.2a1.8 1.8 0 0 0-1.8 1.8v7.5a1.8 1.8 0 0 0 1.8 1.8h2.3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6.5 9 5.5 5.5L17.5 9"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path d="M4 5.8 10.6 4.9v6.5H4V5.8Zm8.1-1.1L20 3.3v8.1h-7.9V4.7ZM4 12.9h6.6v6.2L4 18.2v-5.3Zm8.1 0H20v8.1l-7.9-1.4v-6.7Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.2 2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 9 4.7-9 4.7-9-4.7 9-4.7Z"/><path d="m4.2 12.2 7.8 4.1 7.8-4.1M4.2 16.1l7.8 4.1 7.8-4.1"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19.2c-4.2 1.3-4.2-2.1-6-2.6m12 5.2v-3.6c0-1 .1-1.5-.5-2.1 2.7-.3 5.5-1.3 5.5-6a4.7 4.7 0 0 0-1.3-3.3 4.4 4.4 0 0 0-.1-3.3s-1.1-.3-3.6 1.3a12.5 12.5 0 0 0-6.5 0C6.1 3.2 5 3.5 5 3.5a4.4 4.4 0 0 0-.1 3.3A4.7 4.7 0 0 0 3.6 10c0 4.7 2.8 5.7 5.5 6-.6.6-.6 1.2-.5 2.1V21"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 5H19v5.5M19 5l-8 8M10 5.5H6.5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V14"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 10.8v5.1M12 7.7h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.2" width="15" height="10.3" rx="2.4"/><path d="M8 10.2V7.5a4 4 0 0 1 8 0v2.7M12 14.3v2.3"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2.2"/><path d="M8 20.5h8M12 16.5v4"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13.2 2.8-8 10.4h6.2l-.6 8 8-10.4h-6.2l.6-8Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4M9 12h6M9 15.5h6"/></symbol>
+  </svg>
+
+  <div class="scroll-progress" aria-hidden="true"><span></span></div>
+
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Mountain 首页">
+        <img src="assets/icon-128.png" width="40" height="40" alt="">
+        <span class="brand-word">Mountain</span>
+        <span class="brand-edition">Windows 11</span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#experience" data-nav-link>产品体验</a>
+        <a href="#features" data-nav-link>功能亮点</a>
+        <a href="#download" data-nav-link>下载</a>
+        <a href="#changelog" data-nav-link>更新日志</a>
+        <a href="#faq" data-nav-link>常见问题</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="header-github" href="https://github.com/Hello-1660/mountain" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 Mountain">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="button button--small button--light header-download" href="#download">
+          下载
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="打开导航菜单">
+          <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ───────────────────────────── HERO ───────────────────────────── -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero__sky" aria-hidden="true">
+        <div class="hero__glow hero__glow--one" data-parallax="0.035"></div>
+        <div class="hero__glow hero__glow--two" data-parallax="0.055"></div>
+        <div class="hero__stars hero__stars--a"></div>
+        <div class="hero__stars hero__stars--b"></div>
+      </div>
+
+      <div class="container hero__inner">
+        <div class="hero__copy" data-reveal>
+          <p class="hero__eyebrow">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span><span data-current="displayVersion">v2.0.0</span> 正式发布 · WinUI 3 重构版</span>
+            <span class="hero__eyebrow-slash" aria-hidden="true">/</span>
+            <span class="hero__eyebrow-muted">Windows 11 桌面启动台</span>
+          </p>
+          <h1 id="hero-title">桌面，<br><span class="text-gradient">轻一点。</span></h1>
+          <p class="hero__lead">Mountain 把应用启动台与一条通透的玻璃 Dock，安静地放进 Windows 11。搜索、分组、启动，常用应用都在手边，却从不打扰。</p>
+
+          <div class="hero__actions">
+            <a class="button button--primary button--large" href="#download">
+              免费下载
+              <span class="button__version" data-current="displayVersion">v2.0.0</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+            </a>
+            <a class="button button--ghost button--large" href="#experience">
+              探索产品
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </div>
+
+          <ul class="hero__meta" aria-label="版本基本信息">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows 11 x64</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="sizeText">64.0 MB</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>无需管理员权限</li>
+          </ul>
+        </div>
+
+        <div class="hero__visual" data-reveal>
+          <div class="hero-stage" data-parallax="0.05">
+            <div class="hero-stage__halo" aria-hidden="true"></div>
+            <div class="hero-stage__orbit hero-stage__orbit--one" aria-hidden="true"></div>
+            <div class="hero-stage__orbit hero-stage__orbit--two" aria-hidden="true"></div>
+
+            <figure class="hero-shot">
+              <img src="assets/launcher-dark.webp" width="1902" height="1162" alt="Mountain 启动台深色界面：左侧为分组导航，右侧是应用网格与搜索框" fetchpriority="high" decoding="async">
+            </figure>
+
+            <div class="hero-dock">
+              <img src="assets/dock-dark.webp" width="1200" height="210" alt="Mountain 通透玻璃 Dock，显示时钟和常用应用图标" fetchpriority="high" decoding="async">
+            </div>
+
+            <div class="floating-chip floating-chip--hotkey">
+              <span class="floating-chip__icon"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+              <span><small>随时唤起</small><strong>Alt + Shift + M</strong></span>
+            </div>
+
+            <div class="floating-chip floating-chip--native">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>WinUI 3 · 原生 Fluent</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero__mountains" aria-hidden="true">
+        <div class="hero-ridge hero-ridge--far" data-parallax="0.11" data-parallax-max="170">
+          <svg viewBox="0 0 1440 520" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="hero-ridge-far-fill" x1="0" y1="90" x2="0" y2="520" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#365a7d"/><stop offset=".55" stop-color="#142c43"/><stop offset="1" stop-color="#07121f"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#hero-ridge-far-fill)" d="M0 365 C75 340 120 303 185 312 C246 320 276 248 328 222 C366 203 394 250 444 250 C491 250 523 173 580 145 C611 130 645 188 695 205 C742 220 772 148 836 134 C883 124 915 178 961 194 C1007 210 1046 160 1094 132 C1140 105 1170 159 1218 194 C1261 226 1307 184 1352 168 C1394 153 1417 170 1440 179 L1440 520 L0 520Z"/>
+            <path fill="none" stroke="#b7e6ff" stroke-opacity=".22" stroke-width="1.2" d="M0 365 C75 340 120 303 185 312 C246 320 276 248 328 222 C366 203 394 250 444 250 C491 250 523 173 580 145 C611 130 645 188 695 205 C742 220 772 148 836 134 C883 124 915 178 961 194 C1007 210 1046 160 1094 132 C1140 105 1170 159 1218 194 C1261 226 1307 184 1352 168 C1394 153 1417 170 1440 179"/>
+          </svg>
+        </div>
+        <div class="hero-ridge hero-ridge--mid" data-parallax="0.19" data-parallax-max="250">
+          <svg viewBox="0 0 1440 520" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="hero-ridge-mid-fill" x1="0" y1="220" x2="0" y2="520" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#17324c"/><stop offset=".62" stop-color="#0b1b2b"/><stop offset="1" stop-color="#050d17"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#hero-ridge-mid-fill)" d="M0 405 C86 376 140 350 199 330 C236 317 263 360 311 346 C367 329 396 290 432 254 C466 220 496 278 542 294 C590 310 622 258 666 239 C702 223 731 273 774 292 C825 314 861 266 897 246 C935 225 963 270 1007 296 C1054 324 1103 297 1141 266 C1178 236 1210 279 1252 290 C1300 302 1336 264 1376 253 C1404 245 1423 254 1440 264 L1440 520 L0 520Z"/>
+            <path fill="none" stroke="#9bd9ff" stroke-opacity=".14" stroke-width="1.2" d="M0 405 C86 376 140 350 199 330 C236 317 263 360 311 346 C367 329 396 290 432 254 C466 220 496 278 542 294 C590 310 622 258 666 239 C702 223 731 273 774 292 C825 314 861 266 897 246 C935 225 963 270 1007 296 C1054 324 1103 297 1141 266 C1178 236 1210 279 1252 290 C1300 302 1336 264 1376 253 C1404 245 1423 254 1440 264"/>
+          </svg>
+        </div>
+        <div class="hero-ridge hero-ridge--near" data-parallax="0.29" data-parallax-max="340">
+          <svg viewBox="0 0 1440 520" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="hero-ridge-near-fill" x1="0" y1="300" x2="0" y2="520" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#0a1826"/><stop offset=".6" stop-color="#050c15"/><stop offset="1" stop-color="#02060b"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#hero-ridge-near-fill)" d="M0 462 C92 430 133 455 210 411 C277 373 308 398 361 379 C425 356 480 375 546 345 C603 319 652 367 710 356 C769 345 818 308 871 318 C926 328 981 371 1038 356 C1098 340 1130 309 1189 322 C1255 337 1315 365 1371 346 C1404 335 1423 344 1440 355 L1440 520 L0 520Z"/>
+          </svg>
+        </div>
+      </div>
+
+      <a class="hero__scroll" href="#experience">
+        <span>向下探索</span>
+        <i aria-hidden="true"></i>
+      </a>
+    </section>
+
+    <!-- ─────────────────────────── TRUST BAR ────────────────────────── -->
+    <section class="trust-bar" aria-label="产品特性速览">
+      <div class="container trust-grid">
+        <div class="trust-item" data-reveal>
+          <span class="trust-item__icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span>
+          <span><strong>原生 Fluent 体验</strong><small>WinUI 3 · .NET 10</small></span>
+        </div>
+        <div class="trust-item" data-reveal style="--delay:70ms">
+          <span class="trust-item__icon"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+          <span><strong>一个热键唤起</strong><small>Alt + Shift + M</small></span>
+        </div>
+        <div class="trust-item" data-reveal style="--delay:140ms">
+          <span class="trust-item__icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+          <span><strong>数据留在本机</strong><small>无需账号 · 本地存储</small></span>
+        </div>
+        <div class="trust-item" data-reveal style="--delay:210ms">
+          <span class="trust-item__icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></span>
+          <span><strong>三种主题模式</strong><small>浅色 · 深色 · 跟随系统</small></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── PRODUCT TOUR ───────────────────────── -->
+    <section class="section tour" id="experience" aria-labelledby="tour-title">
+      <div class="section-orb section-orb--tour" data-parallax="0.08" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section-head section-head--split" data-reveal>
+          <div>
+            <p class="eyebrow"><span>01</span> / PRODUCT TOUR</p>
+            <h2 id="tour-title">不止是启动器，<br>更是桌面的<span class="text-gradient">秩序。</span></h2>
+          </div>
+          <p class="section-head__lead">从发现应用，到把它们放在最顺手的位置，Mountain 用克制的设计，让每次打开都自然发生。</p>
+        </header>
+
+        <div class="tour-shell" data-reveal>
+          <div class="tour-tabs" role="tablist" aria-label="产品功能演示">
+            <button class="tour-tab is-active" type="button" id="tab-launcher" role="tab" aria-selected="true" aria-controls="panel-launcher" tabindex="0">
+              <span class="tour-tab__no">01</span>
+              <span><strong>启动台</strong><small>搜索、分组与启动</small></span>
+            </button>
+            <button class="tour-tab" type="button" id="tab-dock" role="tab" aria-selected="false" aria-controls="panel-dock" tabindex="-1">
+              <span class="tour-tab__no">02</span>
+              <span><strong>玻璃 Dock</strong><small>通透、克制、常驻底层</small></span>
+            </button>
+            <button class="tour-tab" type="button" id="tab-settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">
+              <span class="tour-tab__no">03</span>
+              <span><strong>外观与设置</strong><small>随你而变的 Fluent</small></span>
+            </button>
+          </div>
+
+          <div class="tour-panels">
+            <article class="tour-panel is-active" id="panel-launcher" role="tabpanel" aria-labelledby="tab-launcher" data-tour-panel>
+              <div class="tour-panel__media">
+                <div class="media-frame" data-parallax="0.025" data-parallax-max="18">
+                  <img src="assets/launcher-dark.webp" width="1902" height="1162" loading="lazy" decoding="async" alt="Mountain 深色启动台，包含左侧分组列表、应用网格与名称/别名/路径搜索框">
+                </div>
+                <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>即时搜索 · 分组 · 别名</span>
+              </div>
+              <div class="tour-panel__copy">
+                <p class="tour-kicker">LAUNCHER / 启动台</p>
+                <h3>所有应用，<br>一目了然。</h3>
+                <p>自动发现桌面、开始菜单和已安装的商店应用，按名称、别名或路径即时搜索。常用分组一列排开，不必再翻找开始菜单。</p>
+                <ul class="check-list">
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>自动扫描、去重并生成清晰图标</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>名称、别名或路径，输入即筛选</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>右键固定到 Dock、移动分组或移出</li>
+                </ul>
+                <div class="tour-note">
+                  <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+                  <span>关闭启动台时只记住窗口大小和位置，不会驻留隐藏窗口。</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="tour-panel" id="panel-dock" role="tabpanel" aria-labelledby="tab-dock" data-tour-panel hidden>
+              <div class="tour-panel__media">
+                <div class="media-frame media-frame--dock" data-parallax="0.025" data-parallax-max="18">
+                  <div class="dock-scene">
+                    <span class="dock-scene__glow dock-scene__glow--one" aria-hidden="true"></span>
+                    <span class="dock-scene__glow dock-scene__glow--two" aria-hidden="true"></span>
+                    <figure class="dock-scene__strip">
+                      <img src="assets/dock-dark.webp" width="1200" height="210" loading="lazy" decoding="async" alt="Mountain 玻璃 Dock，左侧为时间与日期，右侧为常用应用图标和启动台按钮">
+                    </figure>
+                    <span class="dock-scene__caption dock-scene__caption--top">16 DIP 圆角</span>
+                    <span class="dock-scene__caption dock-scene__caption--bottom">Acrylic · 真实亚克力</span>
+                  </div>
+                </div>
+                <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-dock"/></svg>玻璃 / 纯色两种材质</span>
+              </div>
+              <div class="tour-panel__copy">
+                <p class="tour-kicker">DOCK / 玻璃 Dock</p>
+                <h3>一条会呼吸的<br>玻璃 Dock。</h3>
+                <p>常驻桌面底部的通透玻璃条，用真实 DWM 亚克力透出壁纸的色泽。圆角、图标、间距与时钟小组件，都能按你的习惯打磨。</p>
+                <ul class="check-list">
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>真实亚克力模糊，或沉稳的纯色模式</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>图标 28–64 px、间距 0–24 px 可调</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>常驻底层不抢焦点，全屏应用下自然让位</li>
+                </ul>
+                <div class="tour-note">
+                  <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
+                  <span>时钟小组件可选，每 10 秒本地刷新，不增加额外进程。</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="tour-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-tour-panel hidden>
+              <div class="tour-panel__media">
+                <div class="media-frame" data-parallax="0.025" data-parallax-max="18">
+                  <img src="assets/settings-about.webp" width="1902" height="1162" loading="lazy" decoding="async" alt="Mountain 设置窗口的关于与更新页面：显示当前版本、获取新版本通知与检查更新按钮">
+                </div>
+                <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Fluent 设置 · 即时生效</span>
+              </div>
+              <div class="tour-panel__copy">
+                <p class="tour-kicker">PREFERENCES / 外观与设置</p>
+                <h3>从界面到习惯，<br>都是你的。</h3>
+                <p>浅色、深色或跟随系统，一套 Fluent 设计贯穿启动台、Dock 和设置窗口。单击还是双击启动、要不要开机自启，也由你决定。</p>
+                <ul class="check-list">
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>浅色 / 深色 / 跟随系统，一键切换</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>单击或双击启动，登录后自动显示 Dock</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>应用管理、版本通知与手动检查更新</li>
+                </ul>
+                <div class="tour-note">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                  <span>可以手动添加程序、快捷方式或脚本，也可以恢复已移除的应用。</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────── PARALLAX INTERLUDE ───────────────────── -->
+    <section class="summit" id="shortcut" aria-labelledby="summit-title">
+      <div class="summit__sticky">
+        <div class="summit__sky" aria-hidden="true">
+          <div class="summit__stars"></div>
+          <div class="summit__sun"></div>
+          <div class="summit__haze"></div>
+        </div>
+        <div class="summit__word" aria-hidden="true">MOUNTAIN</div>
+
+        <div class="summit__ridge summit__ridge--far" aria-hidden="true">
+          <svg viewBox="0 0 1440 640" preserveAspectRatio="none">
+            <defs><linearGradient id="summit-far-fill" x1="0" y1="180" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#355774"/><stop offset=".55" stop-color="#142b41"/><stop offset="1" stop-color="#081522"/></linearGradient></defs>
+            <path fill="url(#summit-far-fill)" d="M0 475 C78 448 142 398 203 412 C259 425 296 334 352 301 C400 273 430 340 477 350 C539 364 586 257 642 225 C677 206 712 278 770 300 C824 321 868 230 932 202 C978 181 1007 247 1056 270 C1105 293 1158 224 1202 205 C1255 181 1294 251 1340 274 C1384 296 1414 267 1440 254 L1440 640 L0 640Z"/>
+            <path fill="none" stroke="#ffdcb2" stroke-opacity=".22" stroke-width="1.3" d="M0 475 C78 448 142 398 203 412 C259 425 296 334 352 301 C400 273 430 340 477 350 C539 364 586 257 642 225 C677 206 712 278 770 300 C824 321 868 230 932 202 C978 181 1007 247 1056 270 C1105 293 1158 224 1202 205 C1255 181 1294 251 1340 274 C1384 296 1414 267 1440 254"/>
+          </svg>
+        </div>
+        <div class="summit__ridge summit__ridge--mid" aria-hidden="true">
+          <svg viewBox="0 0 1440 640" preserveAspectRatio="none">
+            <defs><linearGradient id="summit-mid-fill" x1="0" y1="320" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#10283c"/><stop offset=".55" stop-color="#091827"/><stop offset="1" stop-color="#030a12"/></linearGradient></defs>
+            <path fill="url(#summit-mid-fill)" d="M0 548 C70 518 118 506 176 467 C224 435 271 464 318 465 C375 466 423 397 469 357 C506 325 535 382 581 405 C633 431 676 378 714 351 C755 322 789 380 838 408 C890 438 938 374 982 348 C1024 323 1060 379 1108 405 C1156 432 1210 380 1250 361 C1294 340 1331 386 1372 386 C1402 386 1424 378 1440 386 L1440 640 L0 640Z"/>
+            <path fill="none" stroke="#a9dfff" stroke-opacity=".12" stroke-width="1.2" d="M0 548 C70 518 118 506 176 467 C224 435 271 464 318 465 C375 466 423 397 469 357 C506 325 535 382 581 405 C633 431 676 378 714 351 C755 322 789 380 838 408 C890 438 938 374 982 348 C1024 323 1060 379 1108 405 C1156 432 1210 380 1250 361 C1294 340 1331 386 1372 386 C1402 386 1424 378 1440 386"/>
+          </svg>
+        </div>
+        <div class="summit__ridge summit__ridge--near" aria-hidden="true">
+          <svg viewBox="0 0 1440 640" preserveAspectRatio="none">
+            <defs><linearGradient id="summit-near-fill" x1="0" y1="430" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0a1926"/><stop offset=".66" stop-color="#040b14"/><stop offset="1" stop-color="#010509"/></linearGradient></defs>
+            <path fill="url(#summit-near-fill)" d="M0 602 C88 565 151 592 214 548 C272 507 319 541 374 519 C437 494 479 524 541 486 C599 451 642 496 704 498 C768 500 820 450 880 438 C937 426 973 488 1036 496 C1092 503 1141 451 1196 463 C1257 477 1307 512 1365 490 C1400 477 1424 486 1440 498 L1440 640 L0 640Z"/>
+          </svg>
+        </div>
+
+        <figure class="summit__dock">
+          <span class="summit__dock-glow" aria-hidden="true"></span>
+          <img src="assets/dock-dark.webp" width="1200" height="210" loading="lazy" decoding="async" alt="悬浮在山峦背景前的 Mountain 玻璃 Dock">
+        </figure>
+
+        <div class="container summit__content">
+          <p class="eyebrow eyebrow--warm">02 / ONE SHORTCUT AWAY</p>
+          <h2 id="summit-title"><span>轻唤一声，</span><span class="summit__line-accent">应用即达。</span></h2>
+          <p class="summit__lead"><span>无论正在做什么，按下</span> <span class="summit__chord-tail"><span class="key-chord"><kbd>Alt</kbd><i>+</i><kbd>Shift</kbd><i>+</i><kbd>M</kbd></span>，启动台便来到眼前。</span></p>
+          <p class="summit__hint"><span class="live-dot live-dot--warm" aria-hidden="true"></span>全局热键 · 关闭后仍可随时唤起</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────── BENTO GRID ───────────────────────── -->
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <header class="section-head section-head--center" data-reveal>
+          <p class="eyebrow"><span>03</span> / THOUGHTFUL DETAILS</p>
+          <h2 id="features-title">小细节，<span class="text-gradient">大不同。</span></h2>
+          <p>不堆砌用不到的功能，只把每天都会碰到的细节做顺。</p>
+        </header>
+
+        <div class="bento">
+          <article class="bento-card bento-card--scan spotlight" data-reveal>
+            <div class="bento-card__copy">
+              <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+              <h3>应用，自动到齐。</h3>
+              <p>扫描桌面、开始菜单与已安装的商店应用，统一去重并生成清晰图标。安装、卸载或新增快捷方式后及时更新，也能手动补充。</p>
+            </div>
+            <div class="scan-visual" aria-hidden="true">
+              <div class="scan-sources">
+                <span><i class="source-dot source-dot--blue"></i>桌面快捷方式</span>
+                <span><i class="source-dot source-dot--cyan"></i>开始菜单</span>
+                <span><i class="source-dot source-dot--mint"></i>商店应用</span>
+                <span><i class="source-dot source-dot--amber"></i>手动添加</span>
+              </div>
+              <div class="scan-wire"><i></i><i></i><i></i><i></i></div>
+              <div class="scan-core">
+                <span class="scan-core__pulse"></span>
+                <span class="scan-core__pulse scan-core__pulse--delay"></span>
+                <img src="assets/icon-128.png" width="64" height="64" alt="">
+                <strong>全部应用</strong>
+                <small>自动去重 · 统一管理</small>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card--hotkey spotlight" data-reveal style="--delay:80ms">
+            <div class="bento-card__copy">
+              <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+              <h3>一个热键，随时唤起。</h3>
+              <p>即使启动台已经关闭，按下这组快捷键，它就会带着你的分组和顺序回到眼前。</p>
+            </div>
+            <div class="key-visual" aria-hidden="true">
+              <kbd>Alt</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd class="key-accent">M</kbd>
+            </div>
+            <p class="bento-footnote"><span class="live-dot" aria-hidden="true"></span>全局生效 · 托盘同样可以唤起</p>
+          </article>
+
+          <article class="bento-card bento-card--organize spotlight" data-reveal>
+            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span>
+            <h3>你的分组，你做主。</h3>
+            <p>按场景创建分组，给应用起一个更顺口的别名，拖拽排序或固定到 Dock。布局用稳定标识保存，应用更新后依然在位。</p>
+            <div class="group-visual" aria-hidden="true">
+              <span class="group-chip group-chip--active"><i></i>全部应用</span>
+              <span class="group-chip">开发工具</span>
+              <span class="group-chip">游戏</span>
+              <span class="group-chip">工具箱<small>+ 新建分组</small></span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card--theme spotlight" data-reveal style="--delay:80ms">
+            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></span>
+            <h3>明暗之间，自然切换。</h3>
+            <p>浅色、深色或跟随系统，启动台、Dock 与设置窗口同步换肤，每一处文字和图标都保持清晰。</p>
+            <div class="theme-visual" aria-hidden="true">
+              <div class="theme-tile theme-tile--light"><span class="theme-tile__side"></span><span class="theme-tile__bar"><i></i></span><b>浅色</b></div>
+              <div class="theme-tile theme-tile--system"><span class="theme-tile__side"></span><span class="theme-tile__bar"><i></i></span><b>跟随系统</b></div>
+              <div class="theme-tile theme-tile--dark"><span class="theme-tile__side"></span><span class="theme-tile__bar"><i></i></span><b>深色</b></div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card--update spotlight" data-reveal style="--delay:160ms">
+            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+            <h3>更新，也可以很安心。</h3>
+            <p>启动后最多每 24 小时检查一次新版本。下载完成先校验 SHA-256，再静默覆盖并重新启动；某个版本不合意，也可以跳过。</p>
+            <div class="update-visual" aria-hidden="true">
+              <div class="update-visual__top"><span>完整性校验</span><span class="update-ok"><svg class="icon"><use href="#i-check"/></svg>通过</span></div>
+              <div class="update-visual__hash"><span>SHA-256</span><code>2bb4b2dc…cf3ad4</code></div>
+              <div class="update-visual__track"><i></i></div>
+              <div class="update-visual__foot"><span>下载</span><span>校验</span><span>覆盖安装</span><span>重新启动</span></div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card--local spotlight" data-reveal>
+            <div class="bento-card__copy">
+              <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+              <h3>本机优先，不添负担。</h3>
+              <p>分组、外观与图标缓存都留在本机，不需要账号，也不依赖云端。断网时，启动台照常工作。</p>
+            </div>
+            <div class="local-visual" aria-hidden="true">
+              <div class="local-visual__path"><span class="local-visual__dots"><i></i><i></i><i></i></span><code>%LOCALAPPDATA%\Mountain</code><span class="local-badge"><svg class="icon"><use href="#i-check"/></svg>仅本机</span></div>
+              <div class="local-visual__files"><span>store.json</span><span>catalog.json</span><span>usage.json</span><span>icons/</span></div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-card--restore spotlight" data-reveal style="--delay:80ms">
+            <div class="bento-card__copy">
+              <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-restore"/></svg></span>
+              <h3>移除了，也找得回来。</h3>
+              <p>从启动台隐藏的应用会留在“已移除”列表，随时可以重新添加。也支持手动导入程序、快捷方式、脚本与链接。</p>
+            </div>
+            <div class="restore-visual" aria-hidden="true">
+              <div class="restore-row restore-row--muted"><span class="restore-app"></span><span>已移除的应用</span><em>保留</em></div>
+              <div class="restore-arrows"><i></i><i></i><i></i><span><svg class="icon"><use href="#i-arrow-right"/></svg></span></div>
+              <div class="restore-row restore-row--ok"><span class="restore-app restore-app--ok"><svg class="icon"><use href="#i-check"/></svg></span><span>重新添加</span><em>完成</em></div>
+              <div class="restore-add"><svg class="icon"><use href="#i-plus"/></svg>手动添加应用</div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────── DOWNLOAD ────────────────────────── -->
+    <section class="section download" id="download" aria-labelledby="download-title">
+      <div class="section-orb section-orb--download" data-parallax="0.09" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section-head section-head--center" data-reveal>
+          <p class="eyebrow"><span>04</span> / DOWNLOAD</p>
+          <h2 id="download-title">把 Mountain，<span class="text-gradient nowrap">带回桌面。</span></h2>
+          <p>最新版与历史版本都在这里。新用户请选择最新的 WinUI 3 重构版。</p>
+        </header>
+
+        <div class="download-shell" data-reveal>
+          <div class="latest-download">
+            <div class="latest-download__main">
+              <div class="latest-badges">
+                <span class="badge badge--live"><span class="live-dot live-dot--dark" aria-hidden="true"></span>最新稳定版</span>
+                <span class="badge">WinUI 3 重构版</span>
+              </div>
+              <div class="latest-title-row">
+                <h3>Mountain <span data-current="displayVersion">v2.0.0</span></h3>
+                <span class="latest-version-note">作者 River Side · Windows 11 x64</span>
+              </div>
+              <p class="latest-download__summary" data-current="summary">版本 2.0.0，作者与发布者统一为 River Side，安装器与官网同步更新。</p>
+
+              <dl class="latest-facts">
+                <div><dt>发布日期</dt><dd><time data-current="date" datetime="2026-12-18">2026-12-18</time></dd></div>
+                <div><dt>安装包大小</dt><dd data-current="sizeText">64.0 MB</dd></div>
+                <div><dt>运行系统</dt><dd>Windows 11 x64</dd></div>
+                <div><dt>安装权限</dt><dd>无需管理员权限</dd></div>
+              </dl>
+
+              <div class="latest-actions">
+                <a class="button button--download button--xlarge" data-current="downloadUrl" href="/downloads/Mountain-Setup-2.0.0-x64.exe" download>
+                  <span class="button__icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+                  <span class="button__label"><strong>下载最新版</strong><small><span data-current="fileName">Mountain-Setup-2.0.0-x64.exe</span> · <span data-current="sizeText">64.0 MB</span></small></span>
+                  <svg class="icon button__end" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                </a>
+                <p class="latest-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>未做代码签名，首次运行可能遇到 SmartScreen 提示。<a href="#install">查看安装说明</a></p>
+              </div>
+            </div>
+
+            <aside class="checksum-card" aria-labelledby="checksum-title">
+              <div class="checksum-card__head">
+                <span class="checksum-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+                <div>
+                  <h3 id="checksum-title">校验你的下载</h3>
+                  <p>文件来自本站，可用 SHA-256 确认内容完整。</p>
+                </div>
+              </div>
+
+              <div class="checksum-block">
+                <div class="checksum-label"><span>SHA-256</span><button class="copy-button" type="button" data-copy-target="#latest-sha256" aria-label="复制最新版安装包的 SHA-256">复制</button></div>
+                <code id="latest-sha256" data-current="sha256">2BB4B2DC4496A918F4FD2C6B25863B93535EAC94AFE35FA8D583E4CEE8CF3AD4</code>
+              </div>
+
+              <div class="checksum-how">
+                <span>在 PowerShell 中核对</span>
+                <code>Get-FileHash .\Mountain-Setup-2.0.0-x64.exe -Algorithm SHA256</code>
+              </div>
+
+              <div class="checksum-meta">
+                <span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="fileName">Mountain-Setup-2.0.0-x64.exe</span></span>
+                <span class="checksum-meta__safe"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>HTTPS 下载</span>
+              </div>
+            </aside>
+          </div>
+
+          <div class="release-notes-latest">
+            <div class="release-notes-latest__head">
+              <div>
+                <p class="eyebrow eyebrow--ink">WHAT'S NEW IN <span data-current="displayVersion">v2.0.0</span></p>
+                <h3>这一版，带来了什么？</h3>
+              </div>
+              <a class="text-link text-link--ink" href="#changelog">查看完整更新日志<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+            </div>
+            <ul class="release-highlights" data-current-notes>
+              <li>版本号升级至 2.0.0，重新打包安装器并更新官网版本清单</li>
+              <li>作者与发布者信息统一为 River Side，安装包与“关于与更新”同步展示</li>
+              <li>保留玻璃 Dock、启动台搜索与分组、时钟小组件、主题与自动更新功能</li>
+            </ul>
+          </div>
+
+          <div class="history" id="history">
+            <div class="history-head">
+              <div>
+                <p class="eyebrow eyebrow--ink">VERSION ARCHIVE</p>
+                <h3>历史版本下载</h3>
+                <p>这里归档了 Mountain 经典版（Tauri 2）的公开版本。它们已停止功能更新，更适合回退或兼容性对照。</p>
+              </div>
+              <div class="history-filters" role="group" aria-label="筛选历史版本">
+                <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">全部归档 <span data-filter-count="all">7</span></button>
+                <button class="filter-button" type="button" data-filter="stable" aria-pressed="false">稳定版 <span data-filter-count="stable">6</span></button>
+                <button class="filter-button" type="button" data-filter="preview" aria-pressed="false">预览版 <span data-filter-count="preview">1</span></button>
+              </div>
+            </div>
+
+            <div class="history-warning">
+              <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+              <p><strong>怎么选？</strong>新用户请下载上方的 2.0.0 最新版（WinUI 3 重构版）。下方为旧架构的经典版，版本号属于旧产品线，已停止功能更新，仅建议用于回退或兼容性对照。</p>
+            </div>
+
+            <div class="release-list" id="history-list" aria-live="polite">
+              <div class="history-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+            </div>
+            <p class="history-status" id="history-status" role="status"></p>
+            <div class="history-error" id="history-error" hidden>
+              <p>历史版本清单暂时没有加载出来。你可以直接访问 <a href="releases.json">releases.json</a>，或前往 <a href="https://github.com/Hello-1660/mountain/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 下载。</p>
+              <button class="text-button" type="button" id="history-retry">重新加载</button>
+            </div>
+
+            <noscript>
+              <div class="history-warning">
+                <p>浏览器已禁用 JavaScript。你可以直接打开 <a href="releases.json">历史版本清单</a> 获取安装包地址，或前往 <a href="https://github.com/Hello-1660/mountain/releases">GitHub Releases</a>。最新版仍可通过上方下载按钮获取。</p>
+              </div>
+            </noscript>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ──────────────────────────── INSTALL ─────────────────────────── -->
+    <section class="section install" id="install" aria-labelledby="install-title">
+      <div class="container">
+        <header class="section-head section-head--split" data-reveal>
+          <div>
+            <p class="eyebrow"><span>05</span> / GET STARTED</p>
+            <h2 id="install-title">三步，<span class="text-gradient">开始使用。</span></h2>
+          </div>
+          <p class="section-head__lead">一个自包含的 EXE 安装包，安装到当前用户目录。不需要管理员权限，也不用另装运行库。</p>
+        </header>
+
+        <ol class="install-steps">
+          <li class="install-step" data-reveal>
+            <div class="install-step__top"><span class="install-step__no">01</span><span class="install-step__icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span></div>
+            <h3>下载并校验</h3>
+            <p>点击上方“下载最新版”，保存 <code data-current="fileName">Mountain-Setup-2.0.0-x64.exe</code>。用卡片上的 SHA-256 与本地文件核对，确认下载完整。</p>
+            <span class="install-step__tag">下载 · Get-FileHash</span>
+          </li>
+          <li class="install-step" data-reveal style="--delay:100ms">
+            <div class="install-step__top"><span class="install-step__no">02</span><span class="install-step__icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span></div>
+            <h3>运行安装程序</h3>
+            <p>安装包目前没有代码签名。如果 Windows 弹出“已保护你的电脑”，确认来源和校验值后，点击 <strong>更多信息 → 仍要运行</strong> 即可继续。</p>
+            <span class="install-step__tag">SmartScreen · 未签名提示</span>
+          </li>
+          <li class="install-step" data-reveal style="--delay:200ms">
+            <div class="install-step__top"><span class="install-step__no">03</span><span class="install-step__icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg></span></div>
+            <h3>让 Mountain 开始工作</h3>
+            <p>安装完成后启动 Mountain，桌面底部会出现 Dock。按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> 打开启动台，在设置里调整主题、Dock 外观或开启自启。</p>
+            <span class="install-step__tag">开始使用 · 一切就绪</span>
+          </li>
+        </ol>
+
+        <aside class="requirements" aria-labelledby="requirements-title" data-reveal>
+          <div class="requirements__title">
+            <span class="requirements__icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+            <div><h3 id="requirements-title">系统要求</h3><p>先确认你的电脑准备好了</p></div>
+          </div>
+          <dl class="requirements__list">
+            <div><dt>操作系统</dt><dd>Windows 11 x64（Build 22000 及以上）</dd></div>
+            <div><dt>安装位置</dt><dd><code>%LOCALAPPDATA%\Programs\Mountain</code></dd></div>
+            <div><dt>数据目录</dt><dd><code>%LOCALAPPDATA%\Mountain</code></dd></div>
+            <div><dt>管理员权限</dt><dd>不需要</dd></div>
+            <div><dt>额外运行库</dt><dd>不需要，安装包已自包含</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────── CHANGELOG ────────────────────────── -->
+    <section class="section changelog" id="changelog" aria-labelledby="changelog-title">
+      <div class="container">
+        <header class="section-head section-head--center" data-reveal>
+          <p class="eyebrow"><span>06</span> / CHANGELOG</p>
+          <h2 id="changelog-title">每一步，都算数。</h2>
+          <p>从桌面启动器到 WinUI 3 重构版，Mountain 一直在把体验做轻、做顺。</p>
+        </header>
+
+        <div class="changelog-grid">
+          <article class="release-card release-card--current" data-reveal>
+            <div class="release-card__head">
+              <div>
+                <span class="badge badge--on-dark"><span class="live-dot" aria-hidden="true"></span>当前最新</span>
+                <h3>Mountain <span data-current="displayVersion">v2.0.0</span></h3>
+                <p>WinUI 3 重构版 · 作者 River Side · <time data-current="date" datetime="2026-12-18">2026-12-18</time></p>
+              </div>
+              <span class="release-card__icon"><img src="assets/icon-128.png" width="56" height="56" loading="lazy" alt=""></span>
+            </div>
+            <p class="release-card__summary" data-current="summary">版本 2.0.0，作者与发布者统一为 River Side，安装器与官网同步更新。</p>
+            <ul class="release-card__notes" data-current-notes>
+              <li>版本号升级至 2.0.0，重新打包安装器并更新官网版本清单</li>
+              <li>作者与发布者信息统一为 River Side，安装包与“关于与更新”同步展示</li>
+              <li>保留玻璃 Dock、启动台搜索与分组、时钟小组件、主题与自动更新功能</li>
+            </ul>
+            <div class="release-card__foot">
+              <a class="text-link text-link--light" href="#download">下载此版本<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              <span>作者 River Side · WinUI 3 稳定版</span>
+            </div>
+          </article>
+
+          <div class="timeline" role="list" aria-label="经典版主要版本时间线" data-reveal style="--delay:100ms">
+            <div class="timeline-item" role="listitem">
+              <span class="timeline-dot"></span>
+              <time datetime="2026-11-12">2026-11-12</time>
+              <h3>v1.4.0-preview.1 <span class="tag tag--preview">预览</span></h3>
+              <p>经典版带来毛玻璃主题预览，继续探索更通透的桌面观感。</p>
+            </div>
+            <div class="timeline-item" role="listitem">
+              <span class="timeline-dot"></span>
+              <time datetime="2026-10-22">2026-10-22</time>
+              <h3>v1.3.0 <span class="tag">经典版</span></h3>
+              <p>新增最近启动与历史记录管理，支持批量导入应用，并修复分组与应用列表的拖拽排序。</p>
+            </div>
+            <div class="timeline-item" role="listitem">
+              <span class="timeline-dot"></span>
+              <time datetime="2026-10-19">2026-10-19</time>
+              <h3>v1.1.0 <span class="tag">经典版</span></h3>
+              <p>启动台界面重构，支持添加其他程序、可执行文件与链接，也能从全部应用列表中移除应用。</p>
+            </div>
+            <div class="timeline-item" role="listitem">
+              <span class="timeline-dot"></span>
+              <time datetime="2026-04-05">2026-04-05</time>
+              <h3>v1.0.0 <span class="tag">首次发布</span></h3>
+              <p>Mountain 以桌面应用启动器的身份首次亮相。</p>
+            </div>
+            <a class="text-link text-link--light timeline-more" href="#history">在历史版本下载中查看全部归档<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ────────────────────────────── FAQ ──────────────────────────── -->
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-layout">
+        <header class="faq-intro" data-reveal>
+          <p class="eyebrow"><span>07</span> / GOOD TO KNOW</p>
+          <h2 id="faq-title">常见问题</h2>
+          <p>下载、安装和使用前，你可能会想知道这些。</p>
+          <div class="faq-intro__card">
+            <span class="faq-intro__icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <div>
+              <strong>只从官方地址下载</strong>
+              <p>本站即 Mountain 官网：<code>mountain.dxinfeng.top</code>。下载后记得比对 SHA-256。</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="faq-list" data-reveal style="--delay:100ms">
+          <details class="faq-item" open>
+            <summary><span><i>01</i>为什么 Windows 会提示“已保护你的电脑”？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>当前安装包还没有代码签名，Windows SmartScreen 因此会提示未知发布者（文件属性与“关于与更新”中的作者信息为 River Side）。请先确认文件来自本页并对照 SHA-256；确认无误后，点击“更多信息”，再点“仍要运行”继续安装。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>02</i>支持 Windows 10 吗？对电脑有什么要求？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>Mountain 当前版本仅支持 64 位 Windows 11（Build 22000 及以上），不支持 Windows 10 及更早的系统。安装包已自带运行所需组件，不需要管理员权限，也不需要另外安装 .NET 或 Windows App SDK 运行时。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>03</i>我的应用、分组和设置数据存在哪里？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>数据保存在 <code>%LOCALAPPDATA%\Mountain\</code>，包括分组、Dock 布局、别名、外观与使用记录等。Mountain 不需要注册账号，也不会把这些数据上传到本站。新版首次启动时会读取旧版 Tauri 的配置并做备份迁移。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>04</i>新版本更新是如何工作的？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>启动后约 8 秒会检查一次官网版本清单，最多每 24 小时自动检查一次。发现新版本后会弹窗提示，可立即更新：安装包下载到本地后先校验 SHA-256，再静默覆盖并重新启动。也可以在“设置 → 关于与更新”手动检查、关闭自动通知，或选择不再接收某个版本。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>05</i>如何卸载 Mountain？会删除我的数据吗？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>在 Windows 的“设置 → 应用 → 已安装的应用”中找到 Mountain 并卸载，或使用开始菜单里的卸载入口。卸载程序不会删除 <code>%LOCALAPPDATA%\Mountain\</code> 中的个人数据；如果确定不再使用，可以在卸载后手动删除该文件夹。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>06</i>历史版本应该怎么选？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>历史版本下载区归档的是 Mountain 经典版（Tauri 2），已停止功能更新。它们适合需要回退、对照或测试旧环境的用户；新用户直接下载最新的 WinUI 3 重构版 2.0.0 即可。两代产品使用不同架构，请以对应版本的说明为准。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span><i>07</i>Dock 会遮挡全屏游戏或远程桌面吗？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="faq-answer"><p>不会永久置顶。Dock 保持在桌面窗口层级底部，普通应用窗口和全屏应用会自然盖在它之上；需要时按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> 或点击托盘图标唤起启动台即可。</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-ridge" aria-hidden="true">
+      <svg viewBox="0 0 1440 170" preserveAspectRatio="none"><path fill="currentColor" d="M0 142 C90 121 160 131 240 95 C310 64 350 101 416 92 C485 82 536 41 598 54 C659 67 697 103 764 96 C829 89 882 46 950 58 C1015 69 1061 103 1132 91 C1195 81 1237 48 1301 58 C1360 67 1399 102 1440 100 L1440 170 L0 170Z"/></svg>
+    </div>
+    <div class="container footer-main">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="#top" aria-label="回到 Mountain 首页">
+          <img src="assets/icon-128.png" width="40" height="40" alt="">
+          <span class="brand-word">Mountain</span>
+        </a>
+        <p>由 River Side 打造，为 Windows 11 而来的桌面启动台。<br>让常用应用，安静地待在顺手的地方。</p>
+        <div class="footer-badges">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows 11 x64</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>本机数据</span>
+        </div>
+      </div>
+
+      <nav class="footer-col" aria-label="产品导航">
+        <h3>产品</h3>
+        <a href="#experience">产品体验</a>
+        <a href="#features">功能亮点</a>
+        <a href="#changelog">更新日志</a>
+      </nav>
+      <nav class="footer-col" aria-label="下载导航">
+        <h3>下载</h3>
+        <a href="#download">最新版 <span data-current="displayVersion">v2.0.0</span></a>
+        <a href="#history">历史版本下载</a>
+        <a href="#install">安装说明</a>
+      </nav>
+      <nav class="footer-col" aria-label="支持与更多">
+        <h3>更多</h3>
+        <a href="#faq">常见问题</a>
+        <a href="privacy.html">隐私说明</a>
+        <a href="https://github.com/Hello-1660/mountain" target="_blank" rel="noopener noreferrer">GitHub <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"/></svg></a>
+      </nav>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>© <span data-year>2026</span> River Side. 保留所有权利。</p>
+      <p class="footer-note">纯静态官网 · 不加载第三方脚本与字体</p>
+      <p class="footer-icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">赣ICP备2025072789号-3</a></p>
+    </div>
+  </footer>
+
+  <button class="to-top" type="button" aria-label="返回顶部" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+  </button>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
