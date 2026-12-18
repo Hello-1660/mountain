@@ -5,13 +5,13 @@
 ;     -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true ^
 ;     -p:EnableMsixTooling=true -p:PublishTrimmed=false -p:PublishReadyToRun=false ^
 ;     -o dist\publish-unpackaged\win-x64-clean
-; 然后用 Inno Setup 6 的 ISCC.exe 编译本脚本 → dist\Mountain-Setup-2.0.0-x64.exe
+; 然后用 Inno Setup 6 的 ISCC.exe 编译本脚本 → dist\Mountain-Setup-2.0.1-x64.exe
 ;
 ; 该安装器是 per-user 的（装到 %LOCALAPPDATA%\Programs\Mountain），不需要管理员；
 ; exe 未签名，首次下载运行时 Windows 会提示“未知发布者”，点“更多信息 → 仍要运行”即可。
 
 #define MyAppName "Mountain"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1"
 #define MyAppPublisher "River Side"
 #define MyAppExeName "Mountain.exe"
 #define PublishDir "..\dist\publish-unpackaged\win-x64-clean"
@@ -30,7 +30,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=Mountain-Setup-2.0.0-x64
+OutputBaseFilename=Mountain-Setup-2.0.1-x64
 SetupIconFile=..\src\Mountain\Assets\AppIcon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
@@ -44,7 +44,7 @@ VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.0.1.0
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

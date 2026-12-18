@@ -13,7 +13,7 @@ Mountain 是 Windows 11 桌面启动台：一个常驻桌面底层、不遮挡�
 |---|---|
 | UI | WinUI 3（Windows App SDK 2.7.x）+ XAML + CommunityToolkit.Mvvm |
 | 目标框架 | `net10.0-windows10.0.26100.0`；最低系统 `10.0.22000.0`（Win11 21H2+） |
-| 打包 | 双模式：① MSIX 单项目（`winapp package`，devcert 自签）；② 未打包 exe 安装器 `installer/Mountain.iss`（Inno Setup，per-user，装到 `%LOCALAPPDATA%\Programs\Mountain`，输出 `dist/Mountain-Setup-2.0.0-x64.exe`） |
+| 打包 | 双模式：① MSIX 单项目（`winapp package`，devcert 自签）；② 未打包 exe 安装器 `installer/Mountain.iss`（Inno Setup，per-user，装到 `%LOCALAPPDATA%\Programs\Mountain`，输出 `dist/Mountain-Setup-2.0.1-x64.exe`） |
 | 托盘 | `H.NotifyIcon.WinUI` 2.4.1，`TaskbarIcon` 放在 `DockWindow.xaml` 里 |
 | DPI | 当前机器 150% 缩放；**AppWindow.Resize/Move/Position 与 DisplayArea.WorkArea 用物理像素，XAML DIP 要乘 `GetDpiForWindow/96`** |
 | 数据目录 | `AppEnvironment.LocalDataDirectory`：MSIX→`ApplicationData.Current.LocalFolder`(LocalState)；未打包 exe→`%LOCALAPPDATA%\Mountain`。两者共用 StoreService。 |
@@ -28,7 +28,7 @@ mountain/
 ├── dist/                    打包产物（gitignore；Mountain_*.msix + Mountain-Setup-*.exe + devcert.* + publish-unpackaged/）
 ├── installer/Mountain.iss   Inno Setup 单文件安装器脚本（未打包自包含 publish 输出 → Setup exe）
 └── src/Mountain/
-    ├── App.xaml / .cs       应用入口、静态服务、全局事件、启动台按需创建/真关闭/几何持久化
+    ├── App.xaml / .cs       应用入口、静态服务、全局事件、启动台按需创建/隐藏复用/几何持久化
     ├── MainWindow.xaml/.cs  启动台窗口壳（TitleBar + RootFrame）
     ├── MainPage.xaml/.cs    启动台主 UI（搜索、分组导航、GridView、右键菜单、对话框）
     ├── DockWindow.xaml/.cs  Dock 窗口（16px 圆角玻璃条 / 时钟小组件 / 托盘 / 拖拽 / 启动逻辑）
@@ -64,7 +64,7 @@ mountain/
 
 | 文件 | 类型 | 职责 |
 |---|---|---|
-| `App.xaml.cs` | `App` | 静态 `Services` / `Window?` / `Dock`；`CatalogChanged` / `StoreChanged` / `NotifyCatalogChanged()`；启动扫描、watcher、20s 看门狗；`ShowLibrary`（按需 new MainWindow + `RestoreLauncherGeometry`）/ `CloseLibrary` / `ToggleLibrary` / `ExitApp`；启动台窗口大小+位置保存（`OnLauncherWindowClosing` / `Closed` / 400ms 防抖） |
+| `App.xaml.cs` | `App` | 静态 `Services` / `Window?` / `Dock`；`CatalogChanged` / `StoreChanged` / `NotifyCatalogChanged()`；启动扫描、watcher、20s 看门狗；`ShowLibrary`（首次按需 new MainWindow + `RestoreLauncherGeometry`，之后显示复用的窗口）/ `CloseLibrary`（隐藏复用）/ `ToggleLibrary` / `ExitApp`；启动台窗口大小+位置保存（`OnLauncherWindowClosing` / `Closed` / 400ms 防抖） |
 | `Services/StoreService.cs` | `StoreService` | `store.json` / `catalog.json` / `usage.json` 原子读写；`Changed` 事件；分组 CRUD；启动记录 |
 | `Services/CatalogService.cs` | `CatalogService` | 候选优先的全量扫描；`Refresh()` / `IsStale(maxAge)`；`Remove(id)` / `GetRemovedApps()` / `Restore(id)` / `AddManual(path)`；黑名单/墓碑迁移与 store 引用迁移；内部 `_gate` 锁 |
 | `Services/CatalogIdentity.cs` | `CatalogIdentity` | 规范化目标路径（环境变量/引号/短名/符号链接）、AUMID 判定、去重键、图标 token+时间戳、墓碑 DTO 复制 |
@@ -100,7 +100,7 @@ App.OnLaunched
 ```
 
 用户点 Dock 启动台按钮 / 托盘 / 热键 → `ShowLibrary()`：`Window is null` 时 `CreateLauncherWindow()`（new MainWindow → `RestoreLauncherGeometry` 恢复 `launcherWidth/Height + launcherX/Y` 并夹紧工作区 → 订阅 `AppWindow.Changed/Closing`、`Window.Closed` → 按 `_appliedTheme` 给新根元素补设 `RequestedTheme`）→ `appWindow.Show(); Window.Activate()`。
-**真关闭**：标题栏 X / Alt+F4 / 热键再按 / `CloseLibrary()` → `Window.Close()`，`Closing` **不再 Cancel/Hide** → `SaveLauncherGeometry` 落盘 → `Closed` 里 `Window = null`；`MainPage` 的 `MainViewModel.DetachFromAppEvents()` 退订 `App.CatalogChanged/StoreChanged`（防旧 VM 泄漏）。只保存窗口大小+位置，不保存搜索词/选中分组/滚动等数据状态。
+**隐藏复用（2.0.1 起）**：标题栏 X / Alt+F4 / 热键再按 / `CloseLibrary()` → `Window.Close()` → `Closing` 里先 `SaveLauncherGeometry` 落盘，再 `args.Cancel = true; sender.Hide()`（不销毁 Window）；下次 `ShowLibrary` 直接 `appWindow.Show(); Window.Activate()`。这样避开 Windows App SDK 2.7.2 / WinUI 3 关窗重建时 XamlRoot/视觉树泄漏（microsoft-ui-xaml#12833）导致的每次约 +15–20 MB；只有 App 退出（`_exiting`）时窗口才真正关闭，`Closed` 里 `Window = null` 并调用 `MainWindow.DetachFromAppEvents()`（含 `MainViewModel` 退订 `App.CatalogChanged/StoreChanged`）。窗口大小+位置仍持久化；搜索词等状态随复用窗口保留。
 
 ### 6.2 应用源（catalog）如何更新（重要）
 
@@ -134,7 +134,7 @@ App.OnLaunched
 ### 6.3 设置与窗口位置
 
 - `store.json → ui`：`dockIconSize` / `dockSpacing` / `dockBackdrop`（Acrylic|Solid）/ `dockShowClock` / `launchOnDoubleClick` / `dockX,Y` / `launcherX,Y` / `launcherWidth,launcherHeight`（全为物理像素；-1 = 未保存）。启动台**只保存窗口大小+位置**。
-- Dock 拖拽结束立即 `SavePosition()`；启动台 `AppWindow.Changed`（`DidPositionChange || DidSizeChange`，仅 Restored 态）400ms 防抖写 `launcherX/Y/Width/Height`；真关闭的 `Closing` 与 `ExitApp` 也立即保存。
+- Dock 拖拽结束立即 `SavePosition()`；启动台 `AppWindow.Changed`（`DidPositionChange || DidSizeChange`，仅 Restored 态）400ms 防抖写 `launcherX/Y/Width/Height`；隐藏复用的 `Closing` 与 `ExitApp` 也立即保存。
 - `Store.Changed` → `StoreChanged` 事件 → Dock/启动台设置刷新；`CatalogChanged` → 列表刷新。
 - 开机自启统一走 `StartupController`（SettingsDialog 与托盘菜单都能切换）：MSIX 用 `StartupTask`；未打包 exe 写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Mountain = "<exe>"`。登录后只显示 Dock。
 
@@ -222,7 +222,7 @@ dotnet publish src/Mountain/Mountain.csproj -c Release -r win-x64 --self-contain
 
 ## 11. 版本更新通知与官网（2026-12-18 新增）
 
-- **官网静态站**：`website/`（index.html/styles.css/main.js/version.json/assets/downloads + README 部署说明）。目标域名 `https://mountain.dxinfeng.top`；更新清单 `https://mountain.dxinfeng.top/version.json`；当前安装包在 `website/downloads/Mountain-Setup-2.0.0-x64.exe`（2026-12-18 已部署到 `/var/www/mountain`，HTTPS 可用；公网 HTTP 仍被腾讯 webblock 拦截，详见 `website/README.md`）。
+- **官网静态站**：`website/`（index.html/styles.css/main.js/version.json/assets/downloads + README 部署说明）。目标域名 `https://mountain.dxinfeng.top`；更新清单 `https://mountain.dxinfeng.top/version.json`；当前安装包在 `website/downloads/Mountain-Setup-2.0.1-x64.exe`（2026-12-19 已部署到 `/var/www/mountain`，HTTPS 可用；公网 HTTP 仍被腾讯 webblock 拦截，详见 `website/README.md`）。
 - **version.json 字段**：`version`（新版本号）、`downloadUrl`（https；本机联调允许 `http://127.0.0.1`）、`sha256`（安装器校验用）、`notes`（弹窗显示的更新内容）、`publishedAt`（可选）。发布新版要同时改 csproj `<Version>` 与 `installer/Mountain.iss` 的 MyAppVersion。
 - **UpdateService**（`Services/UpdateService.cs`，`AppServices.Updates`）：`CheckAsync(manual)` 读 `version.json`，版本号必须大于 `Assembly.GetName().Version`；`manual=false` 受两道限制：① `store.ui.updateNotifications` 为 true 才自动检查；② `update-state.json` 的 `lastCheckUnix` 距今不足 24h 直接 TooSoon（手动检查忽略 24h 与跳过版本）。无论成功失败都会写 lastCheckUnix。`SkipVersion(version)` 写 `skippedVersion`（只忽略这一个版本，新版本号仍提示）。`UpdateService.ManifestUrl` 可用环境变量 `MOUNTAIN_UPDATE_MANIFEST_URL` 覆盖（本机联调）。
 - **触发**：`App.OnLaunched` 里 `ScheduleStartupUpdateCheck` → 8 秒后自动 CheckAsync（不阻塞启动，不轮询；重启才进入下一次判定，且 24h 内不会再次请求）。发现新版 → `ShowUpdateDialogAsync`：若启动台没开则临时 ShowLibrary，等待 XamlRoot → `UpdateDialog.ShowAsync`；选“稍后”后如果启动台是它打开的会 CloseLibrary。设置对话框开着时 `SettingsDialog.IsOpen` 跳过（ContentDialog 不能叠两个）。
@@ -237,3 +237,11 @@ dotnet publish src/Mountain/Mountain.csproj -c Release -r win-x64 --self-contain
 - 作者/发布者：`Authors/Company= River Side`、`Copyright=© 2026 River Side`；`Package.appxmanifest Publisher=CN=River Side`、`PublisherDisplayName=River Side`；`installer MyAppPublisher=River Side`、`AppCopyright=Copyright (C) 2026 River Side`；设置「关于与更新」新增「作者 River Side」；官网页脚/隐私页版权改为 River Side。
 - 产物：`dist/Mountain-Setup-2.0.0-x64.exe`（67,128,950 bytes，SHA-256 `2BB4B2DC4496A918F4FD2C6B25863B93535EAC94AFE35FA8D583E4CEE8CF3AD4`），`dist/Mountain_2.0.0.0_x64.msix`（68,616,891 bytes，新自签证书 `dist/devcert-river-side.pfx/.cer`）。
 - 官网：`releases.json current` 更新为 2.0.0；`archive` 保持仅 7 个经典版（Tauri 2），不展示上一代 WinUI 3 的 1.0.0.0 安装包，避免看起来像旧版未更新；旧 1.0.0.0 文件只留在本地 `dist/`，官网 `downloads/` 已移除；`version.json` 更新为 2.0.0；`assets/settings-about.webp` 与 `og-cover.jpg` 已换成 2.0.0 / River Side；页面与 README 版本、哈希、署名同步。
+
+## 13. 2.0.1 启动台内存修复（2026-12-19）
+
+- 版本：`csproj <Version>2.0.1</Version>`、`AssemblyVersion/FileVersion=2.0.1.0`、`app.manifest 2.0.1.0`、`Package.appxmanifest Identity Version=2.0.1.0`；`installer/Mountain.iss` 同步；设置页与 `UpdateService` 兜底显示版本同步。
+- 根因：Windows App SDK 2.7.2（WinUI 3）在关闭含 Page / 列表模板内容的窗口时会泄漏原生 XamlRoot、岛和整棵视觉树（microsoft-ui-xaml#12833；相关 #12832、#7001）。修复 PR #13020 已合入 main 但未进入 2.7.2；实测托管对象 GC 后已不可达（约 2.3 MB），原生 private bytes 仍每轮 +15–20 MB。空窗口/纯文字窗口不涨，含模板项的窗口才涨。
+- 应用层修复：`MainWindow` 去掉 `Closed` 与 `ActualThemeChanged` 的捕获 `this` lambda，改方法订阅 + 静态处理器调用 `DetachFromAppEvents`；`App.OnLauncherWindowClosing` 在 `!_exiting` 时 `args.Cancel = true; sender.Hide()`，**隐藏并复用同一窗口**，不再关窗重建（避免触发 WinUI 原生泄漏）。窗口只在 App 退出时真正关闭。
+- 实测（`.workbuddy/memtest/publish` 的隔离 publish）：修复前 3 轮 private 115.5→155.6→183.6→201.4 MB；修复后连开 4 轮稳定在 161–163 MB，不再每轮增加。代价：关闭后窗口隐藏保留，内存不回到启动前 115 MB（换取不再增长）；要完全「真关闭并回收」需等 Windows App SDK 修复或拆独立进程。
+- 产物：`dist/Mountain-Setup-2.0.1-x64.exe`（67,130,273 bytes，SHA-256 `B2D16AE487D41FE8DB9CDD0176484AF71E03E36481EB7F75AE39BEB11AFA4894`，VersionInfo 2.0.1.0 / River Side）。官网 `version.json` 与 `releases.json.current` 更新为 2.0.1，`archive` 保持 7 个经典版不动；`index.html` 静态兜底全部同步。

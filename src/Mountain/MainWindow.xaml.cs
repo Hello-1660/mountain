@@ -14,6 +14,7 @@ namespace Mountain;
 public sealed partial class MainWindow : Window
 {
     private readonly MainPage? _page;
+    private FrameworkElement? _root;
 
     public MainWindow()
     {
@@ -29,16 +30,34 @@ public sealed partial class MainWindow : Window
         // 按根元素解析后的 ActualTheme 同步标题栏按钮主题，并在跟随系统/切换主题时保持同步。
         if (Content is FrameworkElement root)
         {
-            root.ActualThemeChanged += (_, _) => SyncCaptionButtonTheme(root.ActualTheme);
+            _root = root;
+            root.ActualThemeChanged += OnRootActualThemeChanged;
             SyncCaptionButtonTheme(root.ActualTheme);
         }
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));
         _page = RootFrame.Content as MainPage;
+    }
 
-        // 真关闭：让页面 ViewModel 退订 App 的全局事件，否则旧 VM 会被静态事件一直引用、无法回收。
-        Closed += (_, _) => _page?.ViewModel.DetachFromAppEvents();
+    /// <summary>
+    /// 窗口关闭后的清理入口，由 App 的静态 Closed 处理器调用。
+    /// 不在 Window 自己的 Closed 事件上挂捕获 this 的 lambda：Window 不是 DependencyObject，
+    /// 原生对象 → 闭包 → Window 的环无法被 XAML Reference Tracker 打破。
+    /// </summary>
+    public void DetachFromAppEvents()
+    {
+        if (_root is not null)
+        {
+            _root.ActualThemeChanged -= OnRootActualThemeChanged;
+            _root = null;
+        }
+        _page?.ViewModel.DetachFromAppEvents();
+    }
+
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        SyncCaptionButtonTheme(sender.ActualTheme);
     }
 
     /// <summary>

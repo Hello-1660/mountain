@@ -353,18 +353,33 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 启动台关闭时真正销毁（不再取消 Closing / Hide），关闭前把窗口大小与位置落盘。
+    /// 关闭启动台时保存窗口大小与位置，然后隐藏并复用同一个窗口。
+    ///
+    /// 不能在这里真销毁窗口再重建：Windows App SDK 2.7.2 的 WinUI 3 在关闭包含 Page /
+    /// 列表模板内容的窗口时，会把 XamlRoot、岛和整棵视觉树留在进程里（microsoft-ui-xaml#12833，
+    /// 另有标题栏资源 microsoft/WindowsAppSDK#7001），每次重建约多占 15–20 MB 且不回收。
+    /// 复用窗口可避开这个框架缺陷；窗口只在 App 退出时（_exiting）真正关闭。
     /// </summary>
     private static void OnLauncherWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         _launcherSaveTimer?.Stop();
         SaveLauncherGeometry(sender);
+
+        if (!_exiting)
+        {
+            args.Cancel = true;
+            sender.Hide();
+        }
     }
 
-    /// <summary>窗口销毁后清掉引用；下次 ShowLibrary 会重新创建。</summary>
+    /// <summary>窗口销毁后清掉引用（仅 App 退出时走到这里）。</summary>
     private static void OnLauncherWindowClosed(object sender, WindowEventArgs args)
     {
         _launcherSaveTimer?.Stop();
+        if (sender is MainWindow window)
+        {
+            window.DetachFromAppEvents();
+        }
         Window = null;
     }
 

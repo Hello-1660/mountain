@@ -767,7 +767,7 @@
                                        Source="Assets/AppIcon.ico" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="Mountain" FontSize="18" FontWeight="SemiBold" />
-                                    <TextBlock x:Name="AppVersionText" Text="版本 2.0.0"
+                <TextBlock x:Name="AppVersionText" Text="版本 2.0.1"
                                                 FontSize="12"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <TextBlock Text="作者 River Side"
@@ -815,7 +815,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="UpdateCheckStatusText"
                                                Grid.Column="0"
-                                               Text="当前版本 v2.0.0"
+                Text="当前版本 v2.0.1"
                                                FontSize="12"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                VerticalAlignment="Center"

@@ -20,7 +20,7 @@ website/
 ├── site.webmanifest / favicon.ico / robots.txt / sitemap.xml
 ├── assets/                    压缩后的界面截图、图标、OG 分享图
 ├── downloads/
-│   ├── Mountain-Setup-2.0.0-x64.exe     当前最新版（WinUI 3，版本 2.0.0）
+│   ├── Mountain-Setup-2.0.1-x64.exe     当前最新版（WinUI 3，版本 2.0.1）
 │   └── archive/                         7 个经典版官方归档安装包
 ├── nginx/mountain.dxinfeng.top.conf     Nginx 虚拟主机配置（部署参考，不发布到站点根）
 ├── _headers                   Cloudflare Pages / Netlify 响应头（Nginx 用上面的配置）
@@ -33,28 +33,28 @@ website/
 
 | 项目 | 值 |
 |---|---|
-| 版本 | `2.0.0`（AssemblyVersion / FileVersion：`2.0.0.0`） |
+| 版本 | `2.0.1`（AssemblyVersion / FileVersion：`2.0.1.0`） |
 | 作者 / 发布者 | `River Side` |
-| 发布日期 | `2026-12-18` |
-| 安装包 | `downloads/Mountain-Setup-2.0.0-x64.exe`（64.0 MB） |
+| 发布日期 | `2026-12-19` |
+| 安装包 | `downloads/Mountain-Setup-2.0.1-x64.exe`（64.0 MB） |
 | 系统 | Windows 11 x64（Build 22000 及以上） |
-| SHA-256 | `2BB4B2DC4496A918F4FD2C6B25863B93535EAC94AFE35FA8D583E4CEE8CF3AD4` |
+| SHA-256 | `B2D16AE487D41FE8DB9CDD0176484AF71E03E36481EB7F75AE39BEB11AFA4894` |
 
 `version.json` 是桌面客户端 `UpdateService` 读取的自动更新清单，字段必须保持小写驼峰：
 
 - `version`、`downloadUrl`、`sha256`、`notes`、`publishedAt`
 - `downloadUrl` 必须是 HTTPS，`sha256` 必须是安装器实际哈希，否则客户端会拒绝安装。
-- 本次 `version` 为 `2.0.0`，会触发仍在运行的 1.0.0.0 客户端提示更新；新客户端内部 `AssemblyVersion` 为 `2.0.0.0`，`UpdateService.CurrentVersion` 在显示时省略末尾 `.0`，因此界面显示“版本 2.0.0 / 当前版本 v2.0.0”。
+- 本次 `version` 为 `2.0.1`，会触发仍在运行的 1.0.0.0 客户端提示更新；新客户端内部 `AssemblyVersion` 为 `2.0.1.0`，`UpdateService.CurrentVersion` 在显示时省略末尾 `.0`，因此界面显示“版本 2.0.1 / 当前版本 v2.0.1”。
 
-### 2.0.0 打包产物
+### 2.0.1 打包产物
 
-- `dist/Mountain-Setup-2.0.0-x64.exe`：67,128,950 字节，Inno Setup EXE 安装器，VersionInfo 为 `CompanyName=River Side`、`ProductName=Mountain`、`ProductVersion=2.0.0`、`FileVersion=2.0.0.0`、`LegalCopyright=Copyright © 2026 River Side`。
-- `dist/Mountain_2.0.0.0_x64.msix`：68,616,891 字节，使用 `dist/devcert-river-side.pfx` 开发自签（主体 `CN=River Side`）；仅用于本地测试，官网不提供 MSIX 下载。
-- 构建命令：先执行 `dotnet publish src/Mountain/Mountain.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:EnableMsixTooling=true -p:PublishTrimmed=false -p:PublishReadyToRun=false -o dist/publish-unpackaged/win-x64-clean`，再用 Inno Setup 6 `ISCC.exe installer/Mountain.iss`；MSIX 用 `winapp package ... --cert dist/devcert-river-side.pfx --self-contained`。
+- `dist/Mountain-Setup-2.0.1-x64.exe`：67,130,273 字节，Inno Setup EXE 安装器，VersionInfo 为 `CompanyName=River Side`、`ProductName=Mountain`、`ProductVersion=2.0.1`、`FileVersion=2.0.1.0`、`LegalCopyright=Copyright © 2026 River Side`。
+- 本次只发布未打包 EXE；MSIX 是可选本地开发产物，官网不提供 MSIX 下载。
+- 构建命令：先执行 `dotnet publish src/Mountain/Mountain.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:EnableMsixTooling=true -p:PublishTrimmed=false -p:PublishReadyToRun=false -o dist/publish-unpackaged/win-x64-clean`，再用 Inno Setup 6 `ISCC.exe installer/Mountain.iss`。
 
 ### 历史版本归档
 
-`releases.json` 的 `archive` 只收录 7 个经典版（Tauri 2）。它们全部来自 `Hello-1660/mountain` 的 GitHub Releases，并镜像到本站 `downloads/archive/`，下载时不再依赖 GitHub；每个包的 SHA-256 均与 GitHub API 提供的 `digest` 一致。WinUI 3 旧版安装包不放进历史下载区，避免被误认为仍可下载的最新版；2.0.0 对应的旧版只保留在本地 `dist/` 留档。
+`releases.json` 的 `archive` 只收录 7 个经典版（Tauri 2）。它们全部来自 `Hello-1660/mountain` 的 GitHub Releases，并镜像到本站 `downloads/archive/`，下载时不再依赖 GitHub；每个包的 SHA-256 均与 GitHub API 提供的 `digest` 一致。WinUI 3 旧版安装包不放进历史下载区，避免被误认为仍可下载的最新版；2.0.1 对应的旧版只保留在本地 `dist/` 留档。
 
 | 显示版本 | 系列 | 日期 | 类型 | 大小 | 安装包 |
 |---|---|---|---|---|---|
@@ -66,25 +66,25 @@ website/
 | v1.0.1 | Tauri 2 经典版 | 2026-04-05 | 稳定版 | 3.2 MB | `Mountain._1.0.1_x64-setup.exe` |
 | v1.0.0 | Tauri 2 经典版 | 2026-04-05 | 稳定版 | 3.1 MB | `Mountain._0.1.0_x64-setup.exe` |
 
-> 经典版版本号属于旧产品线（最高到 1.3.0 / 1.4 preview），与当前 WinUI 3 版本 `2.0.0` 不是同一条版本序列；页面明确提示新用户下载上方的 2.0.0，带「经典版」标签的归档仅建议用于回退、对照或测试旧环境。
+> 经典版版本号属于旧产品线（最高到 1.3.0 / 1.4 preview），与当前 WinUI 3 版本 `2.0.1` 不是同一条版本序列；页面明确提示新用户下载上方的 2.0.1，带「经典版」标签的归档仅建议用于回退、对照或测试旧环境。
 
 `releases.json` 的 `current` 供官网展示最新版信息，`archive` 供历史版本列表使用：
 
 ```json
 {
   "current": {
-    "version": "2.0.0",
-    "displayVersion": "v2.0.0",
+    "version": "2.0.1",
+    "displayVersion": "v2.0.1",
     "series": "WinUI 3",
     "channel": "winui",
     "prerelease": false,
-    "date": "2026-12-18",
-    "size": 67128950,
+    "date": "2026-12-19",
+    "size": 67130273,
     "sizeText": "64.0 MB",
-    "fileName": "Mountain-Setup-2.0.0-x64.exe",
-    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.0-x64.exe",
-    "sha256": "2BB4…3AD4",
-    "summary": "版本 2.0.0，作者与发布者统一为 River Side，安装器与官网同步更新。",
+    "fileName": "Mountain-Setup-2.0.1-x64.exe",
+    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.1-x64.exe",
+    "sha256": "B2D1…4894",
+    "summary": "版本 2.0.1，修复启动台反复打开后的内存持续增长问题。",
     "notes": ["…"]
   },
   "archive": [
@@ -113,7 +113,7 @@ website/
 ## 发布新版本
 
 1. 在仓库完成新版本构建并生成新安装包；把文件复制到 `website/downloads/Mountain-Setup-<version>-x64.exe`。
-   - 应用版本：`src/Mountain/Mountain.csproj` 的 `<Version>`（当前 `2.0.0`）；`AssemblyVersion` / `FileVersion` 使用四段式 `2.0.0.0`，`Package.appxmanifest` 与 `app.manifest` 同步。
+   - 应用版本：`src/Mountain/Mountain.csproj` 的 `<Version>`（当前 `2.0.1`）；`AssemblyVersion` / `FileVersion` 使用四段式 `2.0.1.0`，`Package.appxmanifest` 与 `app.manifest` 同步。
    - 作者元数据：`Authors` / `Company` / `Copyright` 为 `River Side`，安装器 `MyAppPublisher` / `AppCopyright` 也为 `River Side`。
 2. 计算校验值（PowerShell）：
 
@@ -189,7 +189,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now mountain-cert-renew.
 ```bash
 curl -sI https://mountain.dxinfeng.top/ | head -20
 curl -s https://mountain.dxinfeng.top/version.json
-curl -sI https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.0-x64.exe
+curl -sI https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.1-x64.exe
 curl -sI https://mountain.dxinfeng.top/downloads/archive/Mountain._1.3.0_x64-setup.exe
 # 仅用于确认源站 80 vhost 的跳转（外部 HTTP 目前会被上游拦截）：
 ssh ubuntu@124.220.208.92 "curl -sI -H 'Host: mountain.dxinfeng.top' http://127.0.0.1/ | head -4"

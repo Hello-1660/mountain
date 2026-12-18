@@ -5,22 +5,22 @@
     "icp": "赣ICP备2025072789号-3"
   },
   "current": {
-    "version": "2.0.0",
-    "displayVersion": "v2.0.0",
+    "version": "2.0.1",
+    "displayVersion": "v2.0.1",
     "series": "WinUI 3",
     "channel": "winui",
     "prerelease": false,
-    "date": "2026-12-18",
-    "size": 67128950,
+    "date": "2026-12-19",
+    "size": 67130273,
     "sizeText": "64.0 MB",
-    "fileName": "Mountain-Setup-2.0.0-x64.exe",
-    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.0-x64.exe",
-    "sha256": "2BB4B2DC4496A918F4FD2C6B25863B93535EAC94AFE35FA8D583E4CEE8CF3AD4",
-    "summary": "版本 2.0.0，作者与发布者统一为 River Side，安装器与官网同步更新。",
+    "fileName": "Mountain-Setup-2.0.1-x64.exe",
+    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.1-x64.exe",
+    "sha256": "B2D16AE487D41FE8DB9CDD0176484AF71E03E36481EB7F75AE39BEB11AFA4894",
+    "summary": "版本 2.0.1，修复启动台反复打开后的内存持续增长问题。",
     "notes": [
-      "版本号升级至 2.0.0，重新打包安装器并更新官网版本清单",
-      "作者与发布者信息统一为 River Side，安装包与“关于与更新”同步展示",
-      "保留玻璃 Dock、启动台搜索与分组、时钟小组件、主题与自动更新功能"
+      "修复启动台反复打开后内存持续上涨：关闭时隐藏并复用同一个窗口，避开 WinUI 3 关窗重建的原生内存泄漏",
+      "修复窗口/页面事件订阅对窗口的强引用，窗口关闭后的清理路径更完整",
+      "启动台搜索与分组、玻璃 Dock、主题、窗口位置与大小记忆、自动更新保持不变"
     ]
   },
   "archive": [
