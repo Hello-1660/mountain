@@ -10,42 +10,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <!-- 整个窗口是一个 NavigationView：左侧始终是分组导航，右侧内容区在「应用列表」与「设置」之间切换。
+         设置不再是覆盖在窗口上的小 ContentDialog，而是与应用列表同级、直接在右侧显示的页面。 -->
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- 顶部标题区：左侧当前分组 + 数量，右侧定宽搜索框。
-             不再用一条横跨整窗的长搜索框（之前留下大片空白，显得很空）。 -->
-        <Grid Grid.Row="0" Padding="24,18,24,10" ColumnSpacing="16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="330" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-                <TextBlock Text="{x:Bind ViewModel.HeaderTitle, Mode=OneWay}"
-                           FontSize="24" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{x:Bind ViewModel.HeaderSubtitle, Mode=OneWay}"
-                           FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-
-            <AutoSuggestBox Grid.Column="1"
-                            x:Name="SearchBox"
-                            VerticalAlignment="Center"
-                            CornerRadius="8"
-                            PlaceholderText="搜索应用（名称 / 别名 / 路径）"
-                            QueryIcon="Find"
-                            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        </Grid>
-
-        <!-- 主体：导航 + 内容 + 详情 -->
-        <NavigationView Grid.Row="1"
-                        x:Name="RootNavigation"
+        <NavigationView x:Name="RootNavigation"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="True"
                         PaneDisplayMode="Left"
@@ -66,37 +34,88 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid Padding="24,8,24,24">
-                <!-- 应用网格（直接放 GridView，它自带 ScrollViewer；外面再套 ScrollView 会禁用虚拟化导致切换分组卡顿） -->
-                <GridView x:Name="AppGridView"
-                          ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
-                          SelectionMode="Single"
-                          IsItemClickEnabled="True"
-                          ItemClick="AppGridView_ItemClick"
-                          DoubleTapped="AppGridView_DoubleTapped"
-                          RightTapped="AppGridView_RightTapped">
-                    <GridView.ItemTemplate>
-                        <DataTemplate x:DataType="models:AppEntry">
-                            <Border Width="104" Height="100" Padding="8"
-                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1" CornerRadius="6"
-                                    ToolTipService.ToolTip="{x:Bind Path}">
-                                <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
-                                    <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
-                                               TextAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               MaxWidth="88" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </GridView.ItemTemplate>
-                    <GridView.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ItemsWrapGrid Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </GridView.ItemsPanel>
-                </GridView>
+            <Grid>
+                <!-- ===== 应用列表视图 ===== -->
+                <Grid x:Name="LibraryView">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 顶部标题区：左侧当前分组 + 数量，右侧定宽搜索框。 -->
+                    <Grid Grid.Row="0" Padding="24,18,24,10" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="330" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{x:Bind ViewModel.HeaderTitle, Mode=OneWay}"
+                                       FontSize="24" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind ViewModel.HeaderSubtitle, Mode=OneWay}"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <AutoSuggestBox Grid.Column="1"
+                                        x:Name="SearchBox"
+                                        VerticalAlignment="Center"
+                                        CornerRadius="8"
+                                        PlaceholderText="搜索应用（名称 / 别名 / 路径）"
+                                        QueryIcon="Find"
+                                        Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+
+                    <!-- 应用网格（直接放 GridView，它自带 ScrollViewer；外面再套 ScrollView 会禁用虚拟化导致切换分组卡顿） -->
+                    <Grid Grid.Row="1" Padding="24,8,24,24">
+                        <GridView x:Name="AppGridView"
+                                  ItemsSource="{x:Bind ViewModel.VisibleEntries, Mode=OneWay}"
+                                  SelectionMode="Single"
+                                  IsItemClickEnabled="True"
+                                  ItemClick="AppGridView_ItemClick"
+                                  DoubleTapped="AppGridView_DoubleTapped"
+                                  RightTapped="AppGridView_RightTapped">
+                            <GridView.ItemTemplate>
+                                <DataTemplate x:DataType="models:AppEntry">
+                                    <Border Width="104" Height="100" Padding="8"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1" CornerRadius="6"
+                                            ToolTipService.ToolTip="{x:Bind Path}">
+                                        <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <controls:AppIconView Entry="{x:Bind}" Width="40" Height="40" />
+                                            <TextBlock Text="{x:Bind DisplayName}" FontSize="12"
+                                                       TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="88" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </GridView.ItemTemplate>
+                            <GridView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsWrapGrid Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </GridView.ItemsPanel>
+                        </GridView>
+                    </Grid>
+                </Grid>
+
+                <!-- ===== 设置视图（同窗口、右侧直接显示） ===== -->
+                <local:SettingsView x:Name="SettingsPane" Visibility="Collapsed" />
+
+                <!-- 启动应用提示：固定在内容区底部中间的 InfoBar（正在启动 / 已启动 / 启动失败） -->
+                <InfoBar x:Name="LaunchInfoBar"
+                         Grid.RowSpan="2"
+                         VerticalAlignment="Bottom"
+                         HorizontalAlignment="Center"
+                         MaxWidth="620"
+                         Margin="24,0,24,22"
+                         IsOpen="False"
+                         IsClosable="False"
+                         IsIconVisible="True"
+                         AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </NavigationView>
     </Grid>

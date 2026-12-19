@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentDialog
-    x:Class="Mountain.SettingsDialog"
+<UserControl
+    x:Class="Mountain.SettingsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">920</x:Double>
-        <x:Double x:Key="ContentDialogMaxHeight">720</x:Double>
-
+    <UserControl.Resources>
         <Style x:Key="SettingsCardStyle" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -29,11 +26,23 @@
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
         </Style>
 
-        <Style x:Key="SettingsNavItemStyle" TargetType="ListViewItem">
-            <Setter Property="MinHeight" Value="44" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="Margin" Value="0,2" />
+        <!-- Windows 11 设置首页式分组条目：图标 + 标题/说明 + 右侧箭头 -->
+        <Style x:Key="SettingsRowButtonStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="MinHeight" Value="64" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style x:Key="SectionHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,0,0,8" />
         </Style>
 
         <DataTemplate x:Key="RemovedAppTemplate">
@@ -76,121 +85,233 @@
                 </Grid>
             </Border>
         </DataTemplate>
-    </ContentDialog.Resources>
+    </UserControl.Resources>
 
-    <Grid x:Name="DialogRoot" Width="850" Height="560" ColumnSpacing="24">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <Grid x:Name="SettingsRoot">
+        <!-- ===================== 设置首页：分组条目列表（Windows 设置风格） ===================== -->
+        <Grid x:Name="LandingPanel">
+            <ScrollViewer x:Name="LandingScrollViewer"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <Grid Padding="32,24,32,32">
+                    <StackPanel HorizontalAlignment="Stretch">
+                        <TextBlock Text="设置" FontSize="30" FontWeight="SemiBold" />
+                        <TextBlock Text="管理 Mountain 的外观、启动方式、Dock 与应用。"
+                                   FontSize="13"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Margin="0,4,0,0" />
 
-        <!-- 左侧分类导航 -->
-        <Border Grid.Column="0"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="10">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+                        <TextBox x:Name="SettingsSearchBox"
+                                 Margin="0,20,0,0"
+                                 MaxWidth="480"
+                                 HorizontalAlignment="Left"
+                                 MinWidth="280"
+                                 CornerRadius="8"
+                                 PlaceholderText="查找设置"
+                                 TextChanged="SettingsSearchBox_TextChanged"
+                                 AutomationProperties.Name="查找设置" />
 
-                <Grid Grid.Row="0" ColumnSpacing="10" Margin="6,8,6,16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Width="36" Height="36" CornerRadius="9"
-                            Background="{ThemeResource AccentFillColorDefaultBrush}">
-                        <FontIcon Glyph="&#xE713;" FontSize="17"
-                                  Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="设置" FontSize="20" FontWeight="SemiBold" />
-                        <TextBlock Text="Mountain" FontSize="11"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <!-- 个性化 -->
+                        <StackPanel x:Name="AppearanceSection" Margin="0,26,0,0">
+                            <TextBlock Text="个性化" Style="{StaticResource SectionHeaderStyle}" />
+                            <StackPanel Spacing="4">
+                                <Button x:Name="ThemeRow"
+                                        Tag="appearance"
+                                        Style="{StaticResource SettingsRowButtonStyle}"
+                                        Click="SettingsRow_Click"
+                                        AutomationProperties.Name="外观">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE790;" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="外观" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="ThemeSummaryText"
+                                                       Text="跟随系统 · 随 Windows 自动切换"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 启动与 Dock -->
+                        <StackPanel x:Name="StartupDockSection" Margin="0,24,0,0">
+                            <TextBlock Text="启动与 Dock" Style="{StaticResource SectionHeaderStyle}" />
+                            <StackPanel Spacing="4">
+                                <Button x:Name="LaunchRow"
+                                        Tag="launch"
+                                        Style="{StaticResource SettingsRowButtonStyle}"
+                                        Click="SettingsRow_Click"
+                                        AutomationProperties.Name="启动方式">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE768;" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="启动方式" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="LaunchSummaryText"
+                                                       Text="单击启动应用 · 开机自动启动"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <Button x:Name="DockRow"
+                                        Tag="dock"
+                                        Style="{StaticResource SettingsRowButtonStyle}"
+                                        Click="SettingsRow_Click"
+                                        AutomationProperties.Name="Dock 外观">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE7F8;" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Dock 外观" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="DockSummaryText"
+                                                       Text="图标大小、间距、背景材质与时钟小组件"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 应用 -->
+                        <StackPanel x:Name="AppsSection" Margin="0,24,0,0">
+                            <TextBlock Text="应用" Style="{StaticResource SectionHeaderStyle}" />
+                            <StackPanel Spacing="4">
+                                <Button x:Name="ManageRow"
+                                        Tag="apps"
+                                        Style="{StaticResource SettingsRowButtonStyle}"
+                                        Click="SettingsRow_Click"
+                                        AutomationProperties.Name="应用管理">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE71D;" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="应用管理" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="ManageSummaryText"
+                                                       Text="添加应用、刷新应用列表、恢复已移除的应用"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 关于 -->
+                        <StackPanel x:Name="AboutSection" Margin="0,24,0,0">
+                            <TextBlock Text="关于" Style="{StaticResource SectionHeaderStyle}" />
+                            <StackPanel Spacing="4">
+                                <Button x:Name="AboutRow"
+                                        Tag="about"
+                                        Style="{StaticResource SettingsRowButtonStyle}"
+                                        Click="SettingsRow_Click"
+                                        AutomationProperties.Name="关于与更新">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE946;" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="关于与更新" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="AboutSummaryText"
+                                                       Text="版本信息、官网、更新通知与检查更新"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12"
+                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock x:Name="SettingsSearchEmptyText"
+                                   Text="没有找到匹配的设置"
+                                   FontSize="13"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Margin="2,28,0,0"
+                                   Visibility="Collapsed" />
                     </StackPanel>
                 </Grid>
+            </ScrollViewer>
+        </Grid>
 
-                <ListView Grid.Row="1"
-                          x:Name="CategoryList"
-                          Background="Transparent"
-                          SelectionMode="Single"
-                          IsItemClickEnabled="True"
-                          ItemContainerStyle="{StaticResource SettingsNavItemStyle}"
-                          SelectionChanged="CategoryList_SelectionChanged">
-                    <ListViewItem Tag="Appearance" AutomationProperties.Name="外观">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <FontIcon Glyph="&#xE790;" FontSize="16" />
-                            <TextBlock Text="外观" FontSize="14" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ListViewItem>
-                    <ListViewItem Tag="StartupDock" AutomationProperties.Name="启动与 Dock">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <FontIcon Glyph="&#xE7F8;" FontSize="16" />
-                            <TextBlock Text="启动与 Dock" FontSize="14" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ListViewItem>
-                    <ListViewItem Tag="AppManagement" AutomationProperties.Name="应用管理">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <FontIcon Glyph="&#xE71D;" FontSize="16" />
-                            <TextBlock Text="应用管理" FontSize="14" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ListViewItem>
-                    <ListViewItem Tag="About" AutomationProperties.Name="关于与更新">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <FontIcon Glyph="&#xE946;" FontSize="16" />
-                            <TextBlock Text="关于与更新" FontSize="14" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ListViewItem>
-                </ListView>
-            </Grid>
-        </Border>
-
-        <!-- 右侧内容 -->
-        <Grid Grid.Column="1">
+        <!-- ===================== 设置分类详情页 ===================== -->
+        <Grid x:Name="DetailPanel" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- 标签页标题 + 右上角关闭按钮（取代底部占满整行的“完成”大按钮） -->
-            <Grid Grid.Row="0" Margin="2,2,0,14" ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="PageTitleText" Text="外观" FontSize="26" FontWeight="SemiBold" />
-                    <TextBlock x:Name="PageSubtitleText"
-                               Text="选择界面主题，切换后立即应用并保存。"
-                               FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-                <Button Grid.Column="1"
-                        x:Name="CloseDialogButton"
-                        Width="36" Height="36"
-                        Padding="0"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Top"
+            <StackPanel Grid.Row="0" Margin="32,16,32,6">
+                <Button x:Name="BackButton"
+                        Click="BackButton_Click"
+                        HorizontalAlignment="Left"
                         Background="Transparent"
                         BorderThickness="0"
-                        CornerRadius="18"
-                        Click="CloseDialogButton_Click"
-                        ToolTipService.ToolTip="关闭 (Esc)"
-                        AutomationProperties.Name="关闭设置">
-                    <FontIcon Glyph="&#xE711;" FontSize="14" />
+                        Padding="8,4"
+                        CornerRadius="4"
+                        ToolTipService.ToolTip="返回设置 (Esc)"
+                        AutomationProperties.Name="返回设置">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE72B;" FontSize="12" />
+                        <TextBlock Text="设置" FontSize="13" />
+                    </StackPanel>
                 </Button>
-            </Grid>
+                <TextBlock x:Name="PageTitleText" Text="外观" FontSize="28" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <TextBlock x:Name="PageSubtitleText"
+                           Text="选择界面主题，切换后立即应用并保存。"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0" />
+            </StackPanel>
 
             <ScrollViewer Grid.Row="1"
                           x:Name="ContentScrollViewer"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
-                          Padding="0,0,8,6">
+                          Padding="32,8,32,28">
                 <Grid>
                     <!-- 外观 -->
                     <StackPanel x:Name="AppearancePanel" Spacing="14">
@@ -437,7 +558,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE946;" FontSize="12"
                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    <TextBlock Text="主题会同时应用到启动台、Dock 和当前设置窗口，并自动保存。"
+                                    <TextBlock Text="主题会同时应用到启动台、Dock 和设置页，并自动保存。"
                                                FontSize="11"
                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                TextWrapping="Wrap" />
@@ -446,8 +567,8 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 启动与 Dock -->
-                    <StackPanel x:Name="StartupDockPanel" Spacing="14" Visibility="Collapsed">
+                    <!-- 启动方式（含开机自动启动） -->
+                    <StackPanel x:Name="LaunchPanel" Spacing="14" Visibility="Collapsed">
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <Grid ColumnSpacing="14">
                                 <Grid.ColumnDefinitions>
@@ -474,6 +595,44 @@
                         </Border>
 
                         <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="36" Height="36" CornerRadius="9"
+                                            Background="{ThemeResource ControlFillColorDefaultBrush}">
+                                        <FontIcon Glyph="&#xE7E8;" FontSize="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="开机自动启动" FontSize="15" FontWeight="SemiBold" />
+                                        <TextBlock Text="登录 Windows 后自动显示 Dock，不自动打开启动台。"
+                                                   FontSize="12"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2"
+                                                  x:Name="StartupToggle"
+                                                  OnContent="开"
+                                                  OffContent="关"
+                                                  Toggled="StartupToggle_Toggled"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="开机自动启动" />
+                                </Grid>
+                                <TextBlock x:Name="StartupHint"
+                                           FontSize="11"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap"
+                                           Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Dock 外观 -->
+                    <StackPanel x:Name="DockPanel" Spacing="14" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel Spacing="12">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
@@ -486,7 +645,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="Dock 外观" FontSize="15" FontWeight="SemiBold" />
-                                        <TextBlock Text="调整 Dock 的尺寸、背景材质与时钟小组件；滑杆会实时预览，关闭时自动保存。"
+                                        <TextBlock Text="调整 Dock 的尺寸、背景材质与时钟小组件；滑杆会实时预览，返回时自动保存。"
                                                    FontSize="12"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
@@ -542,7 +701,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="背景材质" FontSize="13" FontWeight="SemiBold" />
-                                        <TextBlock Text="通透玻璃会模糊壁纸并透出色彩；纯色模式更沉稳。"
+                                        <TextBlock Text="通透玻璃会模糊壁纸；纯透明没有底板，图标直接浮在壁纸上；纯色模式更沉稳。"
                                                    FontSize="11"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
@@ -555,6 +714,10 @@
                                                      Checked="DockBackdrop_Checked" />
                                         <RadioButton x:Name="DockSolidRadio"
                                                      Content="纯色"
+                                                     GroupName="DockBackdrop"
+                                                     Checked="DockBackdrop_Checked" />
+                                        <RadioButton x:Name="DockTransparentRadio"
+                                                     Content="纯透明"
                                                      GroupName="DockBackdrop"
                                                      Checked="DockBackdrop_Checked" />
                                     </StackPanel>
@@ -580,41 +743,6 @@
                                                   VerticalAlignment="Center"
                                                   AutomationProperties.Name="显示时钟小组件" />
                                 </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <StackPanel Spacing="8">
-                                <Grid ColumnSpacing="14">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="36" Height="36" CornerRadius="9"
-                                            Background="{ThemeResource ControlFillColorDefaultBrush}">
-                                        <FontIcon Glyph="&#xE7E8;" FontSize="16" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="开机自动启动" FontSize="15" FontWeight="SemiBold" />
-                                        <TextBlock Text="登录 Windows 后自动显示 Dock，不自动打开启动台。"
-                                                   FontSize="12"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <ToggleSwitch Grid.Column="2"
-                                                  x:Name="StartupToggle"
-                                                  OnContent="开"
-                                                  OffContent="关"
-                                                  Toggled="StartupToggle_Toggled"
-                                                  VerticalAlignment="Center"
-                                                  AutomationProperties.Name="开机自动启动" />
-                                </Grid>
-                                <TextBlock x:Name="StartupHint"
-                                           FontSize="11"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           TextWrapping="Wrap"
-                                           Visibility="Collapsed" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -763,16 +891,18 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <!-- 用 512px 的 PNG 而不是 ICO：ICO 在多帧解码时容易被取到小尺寸帧而发糊。 -->
                                 <Image Width="52" Height="52" VerticalAlignment="Center"
-                                       Source="Assets/AppIcon.ico" />
+                                       Source="Assets/MountainLogo.png"
+                                       Stretch="Uniform" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="Mountain" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock x:Name="AppVersionText" Text="版本 2.0.1"
-                                                FontSize="12"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock x:Name="AppVersionText" Text="版本 2.1.0"
+                                               FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <TextBlock Text="作者 River Side"
-                                                FontSize="12"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                               FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                                 <Button Grid.Column="2" x:Name="OpenWebsiteButton"
                                         Content="访问官网"
@@ -815,7 +945,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="UpdateCheckStatusText"
                                                Grid.Column="0"
-                Text="当前版本 v2.0.1"
+                                               Text="当前版本 v2.1.0"
                                                FontSize="12"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                VerticalAlignment="Center"
@@ -832,4 +962,4 @@
             </ScrollViewer>
         </Grid>
     </Grid>
-</ContentDialog>
+</UserControl>

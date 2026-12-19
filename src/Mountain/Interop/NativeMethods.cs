@@ -147,6 +147,28 @@ internal static class NativeMethods
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(nint hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
+    /// <summary>DWM_BLURBEHIND：配合透明 CompositionBrush 让 WinUI 3 窗口真正透到桌面。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DWM_BLURBEHIND
+    {
+        public int dwFlags;
+        public int fEnable;
+        public nint hRgnBlur;
+        public int fTransitionOnMaximized;
+    }
+
+    public const int DWM_BB_ENABLE = 0x1;
+    public const int DWM_BB_BLURREGION = 0x2;
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmEnableBlurBehindWindow(nint hwnd, ref DWM_BLURBEHIND pBlurBehind);
+
+    [DllImport("gdi32.dll")]
+    public static extern nint CreateRectRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    public static extern bool DeleteObject(nint hObject);
+
     #endregion
 
     #region 窗口组合属性（Acrylic 模糊背景）

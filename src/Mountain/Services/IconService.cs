@@ -20,7 +20,13 @@ namespace Mountain.Services;
 /// </summary>
 public sealed class IconService
 {
-    private const string CacheVersion = "v3";
+    private const string CacheVersion = "v4";
+
+    /// <summary>
+    /// 默认缓存边长（像素）。Dock / 启动台显示尺寸是 DIP，本机 150% 缩放下 48 DIP 需要 72 物理像素；
+    /// 之前默认 48 会被拉伸发糊，这里统一取 128，覆盖高 DPI 与 Dock 最大 64 DIP 的设置。
+    /// </summary>
+    public const int DefaultIconSize = 128;
 
     /// <summary>缓存键各字段分隔符（不会出现在 Windows 路径中）。</summary>
     private const char KeySeparator = '\u001F';
@@ -36,14 +42,14 @@ public sealed class IconService
     /// <summary>
     /// 取应用图标，返回缓存 PNG 路径；失败返回 null（UI 用字形回退）。
     /// </summary>
-    public Task<string?> EnsureIconAsync(string? filePath, int size = 48) =>
+    public Task<string?> EnsureIconAsync(string? filePath, int size = DefaultIconSize) =>
         Task.Run(() => EnsureIcon(filePath, size));
 
     /// <summary>
     /// 计算某个来源对应的缓存路径（供 UI 直接查已生成的缓存，避免重复生成/串图）。
     /// 与 <see cref="EnsureIconAsync"/> 使用同一套键，因此只要缓存已生成就必然命中。
     /// </summary>
-    public string? GetCachedPath(string? sourcePath, int size = 48)
+    public string? GetCachedPath(string? sourcePath, int size = DefaultIconSize)
     {
         var request = BuildRequest(sourcePath, size);
         if (request is null)
@@ -72,6 +78,12 @@ public sealed class IconService
         try
         {
             Directory.CreateDirectory(_iconsDir);
+            if (request.PackageAumid is not null)
+            {
+                // 商店/打包应用：没有 exe 图标资源，从包清单的 AppListEntry.DisplayInfo.GetLogo 取 PNG。
+                return TrySavePackagedLogo(request, cached, size) ? cached : null;
+            }
+
             var hIcon = ExtractIcon(request, size);
             if (hIcon == nint.Zero)
             {
@@ -165,7 +177,7 @@ public sealed class IconService
     /// 正在被引用的文件、以及刚刚生成/仍在写入的临时文件不会被删除；删除失败（文件被占用）静默跳过，
     /// 下次刷新/退出时可再清理。
     /// </summary>
-    public void PruneUnused(IEnumerable<string?> activeIconSources, int size = 48)
+    public void PruneUnused(IEnumerable<string?> activeIconSources, int size = DefaultIconSize)
     {
         try
         {
@@ -231,13 +243,31 @@ public sealed class IconService
     #region 缓存键 / 请求解析
 
     /// <summary>一次图标生成所需的全部信息；GetCachedPath 与 EnsureIcon 都只经由 BuildRequest 计算键。</summary>
-    private sealed record IconRequest(string SourcePath, string ExtractPath, int ExtractIndex, bool IsShortcut, string Key);
+    private sealed record IconRequest(
+        string SourcePath,
+        string ExtractPath,
+        int ExtractIndex,
+        bool IsShortcut,
+        string Key,
+        string? PackageAumid = null);
 
     private static IconRequest? BuildRequest(string? sourcePath, int size)
     {
         if (string.IsNullOrWhiteSpace(sourcePath) || size <= 0)
         {
             return null;
+        }
+
+        var rawSource = sourcePath.Trim();
+        if (IconSourceSpec.TryParsePackagedToken(rawSource, out var packageAumid, out var packageVersion))
+        {
+            var packageKey = ComputeKey(
+                CacheVersion,
+                "aumid",
+                packageAumid.ToLowerInvariant(),
+                packageVersion,
+                size.ToString(CultureInfo.InvariantCulture));
+            return new IconRequest(rawSource, string.Empty, 0, false, packageKey, packageAumid);
         }
 
         // 统一解析 "path,index" 令牌；旧数据的纯路径 => index 0；负索引表示资源 ID。
@@ -497,6 +527,192 @@ public sealed class IconService
     #endregion
 
     #region 图标提取
+
+    /// <summary>
+    /// 打包/商店应用图标：通过 PackageManager 找到对应包和 AppListEntry，
+    /// 用 DisplayInfo.GetLogo 读取包图标 PNG 写入缓存。系统应用（设置、记事本、计算器等）
+    /// 只有 AUMID、没有本地 exe/.lnk 图标资源，这是它们的图标来源。
+    /// 这个方法在 Task.Run 的线程池线程上运行，同步等待 WinRT 异步调用（不会卡 UI 线程）。
+    /// </summary>
+    private static bool TrySavePackagedLogo(IconRequest request, string cached, int size)
+    {
+        try
+        {
+            var aumid = request.PackageAumid;
+            if (string.IsNullOrWhiteSpace(aumid))
+            {
+                return false;
+            }
+
+            var bang = aumid.IndexOf('!');
+            if (bang <= 0)
+            {
+                return false;
+            }
+
+            var familyName = aumid[..bang];
+            var manager = new Windows.Management.Deployment.PackageManager();
+            foreach (var package in manager.FindPackagesForUser(string.Empty, familyName))
+            {
+                foreach (var entry in package.GetAppListEntries())
+                {
+                    if (!string.Equals(entry.AppUserModelId, aumid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var logo = entry.DisplayInfo.GetLogo(new Windows.Foundation.Size(size, size));
+                    var stream = logo.OpenReadAsync().AsTask().GetAwaiter().GetResult();
+                    using (stream)
+                    {
+                        var length = stream.Size;
+                        if (length == 0 || length > int.MaxValue)
+                        {
+                            return false;
+                        }
+
+                        var bytes = new byte[(int)length];
+                        using (var reader = new Windows.Storage.Streams.DataReader(stream))
+                        {
+                            reader.LoadAsync((uint)length).AsTask().GetAwaiter().GetResult();
+                            reader.ReadBytes(bytes);
+                        }
+
+                        SavePackagedLogo(bytes, cached, size);
+
+                        return File.Exists(cached);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Icon] packaged logo failed: {ex.Message}");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 包清单里的 Square44x44Logo（GetLogo 返回的图）自带大片透明留白（内容只占 40%~50%），
+    /// 直接缩到 40~64 DIP 会小得看不清。这里裁掉透明边、按内容包围盒等比放到目标尺寸；
+    /// 内容比例与包里的 targetsize-* AppList 资源基本一致，图标能像其他应用那样撑满格子。
+    /// </summary>
+    private static void SavePackagedLogo(byte[] bytes, string cached, int size)
+    {
+        using var sourceMs = new MemoryStream(bytes);
+        using var source = new Bitmap(sourceMs);
+        var bounds = FindOpaqueBounds(source);
+
+        using var scaled = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(scaled))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.CompositingQuality = CompositingQuality.HighQuality;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.Clear(Color.Transparent);
+
+            if (bounds.Width > 0 && bounds.Height > 0)
+            {
+                var side = Math.Max(bounds.Width, bounds.Height);
+                var scale = size / (float)side;
+                var dw = bounds.Width * scale;
+                var dh = bounds.Height * scale;
+                g.DrawImage(
+                    source,
+                    new RectangleF((size - dw) / 2f, (size - dh) / 2f, dw, dh),
+                    new RectangleF(bounds.X, bounds.Y, bounds.Width, bounds.Height),
+                    GraphicsUnit.Pixel);
+            }
+            else
+            {
+                g.DrawImage(source, 0, 0, size, size);
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(cached)!);
+        var temp = cached + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            scaled.Save(temp, ImageFormat.Png);
+            File.Move(temp, cached, overwrite: true);
+        }
+        catch
+        {
+            // 并发时另一线程可能已先写完同名缓存；有成品就用。
+            if (!File.Exists(cached))
+            {
+                throw;
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temp))
+                {
+                    File.Delete(temp);
+                }
+            }
+            catch
+            {
+                // 忽略临时文件清理失败
+            }
+        }
+    }
+
+    /// <summary>找非透明像素的包围盒（阈值 8，忽略几乎全透明的边缘）。没有内容时返回空矩形。</summary>
+    private static Rectangle FindOpaqueBounds(Bitmap bitmap)
+    {
+        try
+        {
+            var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+            var data = bitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var stride = Math.Abs(data.Stride);
+                var rowWords = stride / 4;
+                var buffer = new int[rowWords * bitmap.Height];
+                Marshal.Copy(data.Scan0, buffer, 0, buffer.Length);
+
+                var minX = bitmap.Width;
+                var minY = bitmap.Height;
+                var maxX = -1;
+                var maxY = -1;
+                const int alphaThreshold = 8;
+
+                for (var y = 0; y < bitmap.Height; y++)
+                {
+                    var row = y * rowWords;
+                    for (var x = 0; x < bitmap.Width; x++)
+                    {
+                        if (((buffer[row + x] >> 24) & 0xFF) <= alphaThreshold)
+                        {
+                            continue;
+                        }
+
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+
+                return maxX < minX || maxY < minY
+                    ? Rectangle.Empty
+                    : new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
+            }
+            finally
+            {
+                bitmap.UnlockBits(data);
+            }
+        }
+        catch
+        {
+            return Rectangle.Empty;
+        }
+    }
 
     private static nint ExtractIcon(IconRequest request, int size)
     {

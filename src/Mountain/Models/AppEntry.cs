@@ -107,9 +107,13 @@ public partial class AppEntry : ObservableObject
     /// </summary>
     public string? Source { get; init; }
 
-    /// <summary>Dock 磁贴尺寸（像素），由 Dock 设置动态赋值。</summary>
+    /// <summary>Dock 磁贴（hover 高亮/点击命中区）边长（DIP），由 Dock 设置按图标大小动态赋值。</summary>
     [ObservableProperty]
     public partial double TileSize { get; set; } = 44;
+
+    /// <summary>Dock 磁贴里图标本身的绘制边长（DIP）：hover 只放大磁贴，不放大图标。</summary>
+    [ObservableProperty]
+    public partial double IconRenderSize { get; set; } = 40;
 
     /// <summary>Dock 磁贴左右外边距，由 Dock 设置动态赋值。</summary>
     [ObservableProperty]

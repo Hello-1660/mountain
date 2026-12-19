@@ -1,18 +1,21 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Mountain.Data;
 using Mountain.Services;
+using Mountain.ViewModels;
 using Windows.Storage.Pickers;
 using Windows.System;
 
 namespace Mountain;
 
 /// <summary>
-/// 设置对话框的已移除应用行（DataTemplate 绑定用）。
+/// 设置页的已移除应用行（DataTemplate 绑定用）。
 /// </summary>
 public sealed class RemovedAppItem
 {
@@ -30,16 +33,13 @@ public sealed class RemovedAppItem
 }
 
 /// <summary>
-/// 统一设置对话框：外观 / 启动与 Dock / 应用管理（手动添加、立即刷新、已移除应用）。
-/// 入口签名保持 <see cref="ShowAsync(XamlRoot)"/>，由启动台导航栏与托盘菜单调用。
+/// 内嵌设置页（不再是独立的 ContentDialog）：与应用列表同级、直接显示在主窗口右侧内容区。
+/// 首页是 Windows 设置风格的分组条目（图标 + 标题/说明 + 箭头），点击条目进入对应分类详情：
+/// 外观 / 启动方式 / Dock 外观 / 应用管理 / 关于与更新。
+/// 入口：<see cref="Activate"/>（null = 首页，或 "appearance"/"launch"/"dock"/"apps"/"about"）。
 /// </summary>
-public sealed partial class SettingsDialog : ContentDialog
+public sealed partial class SettingsView : UserControl
 {
-    private static int _isOpen;
-
-    /// <summary>设置对话框是否正在显示（自动更新弹窗先避开它，ContentDialog 不能同时开两个）。</summary>
-    public static bool IsOpen => Volatile.Read(ref _isOpen) == 1;
-
     private readonly CatalogService? _catalog;
 
     private StartupController? _startupController;
@@ -49,27 +49,39 @@ public sealed partial class SettingsDialog : ContentDialog
     private bool _initializingDockOptions = true;
     private bool _initializingUpdateOptions = true;
     private bool _startupSyncing;
+    private bool _startupLoaded;
     private bool _addBusy;
     private bool _refreshBusy;
     private bool _cleaned;
-    private bool _catalogChangedSubscribed;
-    private bool _initialized;
+    private bool _subscribed;
+    private bool _active;
     private bool _manualUpdateCheckRunning;
+    private bool _startupLoading;
+
+    // 首页摘要数据（由 RefreshManagementView 缓存，避免每次刷新首页都重新读一遍磁盘）。
+    private int _appCount;
+    private int _removedCount;
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _pendingEditSaveTimer;
+
+    private Button[] _settingRows = Array.Empty<Button>();
 
     public ObservableCollection<RemovedAppItem> RemovedApps { get; } = new();
 
-    /// <summary>手动“检查更新”发现可用更新时暂存；设置对话框关闭后由 ShowAsync 弹出更新提示。</summary>
-    public UpdateInfo? PendingUpdate { get; private set; }
-
-    public SettingsDialog()
+    public SettingsView()
     {
         InitializeComponent();
 
-        // 底部“完成”大按钮已去掉，关闭改由右上角 X 负责；Esc 仍可关闭（ContentDialog 的
-        // 默认 Esc 处理依赖 CloseButton，这里自己兜住，并标记 Handled 避免重复 Hide）。
-        PreviewKeyDown += SettingsDialog_PreviewKeyDown;
-
         RemovedAppsList.ItemsSource = RemovedApps;
+
+        _settingRows = new[] { ThemeRow, LaunchRow, DockRow, ManageRow, AboutRow };
+
+        _pendingEditSaveTimer = App.DispatcherQueue?.CreateTimer();
+        if (_pendingEditSaveTimer is not null)
+        {
+            _pendingEditSaveTimer.IsRepeating = false;
+            _pendingEditSaveTimer.Tick += OnPendingEditSaveTimerTick;
+        }
 
         var services = App.Services;
         _catalog = services?.Catalog;
@@ -92,9 +104,10 @@ public sealed partial class SettingsDialog : ContentDialog
         _initializingSliders = false;
         UpdateSliderValueLabels();
 
-        var glass = !string.Equals(ui?.DockBackdrop, "Solid", StringComparison.OrdinalIgnoreCase);
-        DockGlassRadio.IsChecked = glass;
-        DockSolidRadio.IsChecked = !glass;
+        var backdrop = ui?.DockBackdrop?.Trim().ToLowerInvariant() ?? DockViewModel.BackdropAcrylic;
+        DockGlassRadio.IsChecked = backdrop == "acrylic";
+        DockSolidRadio.IsChecked = backdrop == "solid";
+        DockTransparentRadio.IsChecked = backdrop == "transparent";
         DockClockToggle.IsOn = ui?.DockShowClock ?? true;
         _initializingDockOptions = false;
 
@@ -102,7 +115,7 @@ public sealed partial class SettingsDialog : ContentDialog
         _initializingUpdateOptions = false;
 
         _selectedTheme = services?.Theme.Current ?? AppTheme.System;
-        ApplyThemeToDialog(_selectedTheme);
+        ApplyThemeToView(_selectedTheme);
         UpdateThemeSelection();
 
         if (services?.Updates is { } updates)
@@ -111,91 +124,129 @@ public sealed partial class SettingsDialog : ContentDialog
             UpdateCheckStatusText.Text = $"当前版本 v{updates.CurrentVersion}";
         }
 
-        CategoryList.SelectedIndex = 0;
         UpdateBusyState();
     }
 
+    // ===== 生命周期（由 MainPage 控制） =====
+
     /// <summary>
-    /// 打开设置对话框。关闭方式（完成 / Esc / 关闭）统一在 finally 中保存待落盘设置并退订目录事件。
+    /// 显示设置页。null / 空 → 设置首页；"appearance" / "launch" / "dock" / "apps" / "about" → 对应详情。
     /// </summary>
-    public static async Task ShowAsync(XamlRoot xamlRoot)
+    public void Activate(string? category = null)
     {
-        // 同一时刻只允许一个设置对话框：托盘/Dock 的“设置…”与启动台入口可能并发触发，
-        // 第二个 ContentDialog.ShowAsync 会抛异常。
-        if (Interlocked.Exchange(ref _isOpen, 1) == 1)
-        {
-            return;
-        }
+        _active = true;
 
-        SettingsDialog? dialog = null;
-        UpdateInfo? pendingUpdate = null;
-        try
+        if (!_subscribed)
         {
-            dialog = new SettingsDialog { XamlRoot = xamlRoot };
-            await dialog.InitializeAsync();
-            await ((ContentDialog)dialog).ShowAsync();
-            pendingUpdate = dialog.PendingUpdate;
-        }
-        finally
-        {
-            try
-            {
-                dialog?.PersistPendingEdits();
-            }
-            finally
-            {
-                dialog?.Cleanup();
-                Volatile.Write(ref _isOpen, 0);
-            }
-        }
-
-        // 手动检查发现新版本：设置对话框已关闭，再用同一个 XamlRoot 弹更新提示。
-        if (pendingUpdate is not null && App.Services is not null)
-        {
-            await UpdateDialog.ShowAsync(xamlRoot, pendingUpdate, App.Services.Updates);
-        }
-    }
-
-    private void CloseDialogButton_Click(object sender, RoutedEventArgs e) => Hide();
-
-    private void SettingsDialog_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Escape)
-        {
-            e.Handled = true;
-            Hide();
-        }
-    }
-
-    private async Task InitializeAsync()
-    {
-        if (_initialized)
-        {
-            return;
-        }
-
-        _initialized = true;
-
-        if (!_catalogChangedSubscribed)
-        {
+            _subscribed = true;
             App.CatalogChanged += OnCatalogChanged;
-            _catalogChangedSubscribed = true;
+            App.StoreChanged += OnAppStoreChanged;
         }
 
         RefreshManagementView();
-        await LoadStartupStateAsync();
+        RefreshSummaries();
+
+        // 每次进入设置都重新读取开机自启状态（托盘菜单或系统“启动应用”可能刚改过它）。
+        _ = LoadStartupStateAsync();
+
+        if (SettingsSearchBox is not null)
+        {
+            SettingsSearchBox.Text = string.Empty;
+        }
+
+        if (TryParseCategory(category, out var index))
+        {
+            ShowCategory(index);
+        }
+        else
+        {
+            ShowLanding();
+            try
+            {
+                LandingScrollViewer.ChangeView(null, 0, null, true);
+            }
+            catch
+            {
+                // 未加载时 ChangeView 可能失败，忽略
+            }
+        }
     }
 
-    #region 左侧分类导航
-
-    private void CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>离开设置页（切回应用列表 / 窗口隐藏前）：落盘未保存的编辑并停止计时器。</summary>
+    public void Deactivate()
     {
-        if (PageTitleText is null)
+        _active = false;
+        _pendingEditSaveTimer?.Stop();
+        PersistPendingEdits();
+    }
+
+    /// <summary>启动台窗口真关闭时退订静态事件。</summary>
+    public void Detach()
+    {
+        if (_cleaned)
         {
             return;
         }
 
-        ShowCategory(CategoryList.SelectedIndex);
+        _cleaned = true;
+        if (_subscribed)
+        {
+            _subscribed = false;
+            App.CatalogChanged -= OnCatalogChanged;
+            App.StoreChanged -= OnAppStoreChanged;
+        }
+        _pendingEditSaveTimer?.Stop();
+    }
+
+    /// <summary>Esc：详情页 → 设置首页（返回 true 表示已处理）；首页 → false 由 MainPage 退回应用列表。</summary>
+    public bool HandleBack()
+    {
+        if (!_active)
+        {
+            return false;
+        }
+
+        if (DetailPanel.Visibility == Visibility.Visible)
+        {
+            ShowLanding();
+            return true;
+        }
+
+        return false;
+    }
+
+    // ===== 首页 / 详情切换 =====
+
+    private static readonly string[] CategoryKeys = { "appearance", "launch", "dock", "apps", "about" };
+
+    private static bool TryParseCategory(string? key, out int index)
+    {
+        index = -1;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        index = Array.FindIndex(CategoryKeys,
+            k => string.Equals(k, key.Trim(), StringComparison.OrdinalIgnoreCase));
+        return index >= 0;
+    }
+
+    private void SettingsRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string key } && TryParseCategory(key, out var index))
+        {
+            ShowCategory(index);
+        }
+    }
+
+    private void BackButton_Click(object sender, RoutedEventArgs e) => ShowLanding();
+
+    private void ShowLanding()
+    {
+        LandingPanel.Visibility = Visibility.Visible;
+        DetailPanel.Visibility = Visibility.Collapsed;
+        RefreshSummaries();
     }
 
     private void ShowCategory(int index)
@@ -205,10 +256,14 @@ public sealed partial class SettingsDialog : ContentDialog
             return;
         }
 
+        LandingPanel.Visibility = Visibility.Collapsed;
+        DetailPanel.Visibility = Visibility.Visible;
+
         AppearancePanel.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
-        StartupDockPanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-        AppManagementPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
-        AboutPanel.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+        LaunchPanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        DockPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        AppManagementPanel.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanel.Visibility = index == 4 ? Visibility.Visible : Visibility.Collapsed;
 
         switch (index)
         {
@@ -217,10 +272,14 @@ public sealed partial class SettingsDialog : ContentDialog
                 PageSubtitleText.Text = "选择界面主题，切换后立即应用并保存。";
                 break;
             case 1:
-                PageTitleText.Text = "启动与 Dock";
-                PageSubtitleText.Text = "设置启动方式、Dock 外观和开机自启。";
+                PageTitleText.Text = "启动方式";
+                PageSubtitleText.Text = "设置启动台里单击 / 双击启动，以及登录 Windows 后是否自动启动。";
                 break;
             case 2:
+                PageTitleText.Text = "Dock 外观";
+                PageSubtitleText.Text = "调整 Dock 的尺寸、背景材质与时钟小组件；滑杆会实时预览，返回时自动保存。";
+                break;
+            case 3:
                 PageTitleText.Text = "应用管理";
                 PageSubtitleText.Text = "手动补充应用、刷新应用列表，并重新添加已移除的应用。";
                 break;
@@ -230,71 +289,259 @@ public sealed partial class SettingsDialog : ContentDialog
                 break;
         }
 
-        ContentScrollViewer.ChangeView(null, 0, null, true);
-    }
-
-    #endregion
-
-    #region 外观与主题
-
-    #region 关于与更新
-
-    private void UpdateNotificationsToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_initializingUpdateOptions)
-        {
-            return;
-        }
-
-        // 先固化 Dock 滑杆等待保存编辑，避免随后的 StoreChanged 把实时预览回退。
-        PersistPendingEdits();
-    }
-
-    private void OpenWebsiteButton_Click(object sender, RoutedEventArgs e)
-    {
         try
         {
-            Process.Start(new ProcessStartInfo(UpdateService.WebsiteUrl) { UseShellExecute = true });
+            ContentScrollViewer.ChangeView(null, 0, null, true);
         }
         catch
         {
-            // 忽略
+            // 未加载时忽略
         }
     }
 
-    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    private void RefreshSummaries()
     {
-        var services = App.Services;
-        if (services is null || _manualUpdateCheckRunning)
+        if (ThemeSummaryText is null)
         {
             return;
         }
 
-        _manualUpdateCheckRunning = true;
-        CheckUpdatesButton.IsEnabled = false;
-        UpdateCheckStatusText.Text = "正在检查更新…";
+        var services = App.Services;
+        var ui = services?.Store.LoadStore().Ui;
+        var theme = services?.Theme.Current ?? _selectedTheme;
+        ThemeSummaryText.Text = theme switch
+        {
+            AppTheme.Light => "浅色 · 明亮清爽的界面",
+            AppTheme.Dark => "深色 · 柔和低亮的暗色",
+            _ => "跟随系统 · 随 Windows 自动切换"
+        };
+
+        LaunchSummaryText.Text = ui?.LaunchOnDoubleClick == true
+            ? "双击启动应用 · 单击只选中"
+            : "单击启动应用";
+
+        var dockVm = App.Dock?.ViewModel;
+        if (dockVm is not null)
+        {
+            var backdropLabel = dockVm.IsTransparent ? "纯透明" : dockVm.IsSolid ? "纯色" : "通透玻璃";
+            DockSummaryText.Text =
+                $"{dockVm.IconSize} px 图标 · {dockVm.ItemSpacing} px 间距 · {backdropLabel}";
+        }
+
+        ManageSummaryText.Text = _removedCount > 0
+            ? $"共 {_appCount} 个应用 · 已移除 {_removedCount} 个"
+            : $"共 {_appCount} 个应用 · 可添加、刷新或恢复已移除的应用";
+
+        if (services?.Updates is { } updates)
+        {
+            AboutSummaryText.Text = $"版本 {updates.CurrentVersion} · 官网、更新通知与检查更新";
+        }
+
+        UpdateStartupSummary();
+    }
+
+    private void UpdateStartupSummary()
+    {
+        if (LaunchSummaryText is null)
+        {
+            return;
+        }
+
+        var mode = App.Services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true ? "双击启动" : "单击启动";
+        var startup = !_startupLoaded
+            ? "正在读取开机自启状态…"
+            : _startupController is null
+                ? "当前环境无法设置开机自启"
+                : _startupController.State switch
+                {
+                    StartupState.Enabled => "开机自启已开启",
+                    StartupState.DisabledByUser => "开机自启已被系统禁用",
+                    StartupState.DisabledByPolicy => "开机自启被系统策略禁止",
+                    _ => "开机自启已关闭"
+                };
+
+        LaunchSummaryText.Text = $"{mode} · {startup}";
+    }
+
+    // ===== 设置首页搜索（“查找设置”） =====
+
+    private void SettingsSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ThemeRow is null || _settingRows.Length == 0)
+        {
+            return;
+        }
+
+        var query = SettingsSearchBox.Text.Trim();
+        var anyVisible = false;
+
+        foreach (var row in _settingRows)
+        {
+            var visible = query.Length == 0 ||
+                          CollectRowText(row).Contains(query, StringComparison.OrdinalIgnoreCase);
+            row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            anyVisible |= visible;
+        }
+
+        AppearanceSection.Visibility = ThemeRow.Visibility;
+        StartupDockSection.Visibility = LaunchRow.Visibility == Visibility.Visible ||
+                                        DockRow.Visibility == Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        AppsSection.Visibility = ManageRow.Visibility;
+        AboutSection.Visibility = AboutRow.Visibility;
+
+        SettingsSearchEmptyText.Visibility = anyVisible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static string CollectRowText(DependencyObject node)
+    {
+        var builder = new StringBuilder();
+        if (node is TextBlock textBlock)
+        {
+            builder.Append(textBlock.Text).Append(' ');
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            builder.Append(CollectRowText(VisualTreeHelper.GetChild(node, i)));
+        }
+
+        return builder.ToString();
+    }
+
+    // ===== 保存与清理 =====
+
+    private void OnPendingEditSaveTimerTick(object sender, object args)
+    {
+        _pendingEditSaveTimer?.Stop();
+        PersistPendingEdits();
+    }
+
+    private void SchedulePendingEditSave()
+    {
+        if (_pendingEditSaveTimer is null)
+        {
+            return;
+        }
+
+        _pendingEditSaveTimer.Stop();
+        _pendingEditSaveTimer.Interval = TimeSpan.FromMilliseconds(350);
+        _pendingEditSaveTimer.Start();
+    }
+
+    private void OnAppStoreChanged()
+    {
         try
         {
-            var result = await services.Updates.CheckAsync(manual: true);
-            UpdateCheckStatusText.Text = result.Message;
-            if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Info is { } info)
+            RefreshSummaries();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Settings] StoreChanged summary refresh failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 把启动方式与 Dock 外观的待保存编辑写入 store；幂等，只有值变化时才写盘。
+    /// 在切换主题、刷新/添加/恢复应用之前、离开设置页或窗口隐藏前调用，
+    /// 这样 App.StoreChanged 触发的 Dock 重载不会把实时预览回退成旧值。
+    /// 主题和开机自启在操作时已即时落盘。
+    /// </summary>
+    public void PersistPendingEdits()
+    {
+        var services = App.Services;
+        if (services is null || IconSizeSlider is null || SpacingSlider is null || DoubleClickRadio is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var iconSize = Math.Clamp((int)Math.Round(IconSizeSlider.Value), 28, 64);
+            var spacing = Math.Clamp((int)Math.Round(SpacingSlider.Value), 0, 24);
+            var doubleClick = DoubleClickRadio.IsChecked == true;
+            var backdrop = GetSelectedBackdropMode();
+            var showClock = DockClockToggle?.IsOn ?? true;
+            var updateNotifications = UpdateNotificationsToggle?.IsOn ?? true;
+
+            var store = services.Store.LoadStore();
+            store.Ui ??= new UiSettingsDto();
+            var changed = false;
+
+            if (store.Ui.LaunchOnDoubleClick != doubleClick)
             {
-                PendingUpdate = info;
-                UpdateCheckStatusText.Text = $"{result.Message} 关闭设置后将弹出更新提示。";
+                store.Ui.LaunchOnDoubleClick = doubleClick;
+                changed = true;
+            }
+
+            if (store.Ui.DockIconSize != iconSize)
+            {
+                store.Ui.DockIconSize = iconSize;
+                changed = true;
+            }
+
+            if (store.Ui.DockSpacing != spacing)
+            {
+                store.Ui.DockSpacing = spacing;
+                changed = true;
+            }
+
+            if (!string.Equals(store.Ui.DockBackdrop, backdrop, StringComparison.OrdinalIgnoreCase))
+            {
+                store.Ui.DockBackdrop = backdrop;
+                changed = true;
+            }
+
+            if (store.Ui.DockShowClock != showClock)
+            {
+                store.Ui.DockShowClock = showClock;
+                changed = true;
+            }
+
+            if (store.Ui.UpdateNotifications != updateNotifications)
+            {
+                store.Ui.UpdateNotifications = updateNotifications;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                services.Store.SaveStore(store);
+            }
+
+            var dockVm = App.Dock?.ViewModel;
+            if (dockVm is not null)
+            {
+                if (dockVm.IconSize != iconSize)
+                {
+                    dockVm.IconSize = iconSize;
+                }
+
+                if (dockVm.ItemSpacing != spacing)
+                {
+                    dockVm.ItemSpacing = spacing;
+                }
+
+                if (!string.Equals(dockVm.DockBackdropMode, backdrop, StringComparison.OrdinalIgnoreCase))
+                {
+                    dockVm.DockBackdropMode = backdrop;
+                }
+
+                if (dockVm.DockShowClock != showClock)
+                {
+                    dockVm.DockShowClock = showClock;
+                }
             }
         }
         catch (Exception ex)
         {
-            UpdateCheckStatusText.Text = $"检查更新失败：{ex.Message}";
-        }
-        finally
-        {
-            _manualUpdateCheckRunning = false;
-            CheckUpdatesButton.IsEnabled = true;
+            Debug.WriteLine($"[Settings] PersistPendingEdits failed: {ex.Message}");
         }
     }
 
-    #endregion
+    // ===== 外观与主题 =====
 
     private void ThemeCard_Click(object sender, RoutedEventArgs e)
     {
@@ -311,11 +558,12 @@ public sealed partial class SettingsDialog : ContentDialog
         PersistPendingEdits();
 
         App.ApplyTheme(theme);
-        ApplyThemeToDialog(theme);
+        ApplyThemeToView(theme);
         UpdateThemeSelection();
+        RefreshSummaries();
     }
 
-    private void ApplyThemeToDialog(AppTheme theme)
+    private void ApplyThemeToView(AppTheme theme)
     {
         var elementTheme = theme switch
         {
@@ -324,11 +572,11 @@ public sealed partial class SettingsDialog : ContentDialog
             _ => ElementTheme.Default
         };
 
-        // 设置窗口在 ContentDialog 的 Popup 中，单独同步 RequestedTheme 才能立即换肤。
+        // 设置页现在是主窗口内容的一部分；同步自身 RequestedTheme 让换肤立即生效（与主窗口根元素一致）。
         RequestedTheme = elementTheme;
-        if (DialogRoot is not null)
+        if (SettingsRoot is not null)
         {
-            DialogRoot.RequestedTheme = elementTheme;
+            SettingsRoot.RequestedTheme = elementTheme;
         }
     }
 
@@ -346,9 +594,7 @@ public sealed partial class SettingsDialog : ContentDialog
         ThemeDarkSelectedBorder.Visibility = dark ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    #endregion
-
-    #region 启动与 Dock
+    // ===== Dock 外观 =====
 
     private void IconSizeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
@@ -361,6 +607,7 @@ public sealed partial class SettingsDialog : ContentDialog
         if (!_initializingSliders && App.Dock?.ViewModel is { } dockVm && dockVm.IconSize != value)
         {
             dockVm.IconSize = value;
+            SchedulePendingEditSave();
         }
     }
 
@@ -375,6 +622,7 @@ public sealed partial class SettingsDialog : ContentDialog
         if (!_initializingSliders && App.Dock?.ViewModel is { } dockVm && dockVm.ItemSpacing != value)
         {
             dockVm.ItemSpacing = value;
+            SchedulePendingEditSave();
         }
     }
 
@@ -385,14 +633,29 @@ public sealed partial class SettingsDialog : ContentDialog
             return;
         }
 
-        // 先实时切换 Dock 预览；具体落盘由 PersistPendingEdits 在切主题/管理操作/关闭时统一完成。
+        // 先实时切换 Dock 预览；具体落盘由 PersistPendingEdits 统一完成。
         if (App.Dock?.ViewModel is { } dockVm)
         {
-            dockVm.DockGlass = DockGlassRadio.IsChecked == true;
+            dockVm.DockBackdropMode = GetSelectedBackdropMode();
         }
 
         // 立即持久化，避免后台目录刷新触发 StoreChanged 时把尚未保存的预览退回旧值。
         PersistPendingEdits();
+    }
+
+    private string GetSelectedBackdropMode()
+    {
+        if (DockTransparentRadio?.IsChecked == true)
+        {
+            return DockViewModel.BackdropTransparent;
+        }
+
+        if (DockSolidRadio?.IsChecked == true)
+        {
+            return DockViewModel.BackdropSolid;
+        }
+
+        return DockViewModel.BackdropAcrylic;
     }
 
     private void DockClockToggle_Toggled(object sender, RoutedEventArgs e)
@@ -416,8 +679,16 @@ public sealed partial class SettingsDialog : ContentDialog
         SpacingValueText.Text = $"{(int)Math.Round(SpacingSlider.Value)} px";
     }
 
+    // ===== 启动方式 / 开机自动启动 =====
+
     private async Task LoadStartupStateAsync()
     {
+        if (_startupLoading)
+        {
+            return;
+        }
+
+        _startupLoading = true;
         try
         {
             _startupController = await StartupController.CreateAsync();
@@ -457,6 +728,9 @@ public sealed partial class SettingsDialog : ContentDialog
         finally
         {
             _startupSyncing = false;
+            _startupLoaded = true;
+            _startupLoading = false;
+            UpdateStartupSummary();
         }
     }
 
@@ -502,6 +776,8 @@ public sealed partial class SettingsDialog : ContentDialog
         {
             _startupSyncing = false;
             StartupToggle.IsEnabled = _startupController is not null;
+            UpdateStartupSummary();
+            App.NotifyStartupStateChanged();
         }
     }
 
@@ -513,9 +789,68 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private void HideStartupHint() => StartupHint.Visibility = Visibility.Collapsed;
 
-    #endregion
+    // ===== 关于与更新 =====
 
-    #region 应用管理
+    private void UpdateNotificationsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializingUpdateOptions)
+        {
+            return;
+        }
+
+        // 先固化 Dock 滑杆等待保存编辑，避免随后 StoreChanged 把实时预览回退。
+        PersistPendingEdits();
+    }
+
+    private void OpenWebsiteButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(UpdateService.WebsiteUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // 忽略
+        }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var services = App.Services;
+        if (services is null || _manualUpdateCheckRunning)
+        {
+            return;
+        }
+
+        _manualUpdateCheckRunning = true;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateCheckStatusText.Text = "正在检查更新…";
+        try
+        {
+            var result = await services.Updates.CheckAsync(manual: true);
+            UpdateCheckStatusText.Text = result.Message;
+            if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Info is { } info)
+            {
+                var xamlRoot = XamlRoot;
+                if (xamlRoot is not null)
+                {
+                    // 设置页已是主窗口内容的一部分，直接在同一个 XamlRoot 上弹更新提示即可。
+                    await UpdateDialog.ShowAsync(xamlRoot, info, services.Updates);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateCheckStatusText.Text = $"检查更新失败：{ex.Message}";
+        }
+        finally
+        {
+            _manualUpdateCheckRunning = false;
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    // ===== 应用管理 =====
 
     private void OnCatalogChanged()
     {
@@ -540,6 +875,7 @@ public sealed partial class SettingsDialog : ContentDialog
         {
             var catalog = _catalog?.Load();
             var apps = catalog?.Apps?.Count ?? 0;
+            _appCount = apps;
             AppSummaryText.Text = catalog is null ? "应用目录不可用" : $"共 {apps} 个应用";
 
             var scannedAt = catalog?.ScannedAt ?? 0;
@@ -548,8 +884,10 @@ public sealed partial class SettingsDialog : ContentDialog
                 : "上次扫描：尚未扫描";
 
             var removed = _catalog?.GetRemovedApps() ?? Array.Empty<ScannedAppDto>();
+            _removedCount = removed.Count;
             RemovedCountText.Text = $"已移除 {removed.Count} 个";
             RebuildRemovedList(removed);
+            RefreshSummaries();
         }
         catch (Exception ex)
         {
@@ -866,124 +1204,4 @@ public sealed partial class SettingsDialog : ContentDialog
         RemovedInfoBar.Message = message;
         RemovedInfoBar.IsOpen = true;
     }
-
-    #endregion
-
-    #region 保存与清理
-
-    /// <summary>
-    /// 把启动方式与 Dock 外观的待保存编辑写入 store；幂等，只有值变化时才写盘。
-    /// 在切换主题、刷新/添加/恢复应用之前以及对话框关闭（完成 / Esc）时调用，
-    /// 这样 App.StoreChanged 触发的 Dock 重载不会把实时预览回退成旧值。
-    /// 主题和开机自启在操作时已即时落盘。
-    /// </summary>
-    private void PersistPendingEdits()
-    {
-        var services = App.Services;
-        if (services is null || IconSizeSlider is null || SpacingSlider is null || DoubleClickRadio is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var iconSize = Math.Clamp((int)Math.Round(IconSizeSlider.Value), 28, 64);
-            var spacing = Math.Clamp((int)Math.Round(SpacingSlider.Value), 0, 24);
-            var doubleClick = DoubleClickRadio.IsChecked == true;
-            var glass = DockGlassRadio?.IsChecked != false;
-            var backdrop = glass ? "Acrylic" : "Solid";
-            var showClock = DockClockToggle?.IsOn ?? true;
-            var updateNotifications = UpdateNotificationsToggle?.IsOn ?? true;
-
-            var store = services.Store.LoadStore();
-            store.Ui ??= new UiSettingsDto();
-            var changed = false;
-
-            if (store.Ui.LaunchOnDoubleClick != doubleClick)
-            {
-                store.Ui.LaunchOnDoubleClick = doubleClick;
-                changed = true;
-            }
-
-            if (store.Ui.DockIconSize != iconSize)
-            {
-                store.Ui.DockIconSize = iconSize;
-                changed = true;
-            }
-
-            if (store.Ui.DockSpacing != spacing)
-            {
-                store.Ui.DockSpacing = spacing;
-                changed = true;
-            }
-
-            if (!string.Equals(store.Ui.DockBackdrop, backdrop, StringComparison.OrdinalIgnoreCase))
-            {
-                store.Ui.DockBackdrop = backdrop;
-                changed = true;
-            }
-
-            if (store.Ui.DockShowClock != showClock)
-            {
-                store.Ui.DockShowClock = showClock;
-                changed = true;
-            }
-
-            if (store.Ui.UpdateNotifications != updateNotifications)
-            {
-                store.Ui.UpdateNotifications = updateNotifications;
-                changed = true;
-            }
-
-            if (changed)
-            {
-                services.Store.SaveStore(store);
-            }
-
-            var dockVm = App.Dock?.ViewModel;
-            if (dockVm is not null)
-            {
-                if (dockVm.IconSize != iconSize)
-                {
-                    dockVm.IconSize = iconSize;
-                }
-
-                if (dockVm.ItemSpacing != spacing)
-                {
-                    dockVm.ItemSpacing = spacing;
-                }
-
-                if (dockVm.DockGlass != glass)
-                {
-                    dockVm.DockGlass = glass;
-                }
-
-                if (dockVm.DockShowClock != showClock)
-                {
-                    dockVm.DockShowClock = showClock;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[Settings] PersistPendingEdits failed: {ex.Message}");
-        }
-    }
-
-    private void Cleanup()
-    {
-        if (_cleaned)
-        {
-            return;
-        }
-
-        _cleaned = true;
-        if (_catalogChangedSubscribed)
-        {
-            App.CatalogChanged -= OnCatalogChanged;
-            _catalogChangedSubscribed = false;
-        }
-    }
-
-    #endregion
 }

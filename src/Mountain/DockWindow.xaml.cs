@@ -1,7 +1,12 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using CommunityToolkit.Mvvm.Input;
+using H.NotifyIcon.Core;
 using Mountain.Interop;
 using Mountain.Models;
 using Mountain.Services;
@@ -21,6 +26,7 @@ public sealed partial class DockWindow : Window
     private AppWindow? _appWindow;
     private DockLayoutService? _layoutService;
     private DockAcrylicBackdrop? _acrylicBackdrop;
+    private DockTransparentBackdrop? _transparentBackdrop;
     private nint _hwnd;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _clockTimer;
 
@@ -28,9 +34,9 @@ public sealed partial class DockWindow : Window
     public event Action? OpenLibraryRequested;
 
     // 布局常量（DIP）
-    private const double DockCornerRadius = 16; // Dock 外轮廓圆角；须与 XAML 资源 DockCornerRadius 一致
     private const double RootPadH = 14;     // Dock 内容左右内边距
-    private const double RootPadV = 11;     // Dock 内容上下内边距
+    private const double RootPadTop = 4;    // Dock 内容上内边距（保持紧凑）
+    private const double RootPadBottom = 12; // Dock 内容下内边距（给 hover 横线留出清晰空间）
     private const double RootBorderW = 0;   // 无边框（原 1px 亮边白线已去掉）
     private const double SeparatorWidth = 1 + 2 * 2; // 1px 线 + 左右 margin 2
     private const double LauncherMargin = 4; // 启动台按钮左右 margin
@@ -46,11 +52,19 @@ public sealed partial class DockWindow : Window
         // 亚克力挂在视觉树里的 SystemBackdropElement 上（元素级圆角裁剪），不再设 Window.SystemBackdrop：
         // 窗口级底板由 DWM 按整窗矩形绘制，SetWindowRgn 裁不到它，圆角外会漏出矩形底板。
         _acrylicBackdrop = new DockAcrylicBackdrop();
-        BackdropElement.SystemBackdrop = _acrylicBackdrop;
+        _transparentBackdrop = new DockTransparentBackdrop();
+        UpdateBackdrop();
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DockViewModel.DockBackdropMode))
+            {
+                UpdateBackdrop();
+            }
+        };
         SetupWindow();
         StartClock();
         ViewModel.OpenLibraryRequested += () => OpenLibraryRequested?.Invoke();
-        ViewModel.LaunchRequested += OnLaunch;
+        InitTrayMenu();
 
         // 设置变化 / 固定项变化 → 重算窗口尺寸
         ViewModel.LayoutRefreshRequested += () => DispatcherQueue.TryEnqueue(ApplyDockSize);
@@ -87,6 +101,99 @@ public sealed partial class DockWindow : Window
         var now = DateTime.Now;
         ClockTimeText.Text = now.ToString("HH:mm");
         ClockDateText.Text = $"{now.Month}月{now.Day}日 {_weekdayNames[(int)now.DayOfWeek]}";
+    }
+
+    // ===== hover 指示小横线（在磁贴下方滑动，替代原来的 hover 磁贴） =====
+
+    private double _hoverIndicatorX;
+    private bool _hoverIndicatorShown;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _hoverIndicatorHideTimer;
+    private Storyboard? _hoverIndicatorSlideStoryboard;
+
+    private void Tile_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is Button button)
+        {
+            ShowHoverIndicator(button);
+        }
+    }
+
+    private void Tile_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        ScheduleHideHoverIndicator();
+    }
+
+    private void ShowHoverIndicator(Button button)
+    {
+        try
+        {
+            _hoverIndicatorHideTimer?.Stop();
+
+            var center = button.TransformToVisual(RootBorder)
+                .TransformPoint(new Windows.Foundation.Point(button.ActualWidth / 2, 0));
+            var x = center.X - ViewModel.HoverIndicatorWidth / 2;
+            // 放在磁贴/图标下方留白区（底部内边距已加大），不再贴着图标下沿。
+            var y = center.Y + button.ActualHeight + 4;
+            var transform = HoverIndicatorTransform;
+
+            if (!_hoverIndicatorShown)
+            {
+                _hoverIndicatorSlideStoryboard?.Stop();
+                _hoverIndicatorX = x;
+                transform.X = x;
+                transform.Y = y;
+                HoverIndicator.Opacity = 1;
+                _hoverIndicatorShown = true;
+                return;
+            }
+
+            transform.Y = y;
+            var from = _hoverIndicatorX;
+            if (Math.Abs(x - from) < 0.5)
+            {
+                return;
+            }
+
+            var animation = new DoubleAnimation
+            {
+                From = from,
+                To = x,
+                Duration = new Duration(TimeSpan.FromMilliseconds(220)),
+                EnableDependentAnimation = true,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            Storyboard.SetTarget(animation, transform);
+            Storyboard.SetTargetProperty(animation, "X");
+
+            var storyboard = new Storyboard();
+            storyboard.Children.Add(animation);
+            _hoverIndicatorSlideStoryboard = storyboard;
+            _hoverIndicatorX = x;
+            storyboard.Begin();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Dock] hover indicator failed: {ex.Message}");
+        }
+    }
+
+    private void ScheduleHideHoverIndicator()
+    {
+        var timer = _hoverIndicatorHideTimer ??= DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(220);
+        timer.IsRepeating = false;
+        timer.Tick -= OnHoverIndicatorHideTick;
+        timer.Tick += OnHoverIndicatorHideTick;
+        timer.Stop();
+        timer.Start();
+    }
+
+    private void OnHoverIndicatorHideTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        _hoverIndicatorSlideStoryboard?.Stop();
+        _hoverIndicatorShown = false;
+        HoverIndicator.Opacity = 0;
     }
 
     #region 拖拽移动
@@ -206,6 +313,88 @@ public sealed partial class DockWindow : Window
         _acrylicBackdrop?.SetTheme(theme);
     }
 
+    /// <summary>按当前背景材质切换元素级 SystemBackdrop：纯透明 → 透明画刷；通透玻璃/纯色 → 亚克力。</summary>
+    private void UpdateBackdrop()
+    {
+        try
+        {
+            if (ViewModel.IsTransparent)
+            {
+                // 元素级 SystemBackdrop 的透明画刷只会露出窗口默认底板（黑色），
+                // 要真正透到桌面需要把“窗口级” SystemBackdrop 设为透明 CompositionBrush。
+                // 同时用 DwmEnableBlurBehindWindow 启用 DWM 玻璃合成路径（1x1 区域，不产生实际模糊），
+                // 否则透明 brush 在 WinUI 3 窗口上仍会显示为黑色（WinUIEx TransparentTintBackdrop 同一做法）。
+                if (BackdropElement.SystemBackdrop is not null)
+                {
+                    BackdropElement.SystemBackdrop = null;
+                }
+
+                if (!ReferenceEquals(SystemBackdrop, _transparentBackdrop))
+                {
+                    SystemBackdrop = _transparentBackdrop;
+                }
+
+                SetDwmTransparency(true);
+            }
+            else
+            {
+                if (SystemBackdrop is not null)
+                {
+                    SystemBackdrop = null;
+                }
+
+                if (_acrylicBackdrop is not null && !ReferenceEquals(BackdropElement.SystemBackdrop, _acrylicBackdrop))
+                {
+                    BackdropElement.SystemBackdrop = _acrylicBackdrop;
+                }
+
+                SetDwmTransparency(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Dock] backdrop switch failed: {ex.Message}");
+        }
+    }
+
+    private void SetDwmTransparency(bool enabled)
+    {
+        try
+        {
+            var hwnd = _hwnd != nint.Zero ? _hwnd : WindowNative.GetWindowHandle(this);
+            if (hwnd == nint.Zero)
+            {
+                return;
+            }
+
+            var blur = new NativeMethods.DWM_BLURBEHIND
+            {
+                dwFlags = NativeMethods.DWM_BB_ENABLE,
+                fEnable = enabled ? 1 : 0
+            };
+
+            if (enabled)
+            {
+                var rgn = NativeMethods.CreateRectRgn(-2, -2, -1, -1);
+                blur.dwFlags |= NativeMethods.DWM_BB_BLURREGION;
+                blur.hRgnBlur = rgn;
+                NativeMethods.DwmEnableBlurBehindWindow(hwnd, ref blur);
+                if (rgn != nint.Zero)
+                {
+                    NativeMethods.DeleteObject(rgn);
+                }
+            }
+            else
+            {
+                NativeMethods.DwmEnableBlurBehindWindow(hwnd, ref blur);
+            }
+        }
+        catch
+        {
+            // 旧系统/受限会话不支持时忽略
+        }
+    }
+
     private void SetupWindow()
     {
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -276,7 +465,8 @@ public sealed partial class DockWindow : Window
             return;
         }
 
-        var icon = (double)ViewModel.IconSize;
+        // 磁贴（Button）边长 = 图标大小设置（TileSize），随「图标大小」滑杆动态变化。
+        var tile = ViewModel.TileSize;
         var spacing = (double)ViewModel.ItemSpacing;
         var count = ViewModel.PinnedEntries.Count;
 
@@ -284,22 +474,21 @@ public sealed partial class DockWindow : Window
         var clockDip = ViewModel.DockShowClock ? ClockBlockWidth : 0;
         var widthDip = 2 * RootPadH + 2 * RootBorderW
                      + clockDip
-                     + count * (icon + spacing)
+                     + count * (tile + spacing)
                      + (count > 0 ? SeparatorWidth : 0)
-                     + (icon + 2 * LauncherMargin)
+                     + (tile + 2 * LauncherMargin)
                      + (count == 0 ? HintEstimate : 0);
 
         // 高度（DIP）：图标 + 上下 padding + 边框 + 余量
         // 时钟两行约 35 DIP；图标较小时至少保留 44 DIP 内容高度，避免上下留白被时钟挤没。
-        var contentHeightDip = Math.Max(icon, ViewModel.DockShowClock ? 44 : 0);
-        var heightDip = contentHeightDip + 2 * RootPadV + 2 * RootBorderW + 4;
+        var contentHeightDip = Math.Max(tile, ViewModel.DockShowClock ? 44 : 0);
+        var heightDip = contentHeightDip + RootPadTop + RootPadBottom + 2 * RootBorderW + 4;
 
         var scale = GetDpiScale();
         var widthPx = (int)Math.Ceiling(widthDip * scale);
         var heightPx = (int)Math.Ceiling(heightDip * scale);
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(widthPx, heightPx));
-        ApplyWindowShape(widthPx, heightPx);
         if (_userMoved && _pendingPosition is { } pos)
         {
             // 有手动位置（本次拖动或上次保存）：保持在原位，仅夹紧到工作区内
@@ -308,28 +497,6 @@ public sealed partial class DockWindow : Window
         else
         {
             PositionAtBottomCenter(widthPx, heightPx, scale);
-        }
-    }
-
-    /// <summary>
-    /// 用窗口区域裁出与 Dock 玻璃一致的圆角（DockCornerRadius）。
-    /// 亚克力本身已改由元素级 SystemBackdropElement 裁剪；这里再兜住窗口默认底板/回退纯色底，
-    /// 避免它们在玻璃圆角外露出一圈矩形边（用户反馈的黑框）。
-    /// </summary>
-    private void ApplyWindowShape(int widthPx, int heightPx)
-    {
-        if (_hwnd == nint.Zero || widthPx <= 0 || heightPx <= 0)
-        {
-            return;
-        }
-
-        var radiusPx = (int)Math.Round(DockCornerRadius * GetDpiScale());
-        var rgn = NativeMethods.CreateRoundRectRgn(0, 0, widthPx + 1, heightPx + 1,
-            radiusPx * 2, radiusPx * 2);
-        if (rgn != nint.Zero)
-        {
-            // SetWindowRgn 成功后区域归系统所有，不能再 DeleteObject。
-            NativeMethods.SetWindowRgn(_hwnd, rgn, true);
         }
     }
 
@@ -369,14 +536,123 @@ public sealed partial class DockWindow : Window
     {
         if (sender is Button button && button.Tag is AppEntry entry)
         {
-            ViewModel.LaunchCommand.Execute(entry);
+            _ = LaunchFromDockAsync(button, entry);
         }
     }
 
-    private void OnLaunch(AppEntry entry)
+    /// <summary>
+    /// Dock 磁贴启动：统一走 App.LaunchAppAsync（启动台内的提示由 MainPage 监听全局事件显示）。
+    /// 启动台窗口不可见时，在被打的磁贴上方弹一个小提示，告诉用户是否启动成功。
+    /// </summary>
+    private async Task LaunchFromDockAsync(Button anchor, AppEntry entry)
     {
-        // 真正调用启动服务（此前只打了日志，点了没反应）
-        App.Services?.Launch.Launch(entry);
+        var libraryVisible = App.IsLibraryVisible;
+        var ok = await App.LaunchAppAsync(entry);
+        if (!libraryVisible && !App.IsLibraryVisible)
+        {
+            // 启动会写使用记录 → DockViewModel 重载 PinnedEntries → 模板里的 Button 已被重建。
+            // 因此先等 StoreChanged → DockViewModel 重载完成，再按 Id 找回当前磁贴按钮 ShowAt
+            //（原来的 anchor 已不在可视树里，ShowAt 会抛异常）。
+            await Task.Delay(80);
+            var currentAnchor = FindDockTileAnchor(entry);
+            if (currentAnchor is not null)
+            {
+                ShowDockLaunchToast(currentAnchor, entry, ok);
+            }
+        }
+    }
+
+    /// <summary>在 Dock 可视树里按条目 Id 找到当前磁贴按钮（模板重载后旧按钮实例会失效）。</summary>
+    private Button? FindDockTileAnchor(AppEntry entry)
+    {
+        try
+        {
+            var pending = new Stack<DependencyObject>();
+            pending.Push(RootBorder);
+            while (pending.Count > 0)
+            {
+                var node = pending.Pop();
+                var count = VisualTreeHelper.GetChildrenCount(node);
+                for (var i = 0; i < count; i++)
+                {
+                    var child = VisualTreeHelper.GetChild(node, i);
+                    if (child is Button button && button.Tag is AppEntry candidate &&
+                        (ReferenceEquals(candidate, entry) ||
+                         string.Equals(candidate.Id, entry.Id, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return button;
+                    }
+                    pending.Push(child);
+                }
+            }
+        }
+        catch
+        {
+            // 忽略：回退到调用方传入的 anchor
+        }
+
+        return null;
+    }
+
+    private Flyout? _launchToastFlyout;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _launchToastTimer;
+
+    private void ShowDockLaunchToast(Button anchor, AppEntry entry, bool success)
+    {
+        try
+        {
+            _launchToastTimer?.Stop();
+            _launchToastFlyout?.Hide();
+
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new FontIcon
+            {
+                Glyph = success ? "\uE73E" : "\uE783",
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            row.Children.Add(new TextBlock
+            {
+                Text = success ? $"已启动：{entry.DisplayName}" : $"启动失败：{entry.DisplayName}",
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 280
+            });
+
+            var flyout = new Flyout
+            {
+                Content = row,
+                Placement = FlyoutPlacementMode.Top,
+                // Dock 贴在工作区底部：允许浮出到窗口上方，否则会被夹回 Dock 窗口内部盖住磁贴。
+                ShouldConstrainToRootBounds = false
+            };
+            flyout.ShowAt(anchor, new FlyoutShowOptions
+            {
+                Placement = FlyoutPlacementMode.Top,
+                ShowMode = FlyoutShowMode.Transient
+            });
+            _launchToastFlyout = flyout;
+
+            var timer = DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(success ? 1800 : 3500);
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                flyout.Hide();
+                if (ReferenceEquals(_launchToastFlyout, flyout))
+                {
+                    _launchToastFlyout = null;
+                }
+            };
+            _launchToastTimer = timer;
+            timer.Start();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Dock] launch toast failed: {ex.Message}");
+        }
     }
 
     private bool _dockVisible = true;
@@ -395,83 +671,93 @@ public sealed partial class DockWindow : Window
 
     #region 托盘 / Dock 右键菜单
 
-    private void TrayOpenLibrary_Click(object sender, RoutedEventArgs e) =>
-        OpenLibraryRequested?.Invoke();
+    private bool _trayMenuOpen;
+    private bool _trayStartupEnabled;
+    private bool _trayStartupKnown;
 
-    /// <summary>托盘菜单展开前同步「开机自动启动」勾选状态。</summary>
-    private async void TrayMenu_Opening(object sender, object e)
+    /// <summary>
+    /// 托盘右键菜单：
+    /// H.NotifyIcon.WinUI 默认的 PopupMenu 模式会把 MenuFlyout 翻译成 Win32 原生菜单，
+    /// 该路径只执行 MenuFlyoutItem.Command，不会触发 Click（导致原菜单项点了没反应）。
+    /// 因此这里不用 ContextFlyout，而是 RightClickCommand → 自己构建 H.NotifyIcon.Core.PopupMenu。
+    /// </summary>
+    private void InitTrayMenu()
+    {
+        TrayIcon.RightClickCommand = new RelayCommand(ShowTrayMenu);
+        App.StartupStateChanged += OnStartupStateChanged;
+        _ = RefreshTrayStartupStateAsync();
+    }
+
+    private void OnStartupStateChanged() => _ = RefreshTrayStartupStateAsync();
+
+    /// <summary>缓存开机自启状态，供下一次打开托盘菜单时显示勾选态。</summary>
+    private async Task RefreshTrayStartupStateAsync()
     {
         try
         {
             var startup = await StartupController.CreateAsync();
-            TrayAutoStartToggle.IsChecked = startup?.IsEnabled == true;
-            TrayAutoStartToggle.IsEnabled = startup is not null;
+            _trayStartupKnown = startup is not null;
+            _trayStartupEnabled = startup?.IsEnabled == true;
         }
         catch
         {
-            TrayAutoStartToggle.IsChecked = false;
-            TrayAutoStartToggle.IsEnabled = false;
+            _trayStartupKnown = false;
+            _trayStartupEnabled = false;
         }
     }
 
-    private async void TrayAutoStart_Click(object sender, RoutedEventArgs e)
+    private static PopupMenuItem CreateMenuItem(string text, Action onClick)
     {
+        var item = new PopupMenuItem { Text = text };
+        item.Click += (_, _) => onClick();
+        return item;
+    }
+
+    private void ShowTrayMenu()
+    {
+        if (_trayMenuOpen)
+        {
+            return;
+        }
+
+        _trayMenuOpen = true;
         try
         {
-            var startup = await StartupController.CreateAsync();
-            if (startup is null)
-            {
-                TrayAutoStartToggle.IsChecked = false;
-                TrayAutoStartToggle.IsEnabled = false;
-                return;
-            }
+            NativeMethods.GetCursorPos(out var cursor);
 
-            if (TrayAutoStartToggle.IsChecked)
+            var menu = new PopupMenu();
+            menu.Items.Add(CreateMenuItem("打开启动台", () => OpenLibraryRequested?.Invoke()));
+            menu.Items.Add(CreateMenuItem(_dockVisible ? "隐藏 Dock" : "显示 Dock", ToggleDockVisibility));
+            menu.Items.Add(new PopupMenuSeparator());
+
+            var startupItem = new PopupMenuItem
             {
-                var state = await startup.RequestEnableAsync();
-                TrayAutoStartToggle.IsChecked = state == StartupState.Enabled;
-            }
-            else
-            {
-                startup.Disable();
-            }
+                Text = "开机自动启动",
+                Checked = _trayStartupEnabled,
+                Enabled = _trayStartupKnown
+            };
+            startupItem.Click += (_, _) => _ = ToggleStartupFromTrayAsync();
+            menu.Items.Add(startupItem);
+
+            menu.Items.Add(new PopupMenuSeparator());
+            menu.Items.Add(CreateMenuItem("设置…", () => App.ShowSettings()));
+            menu.Items.Add(new PopupMenuSeparator());
+            menu.Items.Add(CreateMenuItem("退出 Mountain", App.ExitApp));
+
+            // Show 内部调用 TrackPopupMenuEx（同步阻塞到菜单关闭），选中项的 Click 会在返回后执行。
+            menu.Show(TrayIcon.TrayIcon.WindowHandle, cursor.X, cursor.Y);
         }
-        catch
+        catch (Exception ex)
         {
-            TrayAutoStartToggle.IsChecked = false;
+            System.Diagnostics.Debug.WriteLine($"[Tray] menu failed: {ex.Message}");
+        }
+        finally
+        {
+            _trayMenuOpen = false;
         }
     }
 
-    private void DockOpenLibrary_Click(object sender, RoutedEventArgs e) =>
-        OpenLibraryRequested?.Invoke();
-
-    private void DockHide_Click(object sender, RoutedEventArgs e) => HideDock();
-
-    private async void TrayDockSettings_Click(object sender, RoutedEventArgs e)
-    {
-        // 对话框挂到启动台窗口的 XamlRoot（Dock 窗口只有百来像素高，对话框会被裁掉）。
-        // 无论启动台是首次打开还是已被隐藏，都先确保窗口显示；隐藏窗口的 XamlRoot
-        // 仍然非空，直接弹 ContentDialog 会出现在不可见的位置。
-        App.ShowLibrary();
-
-        XamlRoot? dialogRoot = null;
-        for (var i = 0; i < 20; i++)
-        {
-            dialogRoot = (App.Window?.Content as FrameworkElement)?.XamlRoot;
-            if (dialogRoot is not null)
-            {
-                break;
-            }
-            await Task.Delay(50);
-        }
-
-        if (dialogRoot is not null)
-        {
-            await SettingsDialog.ShowAsync(dialogRoot);
-        }
-    }
-
-    private void TrayToggleDock_Click(object sender, RoutedEventArgs e)
+    private void ToggleDockVisibility()
     {
         if (_dockVisible)
         {
@@ -483,7 +769,47 @@ public sealed partial class DockWindow : Window
         }
     }
 
-    private void TrayExit_Click(object sender, RoutedEventArgs e) => App.ExitApp();
+    private async Task ToggleStartupFromTrayAsync()
+    {
+        try
+        {
+            var startup = await StartupController.CreateAsync();
+            if (startup is null)
+            {
+                _trayStartupKnown = false;
+                return;
+            }
+
+            // 原生菜单的勾选态是打开菜单那一刻的状态：已勾选 → 本次点击 = 关闭，反之 = 开启。
+            if (_trayStartupEnabled)
+            {
+                startup.Disable();
+                _trayStartupEnabled = false;
+            }
+            else
+            {
+                var state = await startup.RequestEnableAsync();
+                _trayStartupEnabled = state == StartupState.Enabled;
+            }
+        }
+        catch
+        {
+            // 读取真实状态覆盖本地猜测
+        }
+        finally
+        {
+            await RefreshTrayStartupStateAsync();
+            App.NotifyStartupStateChanged();
+        }
+    }
+
+    private void DockOpenLibrary_Click(object sender, RoutedEventArgs e) =>
+        OpenLibraryRequested?.Invoke();
+
+    private void DockHide_Click(object sender, RoutedEventArgs e) => HideDock();
+
+    /// <summary>托盘「设置…」与 Dock 右键「Dock 设置…」：在主窗口右侧直接显示设置页。</summary>
+    private void TrayDockSettings_Click(object sender, RoutedEventArgs e) => App.ShowSettings("dock");
 
     #endregion
 }

@@ -8,12 +8,61 @@ namespace Mountain.Services;
 /// </summary>
 public readonly record struct IconSourceSpec(string Path, int Index)
 {
+    /// <summary>
+    /// 商店/打包应用（没有本地 exe / 快捷方式）的图标来源令牌前缀：
+    /// <c>aumid:{AppUserModelId}|v={PackageVersion}</c>。
+    /// 版本参与令牌与缓存键，包更新后旧 PNG 自然失效。
+    /// </summary>
+    public const string PackagedPrefix = "aumid:";
+
+    private const string PackageVersionSeparator = "|v=";
+
+    /// <summary>构造打包应用的图标来源令牌（AUMID 不含 '|'，分隔安全）。</summary>
+    public static string CreatePackagedToken(string aumid, string version) =>
+        $"{PackagedPrefix}{aumid.Trim()}{PackageVersionSeparator}{version}";
+
+    /// <summary>解析打包应用图标令牌；非打包令牌或格式不合法时返回 false。</summary>
+    public static bool TryParsePackagedToken(string? token, out string aumid, out string version)
+    {
+        aumid = string.Empty;
+        version = string.Empty;
+        var raw = token?.Trim() ?? string.Empty;
+        if (!raw.StartsWith(PackagedPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var rest = raw[PackagedPrefix.Length..];
+        var sep = rest.LastIndexOf(PackageVersionSeparator, StringComparison.Ordinal);
+        if (sep <= 0)
+        {
+            return false;
+        }
+
+        var id = rest[..sep].Trim();
+        if (id.Length == 0 || !id.Contains('!'))
+        {
+            return false;
+        }
+
+        aumid = id;
+        version = rest[(sep + PackageVersionSeparator.Length)..].Trim();
+        return true;
+    }
+
     public static IconSourceSpec Parse(string? value, string? fallbackPath = null)
     {
         var raw = value?.Trim().Trim('"') ?? string.Empty;
         if (raw.Length == 0)
         {
             return new IconSourceSpec(NormalizeFilePath(fallbackPath), 0);
+        }
+
+        // 打包应用令牌不是文件系统路径：按“无本地图标路径”处理，
+        // 让 TryGetTargetPath / 迁移器不会把 aumid:... 误当成 exe 目标路径。
+        if (raw.StartsWith(PackagedPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return default;
         }
 
         // ",0" / ",12"：只有索引，图标文件由调用方回退提供（常见于快捷方式 IconLocation 为 ",0"）。

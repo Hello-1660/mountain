@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Mountain.Models;
 using Mountain.Services;
 using Windows.Graphics;
 
@@ -30,6 +31,15 @@ public partial class App : Application
 
     /// <summary>存储数据变化后触发（UI 线程），Dock/启动台据此刷新。</summary>
     public static event Action? StoreChanged;
+
+    /// <summary>应用开始启动（UI 线程）：界面据此显示“正在启动…”提示。</summary>
+    public static event Action<AppEntry>? LaunchStarting;
+
+    /// <summary>应用启动调用结束（UI 线程）：界面据此显示成功/失败提示。</summary>
+    public static event Action<AppEntry, bool>? LaunchCompleted;
+
+    /// <summary>开机自启状态可能已变化（设置页切换后触发，托盘菜单据此刷新勾选状态）。</summary>
+    public static event Action? StartupStateChanged;
 
     public static nint WindowHandle =>
         Window is null ? nint.Zero : WinRT.Interop.WindowNative.GetWindowHandle(Window);
@@ -166,11 +176,10 @@ public partial class App : Application
 
     /// <summary>
     /// 在启动台的 XamlRoot 上弹出更新提示。若启动台没开，会临时打开；对话关闭（且未开始更新）后再关掉。
-    /// 设置对话框打开期间跳过本次弹窗（ContentDialog 不能同时开两个）。
     /// </summary>
     private static async Task ShowUpdateDialogAsync(UpdateInfo info)
     {
-        if (_exiting || Services is null || SettingsDialog.IsOpen)
+        if (_exiting || Services is null)
         {
             return;
         }
@@ -364,6 +373,8 @@ public partial class App : Application
     {
         _launcherSaveTimer?.Stop();
         SaveLauncherGeometry(sender);
+        // 隐藏复用窗口前，把设置页里尚未落盘的滑杆/Dock 预览等编辑写入 store（原 ContentDialog 的 finally 语义）。
+        (Window as MainWindow)?.NotifyHidden();
 
         if (!_exiting)
         {
@@ -608,6 +619,84 @@ public partial class App : Application
 
     /// <summary>关闭启动台（真关闭窗口；下次 ShowLibrary 重新创建）。</summary>
     public static void CloseLibrary() => Window?.Close();
+
+    /// <summary>启动台窗口当前是否可见。</summary>
+    public static bool IsLibraryVisible =>
+        Window is not null && GetAppWindow(Window)?.IsVisible == true;
+
+    /// <summary>
+    /// 启动一个应用（所有入口共用：启动台单击/双击/右键、Dock 磁贴）。
+    /// 启动前触发 <see cref="LaunchStarting"/>，启动调用结束后触发 <see cref="LaunchCompleted"/>，
+    /// 界面据此显示“正在启动 / 已启动 / 启动失败”的提示。
+    /// </summary>
+    public static async Task<bool> LaunchAppAsync(AppEntry entry)
+    {
+        if (entry is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            LaunchStarting?.Invoke(entry);
+        }
+        catch
+        {
+            // 提示失败不影响启动
+        }
+
+        // 让出一次消息循环，保证“正在启动…”先渲染出来（启动调用本身是同步的）。
+        await Task.Delay(20);
+
+        var ok = false;
+        try
+        {
+            ok = Services?.Launch.Launch(entry) ?? false;
+        }
+        catch
+        {
+            ok = false;
+        }
+
+        try
+        {
+            LaunchCompleted?.Invoke(entry, ok);
+        }
+        catch
+        {
+            // 提示失败不影响启动结果
+        }
+
+        return ok;
+    }
+
+    /// <summary>通知托盘菜单的“开机自动启动”勾选状态需要重新读取。</summary>
+    public static void NotifyStartupStateChanged()
+    {
+        try
+        {
+            StartupStateChanged?.Invoke();
+        }
+        catch
+        {
+            // 忽略订阅方异常
+        }
+    }
+
+    /// <summary>
+    /// 显示启动台并在右侧内容区直接打开设置（不再弹独立的设置对话框）。
+    /// <paramref name="category"/> 为 null 时显示设置首页；"dock" 等可直接进入对应分类。
+    /// </summary>
+    public static void ShowSettings(string? category = null)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        ShowLibrary();
+        (Window as MainWindow)?.ShowSettings(category);
+    }
 
     /// <summary>热键切换启动台显隐（可见时真关闭）。</summary>
     private static void ToggleLibrary()

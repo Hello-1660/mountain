@@ -52,8 +52,14 @@ public sealed partial class MainWindow : Window
             _root.ActualThemeChanged -= OnRootActualThemeChanged;
             _root = null;
         }
-        _page?.ViewModel.DetachFromAppEvents();
+        _page?.DetachFromAppEvents();
     }
+
+    /// <summary>在主窗口右侧内容区直接打开设置页（由托盘/Dock 入口调用）。</summary>
+    public void ShowSettings(string? category = null) => _page?.OpenSettings(category);
+
+    /// <summary>窗口即将被隐藏（关闭按钮/热键）：把设置页里未落盘的编辑先保存。</summary>
+    public void NotifyHidden() => _page?.OnWindowHidden();
 
     private void OnRootActualThemeChanged(FrameworkElement sender, object args)
     {

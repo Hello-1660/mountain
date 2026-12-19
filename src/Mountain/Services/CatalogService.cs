@@ -865,6 +865,8 @@ public sealed class CatalogService
                     }
 
                     var apps = package.GetAppListEntries();
+                    var version = package.Id.Version;
+                    var versionText = $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
                     foreach (var app in apps)
                     {
                         var aumid = app.AppUserModelId;
@@ -881,6 +883,9 @@ public sealed class CatalogService
                             Publisher = string.IsNullOrWhiteSpace(publisher) ? null : publisher,
                             Kind = AppEntryKind.Packaged.ToString(),
                             Source = SourcePackageManager,
+                            // 商店/系统应用没有本地 exe 或快捷方式：用 AUMID + 包版本做图标来源，
+                            // IconService 通过 PackageManager → AppListEntry.DisplayInfo.GetLogo 取包图标。
+                            IconKey = IconSourceSpec.CreatePackagedToken(aumid, versionText),
                             Valid = true
                         });
                     }

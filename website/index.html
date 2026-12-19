@@ -118,7 +118,7 @@
         <div class="hero__copy" data-reveal>
           <p class="hero__eyebrow">
             <span class="live-dot" aria-hidden="true"></span>
-            <span><span data-current="displayVersion">v2.0.1</span> 正式发布 · WinUI 3 重构版</span>
+            <span><span data-current="displayVersion">v2.1.0</span> 正式发布 · WinUI 3 重构版</span>
             <span class="hero__eyebrow-slash" aria-hidden="true">/</span>
             <span class="hero__eyebrow-muted">Windows 11 桌面启动台</span>
           </p>
@@ -128,7 +128,7 @@
           <div class="hero__actions">
             <a class="button button--primary button--large" href="#download">
               免费下载
-              <span class="button__version" data-current="displayVersion">v2.0.1</span>
+              <span class="button__version" data-current="displayVersion">v2.1.0</span>
               <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
             </a>
             <a class="button button--ghost button--large" href="#experience">
@@ -139,7 +139,7 @@
 
           <ul class="hero__meta" aria-label="版本基本信息">
             <li><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows 11 x64</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="sizeText">64.0 MB</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="sizeText">64.2 MB</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>无需管理员权限</li>
           </ul>
         </div>
@@ -155,7 +155,7 @@
             </figure>
 
             <div class="hero-dock">
-              <img src="assets/dock-dark.webp" width="1200" height="210" alt="Mountain 通透玻璃 Dock，显示时钟和常用应用图标" fetchpriority="high" decoding="async">
+              <img src="assets/dock-dark.webp" width="1035" height="102" alt="Mountain 直角 Dock，显示时钟和常用应用图标" fetchpriority="high" decoding="async">
             </div>
 
             <div class="floating-chip floating-chip--hotkey">
@@ -281,7 +281,7 @@
                 </ul>
                 <div class="tour-note">
                   <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-                  <span>关闭启动台时只记住窗口大小和位置，不会驻留隐藏窗口。</span>
+                  <span>关闭启动台后窗口会隐藏复用；大小、位置与侧边栏缩起状态都会被记住。</span>
                 </div>
               </div>
             </article>
@@ -293,20 +293,20 @@
                     <span class="dock-scene__glow dock-scene__glow--one" aria-hidden="true"></span>
                     <span class="dock-scene__glow dock-scene__glow--two" aria-hidden="true"></span>
                     <figure class="dock-scene__strip">
-                      <img src="assets/dock-dark.webp" width="1200" height="210" loading="lazy" decoding="async" alt="Mountain 玻璃 Dock，左侧为时间与日期，右侧为常用应用图标和启动台按钮">
+                      <img src="assets/dock-dark.webp" width="1035" height="102" loading="lazy" decoding="async" alt="Mountain Dock，左侧为时间与日期，右侧为常用应用图标和启动台按钮">
                     </figure>
-                    <span class="dock-scene__caption dock-scene__caption--top">16 DIP 圆角</span>
+                    <span class="dock-scene__caption dock-scene__caption--top">直角 · 1px 高亮底边</span>
                     <span class="dock-scene__caption dock-scene__caption--bottom">Acrylic · 真实亚克力</span>
                   </div>
                 </div>
-                <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-dock"/></svg>玻璃 / 纯色两种材质</span>
+                <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-dock"/></svg>纯透明 / 玻璃 / 纯色三种材质</span>
               </div>
               <div class="tour-panel__copy">
-                <p class="tour-kicker">DOCK / 玻璃 Dock</p>
-                <h3>一条会呼吸的<br>玻璃 Dock。</h3>
-                <p>常驻桌面底部的通透玻璃条，用真实 DWM 亚克力透出壁纸的色泽。圆角、图标、间距与时钟小组件，都能按你的习惯打磨。</p>
+                <p class="tour-kicker">DOCK / 悬浮 Dock</p>
+                <h3>一条会呼吸的<br>桌面 Dock。</h3>
+                <p>常驻桌面底部的轻量 Dock，可选纯透明、真实 DWM 亚克力或沉稳纯色。图标、间距与时钟小组件，都能按你的习惯打磨。</p>
                 <ul class="check-list">
-                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>真实亚克力模糊，或沉稳的纯色模式</li>
+                  <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>纯透明、真实亚克力或沉稳纯色，三种背景可选</li>
                   <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>图标 28–64 px、间距 0–24 px 可调</li>
                   <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>常驻底层不抢焦点，全屏应用下自然让位</li>
                 </ul>
@@ -320,14 +320,14 @@
             <article class="tour-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-tour-panel hidden>
               <div class="tour-panel__media">
                 <div class="media-frame" data-parallax="0.025" data-parallax-max="18">
-                  <img src="assets/settings-about.webp" width="1902" height="1162" loading="lazy" decoding="async" alt="Mountain 设置窗口的关于与更新页面：显示当前版本、获取新版本通知与检查更新按钮">
+                  <img src="assets/settings-about.webp" width="1902" height="1162" loading="lazy" decoding="async" alt="Mountain 内嵌设置页的关于与更新页面：显示当前版本、获取新版本通知与检查更新按钮">
                 </div>
                 <span class="media-tag"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Fluent 设置 · 即时生效</span>
               </div>
               <div class="tour-panel__copy">
                 <p class="tour-kicker">PREFERENCES / 外观与设置</p>
                 <h3>从界面到习惯，<br>都是你的。</h3>
-                <p>浅色、深色或跟随系统，一套 Fluent 设计贯穿启动台、Dock 和设置窗口。单击还是双击启动、要不要开机自启，也由你决定。</p>
+                <p>浅色、深色或跟随系统，一套 Fluent 设计贯穿启动台、Dock 和设置页。单击还是双击启动、要不要开机自启，也由你决定。</p>
                 <ul class="check-list">
                   <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>浅色 / 深色 / 跟随系统，一键切换</li>
                   <li><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>单击或双击启动，登录后自动显示 Dock</li>
@@ -377,7 +377,7 @@
 
         <figure class="summit__dock">
           <span class="summit__dock-glow" aria-hidden="true"></span>
-          <img src="assets/dock-dark.webp" width="1200" height="210" loading="lazy" decoding="async" alt="悬浮在山峦背景前的 Mountain 玻璃 Dock">
+          <img src="assets/dock-dark.webp" width="1035" height="102" loading="lazy" decoding="async" alt="悬浮在山峦背景前的 Mountain Dock">
         </figure>
 
         <div class="container summit__content">
@@ -450,7 +450,7 @@
           <article class="bento-card bento-card--theme spotlight" data-reveal style="--delay:80ms">
             <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></span>
             <h3>明暗之间，自然切换。</h3>
-            <p>浅色、深色或跟随系统，启动台、Dock 与设置窗口同步换肤，每一处文字和图标都保持清晰。</p>
+            <p>浅色、深色或跟随系统，启动台、Dock 与设置页同步换肤，每一处文字和图标都保持清晰。</p>
             <div class="theme-visual" aria-hidden="true">
               <div class="theme-tile theme-tile--light"><span class="theme-tile__side"></span><span class="theme-tile__bar"><i></i></span><b>浅色</b></div>
               <div class="theme-tile theme-tile--system"><span class="theme-tile__side"></span><span class="theme-tile__bar"><i></i></span><b>跟随系统</b></div>
@@ -464,7 +464,7 @@
             <p>启动后最多每 24 小时检查一次新版本。下载完成先校验 SHA-256，再静默覆盖并重新启动；某个版本不合意，也可以跳过。</p>
             <div class="update-visual" aria-hidden="true">
               <div class="update-visual__top"><span>完整性校验</span><span class="update-ok"><svg class="icon"><use href="#i-check"/></svg>通过</span></div>
-              <div class="update-visual__hash"><span>SHA-256</span><code>b2d16ae4…fa4894</code></div>
+              <div class="update-visual__hash"><span>SHA-256</span><code>5c6f84b0…66e1fd</code></div>
               <div class="update-visual__track"><i></i></div>
               <div class="update-visual__foot"><span>下载</span><span>校验</span><span>覆盖安装</span><span>重新启动</span></div>
             </div>
@@ -517,22 +517,22 @@
                 <span class="badge">WinUI 3 重构版</span>
               </div>
               <div class="latest-title-row">
-                <h3>Mountain <span data-current="displayVersion">v2.0.1</span></h3>
+                <h3>Mountain <span data-current="displayVersion">v2.1.0</span></h3>
                 <span class="latest-version-note">作者 River Side · Windows 11 x64</span>
               </div>
-              <p class="latest-download__summary" data-current="summary">版本 2.0.1，修复启动台反复打开后的内存持续增长问题。</p>
+              <p class="latest-download__summary" data-current="summary">版本 2.1.0：重做内嵌设置页与 Dock 外观，修复系统托盘菜单和系统应用图标问题。</p>
 
               <dl class="latest-facts">
                 <div><dt>发布日期</dt><dd><time data-current="date" datetime="2026-12-19">2026-12-19</time></dd></div>
-                <div><dt>安装包大小</dt><dd data-current="sizeText">64.0 MB</dd></div>
+                <div><dt>安装包大小</dt><dd data-current="sizeText">64.2 MB</dd></div>
                 <div><dt>运行系统</dt><dd>Windows 11 x64</dd></div>
                 <div><dt>安装权限</dt><dd>无需管理员权限</dd></div>
               </dl>
 
               <div class="latest-actions">
-                <a class="button button--download button--xlarge" data-current="downloadUrl" href="/downloads/Mountain-Setup-2.0.1-x64.exe" download>
+                <a class="button button--download button--xlarge" data-current="downloadUrl" href="/downloads/Mountain-Setup-2.1.0-x64.exe" download>
                   <span class="button__icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
-                  <span class="button__label"><strong>下载最新版</strong><small><span data-current="fileName">Mountain-Setup-2.0.1-x64.exe</span> · <span data-current="sizeText">64.0 MB</span></small></span>
+                  <span class="button__label"><strong>下载最新版</strong><small><span data-current="fileName">Mountain-Setup-2.1.0-x64.exe</span> · <span data-current="sizeText">64.2 MB</span></small></span>
                   <svg class="icon button__end" aria-hidden="true"><use href="#i-arrow-right"/></svg>
                 </a>
                 <p class="latest-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>未做代码签名，首次运行可能遇到 SmartScreen 提示。<a href="#install">查看安装说明</a></p>
@@ -550,16 +550,16 @@
 
               <div class="checksum-block">
                 <div class="checksum-label"><span>SHA-256</span><button class="copy-button" type="button" data-copy-target="#latest-sha256" aria-label="复制最新版安装包的 SHA-256">复制</button></div>
-                <code id="latest-sha256" data-current="sha256">B2D16AE487D41FE8DB9CDD0176484AF71E03E36481EB7F75AE39BEB11AFA4894</code>
+                <code id="latest-sha256" data-current="sha256">5C6F84B0D964CE8AFE34D21DBFB71B1A3A7BE0ACF1D83DE4A15AA6FE4066E1FD</code>
               </div>
 
               <div class="checksum-how">
                 <span>在 PowerShell 中核对</span>
-                <code>Get-FileHash .\Mountain-Setup-2.0.1-x64.exe -Algorithm SHA256</code>
+                <code>Get-FileHash .\Mountain-Setup-2.1.0-x64.exe -Algorithm SHA256</code>
               </div>
 
               <div class="checksum-meta">
-                <span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="fileName">Mountain-Setup-2.0.1-x64.exe</span></span>
+                <span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-current="fileName">Mountain-Setup-2.1.0-x64.exe</span></span>
                 <span class="checksum-meta__safe"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>HTTPS 下载</span>
               </div>
             </aside>
@@ -568,15 +568,20 @@
           <div class="release-notes-latest">
             <div class="release-notes-latest__head">
               <div>
-                <p class="eyebrow eyebrow--ink">WHAT'S NEW IN <span data-current="displayVersion">v2.0.1</span></p>
+                <p class="eyebrow eyebrow--ink">WHAT'S NEW IN <span data-current="displayVersion">v2.1.0</span></p>
                 <h3>这一版，带来了什么？</h3>
               </div>
               <a class="text-link text-link--ink" href="#changelog">查看完整更新日志<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
             </div>
             <ul class="release-highlights" data-current-notes>
-              <li>修复启动台反复打开后内存持续上涨：关闭时隐藏并复用同一个窗口，避开 WinUI 3 关窗重建的原生内存泄漏</li>
-              <li>修复窗口/页面事件订阅对窗口的强引用，窗口关闭后的清理路径更完整</li>
-              <li>启动台搜索与分组、玻璃 Dock、主题、窗口位置与大小记忆、自动更新保持不变</li>
+              <li>重做设置界面：设置直接内嵌在启动台窗口右侧，首页改为 Windows 设置风格分组条目，并支持“查找设置”</li>
+              <li>启动台侧边栏的缩起/展开状态会被记住，重启后保持</li>
+              <li>修复系统托盘右键菜单点击无响应</li>
+              <li>修复设置、记事本、计算器等商店/系统应用没有图标的问题，加载完成的图标会立即刷新</li>
+              <li>图标缓存提升到 128px，Dock 与关于页的 Mountain 图标更清晰</li>
+              <li>Dock 背景支持纯透明/通透玻璃/纯色，改为直角、更亮的底部边框和更紧凑的上下留白</li>
+              <li>Dock hover 改为在应用下方滑动的小横线动画，不再缩放图标或显示磁贴</li>
+              <li>启动应用时新增“正在启动 → 已启动/启动失败”提示</li>
             </ul>
           </div>
 
@@ -596,7 +601,7 @@
 
             <div class="history-warning">
               <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-              <p><strong>怎么选？</strong>新用户请下载上方的 2.0.1 最新版（WinUI 3 重构版）。下方为旧架构的经典版，版本号属于旧产品线，已停止功能更新，仅建议用于回退或兼容性对照。</p>
+              <p><strong>怎么选？</strong>新用户请下载上方的 2.1.0 最新版（WinUI 3 重构版）。下方为旧架构的经典版，版本号属于旧产品线，已停止功能更新，仅建议用于回退或兼容性对照。</p>
             </div>
 
             <div class="release-list" id="history-list" aria-live="polite">
@@ -633,7 +638,7 @@
           <li class="install-step" data-reveal>
             <div class="install-step__top"><span class="install-step__no">01</span><span class="install-step__icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span></div>
             <h3>下载并校验</h3>
-            <p>点击上方“下载最新版”，保存 <code data-current="fileName">Mountain-Setup-2.0.1-x64.exe</code>。用卡片上的 SHA-256 与本地文件核对，确认下载完整。</p>
+            <p>点击上方“下载最新版”，保存 <code data-current="fileName">Mountain-Setup-2.1.0-x64.exe</code>。用卡片上的 SHA-256 与本地文件核对，确认下载完整。</p>
             <span class="install-step__tag">下载 · Get-FileHash</span>
           </li>
           <li class="install-step" data-reveal style="--delay:100ms">
@@ -680,16 +685,21 @@
             <div class="release-card__head">
               <div>
                 <span class="badge badge--on-dark"><span class="live-dot" aria-hidden="true"></span>当前最新</span>
-                <h3>Mountain <span data-current="displayVersion">v2.0.1</span></h3>
+                <h3>Mountain <span data-current="displayVersion">v2.1.0</span></h3>
                 <p>WinUI 3 重构版 · 作者 River Side · <time data-current="date" datetime="2026-12-19">2026-12-19</time></p>
               </div>
               <span class="release-card__icon"><img src="assets/icon-128.png" width="56" height="56" loading="lazy" alt=""></span>
             </div>
-            <p class="release-card__summary" data-current="summary">版本 2.0.1，修复启动台反复打开后的内存持续增长问题。</p>
+            <p class="release-card__summary" data-current="summary">版本 2.1.0：重做内嵌设置页与 Dock 外观，修复系统托盘菜单和系统应用图标问题。</p>
             <ul class="release-card__notes" data-current-notes>
-              <li>修复启动台反复打开后内存持续上涨：关闭时隐藏并复用同一个窗口，避开 WinUI 3 关窗重建的原生内存泄漏</li>
-              <li>修复窗口/页面事件订阅对窗口的强引用，窗口关闭后的清理路径更完整</li>
-              <li>启动台搜索与分组、玻璃 Dock、主题、窗口位置与大小记忆、自动更新保持不变</li>
+              <li>重做设置界面：设置直接内嵌在启动台窗口右侧，首页改为 Windows 设置风格分组条目，并支持“查找设置”</li>
+              <li>启动台侧边栏的缩起/展开状态会被记住，重启后保持</li>
+              <li>修复系统托盘右键菜单点击无响应</li>
+              <li>修复设置、记事本、计算器等商店/系统应用没有图标的问题，加载完成的图标会立即刷新</li>
+              <li>图标缓存提升到 128px，Dock 与关于页的 Mountain 图标更清晰</li>
+              <li>Dock 背景支持纯透明/通透玻璃/纯色，改为直角、更亮的底部边框和更紧凑的上下留白</li>
+              <li>Dock hover 改为在应用下方滑动的小横线动画，不再缩放图标或显示磁贴</li>
+              <li>启动应用时新增“正在启动 → 已启动/启动失败”提示</li>
             </ul>
             <div class="release-card__foot">
               <a class="text-link text-link--light" href="#download">下载此版本<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
@@ -767,7 +777,7 @@
           </details>
           <details class="faq-item">
             <summary><span><i>06</i>历史版本应该怎么选？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <div class="faq-answer"><p>历史版本下载区归档的是 Mountain 经典版（Tauri 2），已停止功能更新。它们适合需要回退、对照或测试旧环境的用户；新用户直接下载最新的 WinUI 3 重构版 2.0.1 即可。两代产品使用不同架构，请以对应版本的说明为准。</p></div>
+            <div class="faq-answer"><p>历史版本下载区归档的是 Mountain 经典版（Tauri 2），已停止功能更新。它们适合需要回退、对照或测试旧环境的用户；新用户直接下载最新的 WinUI 3 重构版 2.1.0 即可。两代产品使用不同架构，请以对应版本的说明为准。</p></div>
           </details>
           <details class="faq-item">
             <summary><span><i>07</i>Dock 会遮挡全屏游戏或远程桌面吗？</span><svg class="icon faq-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
@@ -803,7 +813,7 @@
       </nav>
       <nav class="footer-col" aria-label="下载导航">
         <h3>下载</h3>
-        <a href="#download">最新版 <span data-current="displayVersion">v2.0.1</span></a>
+        <a href="#download">最新版 <span data-current="displayVersion">v2.1.0</span></a>
         <a href="#history">历史版本下载</a>
         <a href="#install">安装说明</a>
       </nav>

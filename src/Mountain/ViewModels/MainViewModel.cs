@@ -422,26 +422,21 @@ public partial class MainViewModel : ObservableObject
 
     #endregion
 
-    #region 启动（UI 阶段先占位，后端阶段接 LaunchService）
+    #region 启动
 
-    public event Action<AppEntry>? LaunchRequested;
-
+    /// <summary>
+    /// 启动应用：统一走 <see cref="App.LaunchAppAsync"/>，
+    /// 由全局 LaunchStarting / LaunchCompleted 事件驱动启动提示（正在启动 / 已启动 / 启动失败）。
+    /// </summary>
     [RelayCommand]
-    private void Launch(AppEntry? entry)
+    private async Task LaunchAsync(AppEntry? entry)
     {
         if (entry is null)
         {
             return;
         }
 
-        // 真实启动；失败时仍发事件供 UI 提示
-        var services = App.Services;
-        if (services is not null)
-        {
-            services.Launch.Launch(entry);
-        }
-
-        LaunchRequested?.Invoke(entry);
+        await App.LaunchAppAsync(entry);
     }
 
     #endregion

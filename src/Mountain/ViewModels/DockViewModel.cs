@@ -34,14 +34,29 @@ public partial class DockViewModel : ObservableObject
     [ObservableProperty]
     public partial int IconSize { get; set; } = 44;
 
+    /// <summary>Dock 磁贴（按钮/点击命中区）边长：等于图标大小设置，随滑杆变化。</summary>
+    public double TileSize => IconSize;
+
+    /// <summary>图标实际绘制边长：保持原来的视觉大小（图标设置减去按钮内边距 8px）。</summary>
+    public double IconRenderSize => Math.Max(8, IconSize - 8);
+
+    /// <summary>hover 时在图标下方滑动的小横线长度：按图标大小等比缩放（不是写死像素）。</summary>
+    public double HoverIndicatorWidth => Math.Round(Math.Clamp(IconRenderSize * 0.5, 12, 28));
+
     partial void OnIconSizeChanged(int value)
     {
+        var tile = TileSize;
+        var renderSize = IconRenderSize;
         foreach (var e in PinnedEntries)
         {
-            e.TileSize = value;
+            e.TileSize = tile;
+            e.IconRenderSize = renderSize;
         }
 
         // 启动台按钮里的字形也要跟着缩放（之前固定 FontSize=20，看起来没变化）
+        OnPropertyChanged(nameof(TileSize));
+        OnPropertyChanged(nameof(IconRenderSize));
+        OnPropertyChanged(nameof(HoverIndicatorWidth));
         OnPropertyChanged(nameof(LauncherGlyphSize));
         RequestLayoutRefresh();
     }
@@ -64,19 +79,32 @@ public partial class DockViewModel : ObservableObject
         RequestLayoutRefresh();
     }
 
-    /// <summary>Dock 是否使用通透亚克力玻璃背景（false = 纯色背景）。</summary>
-    [ObservableProperty]
-    public partial bool DockGlass { get; set; } = true;
+    /// <summary>Dock 背景材质：Acrylic（通透玻璃）/ Solid（纯色）/ Transparent（纯透明，无底板）。</summary>
+    public const string BackdropAcrylic = "Acrylic";
+    public const string BackdropSolid = "Solid";
+    public const string BackdropTransparent = "Transparent";
 
-    partial void OnDockGlassChanged(bool value)
+    [ObservableProperty]
+    public partial string DockBackdropMode { get; set; } = BackdropAcrylic;
+
+    partial void OnDockBackdropModeChanged(string value)
     {
+        OnPropertyChanged(nameof(IsAcrylic));
+        OnPropertyChanged(nameof(IsSolid));
+        OnPropertyChanged(nameof(IsTransparent));
         OnPropertyChanged(nameof(GlassVisibility));
         OnPropertyChanged(nameof(SolidVisibility));
     }
 
-    public Visibility GlassVisibility => DockGlass ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsAcrylic => string.Equals(DockBackdropMode, BackdropAcrylic, StringComparison.OrdinalIgnoreCase);
 
-    public Visibility SolidVisibility => DockGlass ? Visibility.Collapsed : Visibility.Visible;
+    public bool IsSolid => string.Equals(DockBackdropMode, BackdropSolid, StringComparison.OrdinalIgnoreCase);
+
+    public bool IsTransparent => string.Equals(DockBackdropMode, BackdropTransparent, StringComparison.OrdinalIgnoreCase);
+
+    public Visibility GlassVisibility => IsAcrylic ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility SolidVisibility => IsSolid ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Dock 左侧是否显示时间/日期小组件。</summary>
     [ObservableProperty]
@@ -106,7 +134,7 @@ public partial class DockViewModel : ObservableObject
         var store = _services.Store.LoadStore();
         store.Ui.DockIconSize = IconSize;
         store.Ui.DockSpacing = ItemSpacing;
-        store.Ui.DockBackdrop = DockGlass ? "Acrylic" : "Solid";
+        store.Ui.DockBackdrop = DockBackdropMode;
         store.Ui.DockShowClock = DockShowClock;
         _services.Store.SaveStore(store);
     }
@@ -142,7 +170,12 @@ public partial class DockViewModel : ObservableObject
         // 先设字段再触发刷新，避免构造期事件抖动
         IconSize = ui.DockIconSize > 0 ? ui.DockIconSize : 44;
         ItemSpacing = ui.DockSpacing >= 0 ? ui.DockSpacing : 8;
-        DockGlass = !string.Equals(ui.DockBackdrop, "Solid", StringComparison.OrdinalIgnoreCase);
+        DockBackdropMode = ui.DockBackdrop?.Trim().ToLowerInvariant() switch
+        {
+            "solid" => BackdropSolid,
+            "transparent" => BackdropTransparent,
+            _ => BackdropAcrylic
+        };
         DockShowClock = ui.DockShowClock;
     }
 
@@ -259,7 +292,8 @@ public partial class DockViewModel : ObservableObject
                 IconSourcePath = iconSource,
                 IconPath = _services?.Icons.GetCachedPath(iconSource),
                 IconGlyph = !string.IsNullOrEmpty(aumid) ? "\uE7F0" : "\uE7C5",
-                TileSize = IconSize,
+                TileSize = this.TileSize,
+                IconRenderSize = this.IconRenderSize,
                 TileMargin = new Microsoft.UI.Xaml.Thickness(ItemSpacing / 2.0, 0, ItemSpacing / 2.0, 0)
             };
             PinnedEntries.Add(entry);

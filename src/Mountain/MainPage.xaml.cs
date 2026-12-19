@@ -21,18 +21,159 @@ public sealed partial class MainPage : Page
     {
         InitializeComponent();
         PopulateNavigation();
+        _sidebarPaneCallbackToken = RootNavigation.RegisterPropertyChangedCallback(
+            NavigationView.IsPaneOpenProperty, OnNavigationPaneOpenChanged);
 
-        ViewModel.LaunchRequested += OnLaunchRequested;
         ViewModel.EditAliasRequested += OnEditAliasRequested;
         ViewModel.CreateGroupRequested += OnCreateGroupRequested;
         ViewModel.RenameGroupRequested += OnRenameGroupRequested;
         ViewModel.GroupsChanged += RebuildNavigationItems;
 
+        // 所有入口（启动台 / Dock）的启动都会经 App.LaunchAppAsync 触发这两个事件，
+        // 这里显示“正在启动 → 已启动 / 启动失败”的 InfoBar 提示。
+        App.LaunchStarting += OnLaunchStarting;
+        App.LaunchCompleted += OnLaunchCompleted;
+
         Loaded += MainPage_Loaded;
+    }
+
+    /// <summary>启动台窗口真关闭时退订静态事件（窗口复用期间不会走到，只有 App 退出才会）。</summary>
+    public void DetachFromAppEvents()
+    {
+        ViewModel.DetachFromAppEvents();
+        App.LaunchStarting -= OnLaunchStarting;
+        App.LaunchCompleted -= OnLaunchCompleted;
+        if (_sidebarPaneCallbackToken != 0)
+        {
+            RootNavigation.UnregisterPropertyChangedCallback(
+                NavigationView.IsPaneOpenProperty, _sidebarPaneCallbackToken);
+            _sidebarPaneCallbackToken = 0;
+        }
+        _launchInfoTimer?.Stop();
+        SettingsPane.Detach();
+    }
+
+    // ===== 侧边栏缩起状态持久化 =====
+
+    private bool _applyingSidebarState;
+    private bool _sidebarStateRestored;
+    private long _sidebarPaneCallbackToken;
+
+    /// <summary>启动时按 store.ui.sidebarCollapsed 恢复 NavigationView 的缩起/展开状态。</summary>
+    private void ApplySavedSidebarState()
+    {
+        try
+        {
+            var collapsed = App.Services?.Store.LoadStore().Ui.SidebarCollapsed == true;
+            _applyingSidebarState = true;
+            RootNavigation.IsPaneOpen = !collapsed;
+        }
+        catch
+        {
+            // store 不可用时保持 NavigationView 默认展开
+        }
+        finally
+        {
+            _applyingSidebarState = false;
+        }
+    }
+
+    /// <summary>用户点汉堡按钮折叠/展开侧边栏时写回 store（初值恢复期间不写）。</summary>
+    private void OnNavigationPaneOpenChanged(DependencyObject sender, DependencyProperty dp)
+    {
+        if (_applyingSidebarState || !_sidebarStateRestored)
+        {
+            return;
+        }
+
+        try
+        {
+            var services = App.Services;
+            if (services is null)
+            {
+                return;
+            }
+
+            var collapsed = !RootNavigation.IsPaneOpen;
+            var store = services.Store.LoadStore();
+            if (store.Ui.SidebarCollapsed == collapsed)
+            {
+                return;
+            }
+
+            store.Ui.SidebarCollapsed = collapsed;
+            services.Store.SaveStore(store);
+        }
+        catch
+        {
+            // 保存失败不影响侧边栏交互
+        }
+    }
+
+    // ===== 设置页（与应用列表同窗口、右侧直接显示） =====
+
+    private bool _isSettingsOpen;
+    /// <summary>重建导航期间忽略 NavigationView 因清空/添加项产生的瞬时 SelectionChanged。</summary>
+    private bool _rebuildingNavigation;
+
+    /// <summary>打开设置：null 显示设置首页，否则直接进入对应分类（如 "dock"）。</summary>
+    public void OpenSettings(string? category = null)
+    {
+        _isSettingsOpen = true;
+        LibraryView.Visibility = Visibility.Collapsed;
+        SettingsPane.Visibility = Visibility.Visible;
+
+        if (RootNavigation.SettingsItem is NavigationViewItem settingsItem)
+        {
+            RootNavigation.SelectedItem = settingsItem;
+        }
+
+        HideLaunchInfo();
+        SettingsPane.Activate(category);
+    }
+
+    /// <summary>收起设置页、恢复应用列表（不改左侧导航选中项）。</summary>
+    private void CloseSettingsPane()
+    {
+        if (!_isSettingsOpen)
+        {
+            return;
+        }
+
+        _isSettingsOpen = false;
+        SettingsPane.Deactivate();
+        SettingsPane.Visibility = Visibility.Collapsed;
+        LibraryView.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Esc 回到应用列表：收起设置页并把左侧导航选回当前分组。</summary>
+    private void ExitSettingsToLibrary()
+    {
+        CloseSettingsPane();
+
+        var nav = RootNavigation.MenuItems.OfType<NavigationViewItem>()
+            .FirstOrDefault(i => string.Equals(i.Tag as string, ViewModel.SelectedNavId, StringComparison.Ordinal));
+        if (nav is not null)
+        {
+            RootNavigation.SelectedItem = nav;
+            nav.IsSelected = true;
+        }
+    }
+
+    /// <summary>窗口即将隐藏：先落盘设置页里尚未保存的滑杆等编辑（原 ContentDialog 的 finally 语义）。</summary>
+    public void OnWindowHidden()
+    {
+        SettingsPane.PersistPendingEdits();
+        HideLaunchInfo();
     }
 
     private void MainPage_Loaded(object sender, RoutedEventArgs e)
     {
+        // 必须在 Loaded 之后恢复：NavigationView 应用模板时会把 IsPaneOpen 重置为 true，
+        // 在构造函数里设 false 会被覆盖，而且那次重置会误触发回调把 store 写回 expanded。
+        ApplySavedSidebarState();
+        _sidebarStateRestored = true;
+
         SearchBox.Focus(FocusState.Programmatic);
 
         // WinUI 内置设置项的文字来自系统资源（本机显示为英文 “Settings”），统一改成中文“设置”。
@@ -48,9 +189,6 @@ public sealed partial class MainPage : Page
     {
         RebuildNavigationItems();
     }
-
-    /// <summary>重建导航期间忽略 NavigationView 因清空/添加项产生的瞬时 SelectionChanged。</summary>
-    private bool _rebuildingNavigation;
 
     private void RebuildNavigationItems()
     {
@@ -100,7 +238,16 @@ public sealed partial class MainPage : Page
             }
 
             // 清空重建后显式恢复当前选中项，避免迁移/刷新分组后导航失去选中态
-            if (selectedItem is not null)
+            if (_isSettingsOpen && RootNavigation.SettingsItem is NavigationViewItem settingsItem)
+            {
+                foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>())
+                {
+                    item.IsSelected = false;
+                }
+                RootNavigation.SelectedItem = settingsItem;
+                settingsItem.IsSelected = true;
+            }
+            else if (selectedItem is not null)
             {
                 RootNavigation.SelectedItem = selectedItem;
                 selectedItem.IsSelected = true;
@@ -120,7 +267,7 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        // 选中内置“设置”项时不改动当前分组；否则内容区会被清空。
+        // 选中内置“设置”项时不改动当前分组；设置页的显示由 ItemInvoked 处理。
         if (args.IsSettingsSelected)
         {
             return;
@@ -128,6 +275,8 @@ public sealed partial class MainPage : Page
 
         if (args.SelectedItem is NavigationViewItem item && item.Tag is string id)
         {
+            // 从设置页点左侧分组 → 直接切回应用列表。
+            CloseSettingsPane();
             ViewModel.SelectedNavId = id;
         }
     }
@@ -166,25 +315,66 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private async void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    private void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.IsSettingsInvoked)
         {
-            try
-            {
-                await SettingsDialog.ShowAsync(XamlRoot);
-            }
-            finally
-            {
-                // 设置对话框关闭后恢复原先的分组选中态，避免内置设置项保持高亮。
-                RebuildNavigationItems();
-            }
+            OpenSettings(null);
         }
     }
 
-    private void OnLaunchRequested(AppEntry entry)
+    // ===== 启动应用提示（InfoBar，底部居中） =====
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _launchInfoTimer;
+
+    private void OnLaunchStarting(AppEntry entry)
     {
-        System.Diagnostics.Debug.WriteLine($"[Launch] {entry.DisplayName}");
+        ShowLaunchInfo(InfoBarSeverity.Informational, "正在启动…", entry.DisplayName, autoHideMs: 0);
+    }
+
+    private void OnLaunchCompleted(AppEntry entry, bool ok)
+    {
+        if (ok)
+        {
+            ShowLaunchInfo(InfoBarSeverity.Success, "已启动", entry.DisplayName, autoHideMs: 2200);
+        }
+        else
+        {
+            ShowLaunchInfo(InfoBarSeverity.Error, "启动失败",
+                $"无法启动“{entry.DisplayName}”，请检查应用是否仍然存在或快捷方式是否有效。",
+                autoHideMs: 5000);
+        }
+    }
+
+    private void ShowLaunchInfo(InfoBarSeverity severity, string title, string message, int autoHideMs)
+    {
+        _launchInfoTimer?.Stop();
+        LaunchInfoBar.Severity = severity;
+        LaunchInfoBar.Title = title;
+        LaunchInfoBar.Message = message;
+        LaunchInfoBar.IsOpen = true;
+
+        if (autoHideMs > 0)
+        {
+            var timer = _launchInfoTimer ??= DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(autoHideMs);
+            timer.IsRepeating = false;
+            timer.Tick -= OnLaunchInfoTimerTick;
+            timer.Tick += OnLaunchInfoTimerTick;
+            timer.Start();
+        }
+    }
+
+    private void OnLaunchInfoTimerTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        LaunchInfoBar.IsOpen = false;
+    }
+
+    private void HideLaunchInfo()
+    {
+        _launchInfoTimer?.Stop();
+        LaunchInfoBar.IsOpen = false;
     }
 
     #region 右键菜单
@@ -417,6 +607,23 @@ public sealed partial class MainPage : Page
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
+        if (_isSettingsOpen)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                // 详情页先返回设置首页；再按 Esc 回到应用列表。
+                if (!SettingsPane.HandleBack())
+                {
+                    ExitSettingsToLibrary();
+                }
+                e.Handled = true;
+                return;
+            }
+
+            base.OnKeyDown(e);
+            return;
+        }
+
         if (e.Key == VirtualKey.K &&
             InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
                 .HasFlag(CoreVirtualKeyStates.Down))

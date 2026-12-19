@@ -736,8 +736,8 @@ code {
   bottom: 6px;
   left: -12px;
   overflow: hidden;
-  border: 1px solid rgba(164, 218, 255, 0.23);
-  border-radius: 16px;
+  border: 0;
+  border-radius: 0;
   box-shadow: 0 28px 48px -20px rgba(0, 0, 0, 0.92), 0 0 45px -18px rgba(80, 167, 255, 0.55);
 }
 
@@ -1287,8 +1287,7 @@ code {
 .dock-scene__strip img {
   width: 100%;
   height: auto;
-  border: 1px solid rgba(206, 235, 255, 0.25);
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 25px 50px -22px rgba(0, 0, 0, 0.8);
 }
 
@@ -1553,8 +1552,7 @@ code {
 .summit__dock img {
   width: 100%;
   height: auto;
-  border: 1px solid rgba(190, 228, 255, 0.24);
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 35px 80px -25px rgba(0, 0, 0, 0.8), 0 0 60px -24px rgba(115, 203, 255, 0.55);
 }
 
@@ -4508,7 +4506,7 @@ code {
     right: 10px;
     bottom: 4px;
     left: -6px;
-    border-radius: 13px;
+    border-radius: 0;
   }
 
   .floating-chip--hotkey {

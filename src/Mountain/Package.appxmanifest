@@ -13,7 +13,7 @@
   <Identity
     Name="DC577CC7-ED60-47BF-848A-A9E5F894D506"
     Publisher="CN=River Side"
-        Version="2.0.1.0" />
+        Version="2.1.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="DC577CC7-ED60-47BF-848A-A9E5F894D506" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

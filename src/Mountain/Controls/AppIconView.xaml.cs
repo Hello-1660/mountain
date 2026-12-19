@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Mountain.Models;
+using System.ComponentModel;
 
 namespace Mountain.Controls;
 
@@ -46,6 +47,8 @@ public sealed partial class AppIconView : UserControl
         ApplyDockStyle();
     }
 
+    private AppEntry? _subscribedEntry;
+
     private void ApplyDockStyle()
     {
         if (DockStyle)
@@ -70,7 +73,32 @@ public sealed partial class AppIconView : UserControl
 
     private static void OnEntryChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        ((AppIconView)d).Update();
+        var view = (AppIconView)d;
+
+        // 图标是异步生成后回填到 Entry.IconPath 的；只读一次会让先显示的字形回退永远不换成真图标。
+        // 订阅条目属性变化，IconPath / 有效性回填后立即刷新显示。
+        if (view._subscribedEntry is not null)
+        {
+            view._subscribedEntry.PropertyChanged -= view.OnEntryPropertyChanged;
+        }
+
+        view._subscribedEntry = view.Entry;
+        if (view._subscribedEntry is not null)
+        {
+            view._subscribedEntry.PropertyChanged += view.OnEntryPropertyChanged;
+        }
+
+        view.Update();
+    }
+
+    private void OnEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppEntry.IconPath) ||
+            e.PropertyName == nameof(AppEntry.IsValid) ||
+            e.PropertyName == nameof(AppEntry.IconGlyph))
+        {
+            Update();
+        }
     }
 
     private void Update()

@@ -1,7 +1,7 @@
 {
-  "version": "2.0.1",
-  "downloadUrl": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.0.1-x64.exe",
-  "sha256": "B2D16AE487D41FE8DB9CDD0176484AF71E03E36481EB7F75AE39BEB11AFA4894",
-  "notes": "版本 2.0.1\n• 修复启动台反复打开后内存持续上涨：关闭时隐藏并复用同一个窗口，避开 WinUI 3 关窗重建的原生内存泄漏\n• 修复窗口/页面事件订阅对窗口的强引用，窗口关闭后的清理路径更完整\n• 启动台搜索与分组、玻璃 Dock、主题、窗口位置与大小记忆、自动更新保持不变",
+  "version": "2.1.0",
+  "downloadUrl": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.1.0-x64.exe",
+  "sha256": "5C6F84B0D964CE8AFE34D21DBFB71B1A3A7BE0ACF1D83DE4A15AA6FE4066E1FD",
+  "notes": "版本 2.1.0\n• 重做设置界面：设置直接内嵌在启动台窗口右侧，首页改为 Windows 设置风格分组条目，并支持“查找设置”\n• 启动台侧边栏的缩起/展开状态会被记住，重启后保持\n• 修复系统托盘右键菜单点击无响应\n• 修复设置、记事本、计算器等商店/系统应用没有图标的问题，加载完成的图标会立即刷新\n• 图标缓存提升到 128px，Dock 与关于页的 Mountain 图标更清晰\n• Dock 背景支持纯透明/通透玻璃/纯色，改为直角、更亮的底部边框和更紧凑的上下留白\n• Dock hover 改为在应用下方滑动的小横线动画，不再缩放图标或显示磁贴\n• 启动应用时新增“正在启动 → 已启动/启动失败”提示",
   "publishedAt": "2026-12-19"
 }

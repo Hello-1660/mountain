@@ -8,7 +8,27 @@ namespace Mountain;
 /// <summary>版本更新弹窗：立即更新 / 稍后 + “不再接收此版本更新”复选框。</summary>
 internal static class UpdateDialog
 {
+    private static int _isShowing;
+
     public static async Task ShowAsync(XamlRoot xamlRoot, UpdateInfo info, UpdateService updates)
+    {
+        // 同一时刻只允许一个更新提示（启动时的自动检查与设置页的“检查更新”可能撞在一起）。
+        if (Interlocked.Exchange(ref _isShowing, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await ShowCoreAsync(xamlRoot, info, updates);
+        }
+        finally
+        {
+            Volatile.Write(ref _isShowing, 0);
+        }
+    }
+
+    private static async Task ShowCoreAsync(XamlRoot xamlRoot, UpdateInfo info, UpdateService updates)
     {
         var notes = string.IsNullOrWhiteSpace(info.Notes) ? "暂无更新说明。" : info.Notes.Trim();
 
