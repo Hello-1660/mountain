@@ -713,7 +713,7 @@ public sealed partial class DockWindow : Window
         return item;
     }
 
-    private void ShowTrayMenu()
+    private async void ShowTrayMenu()
     {
         if (_trayMenuOpen)
         {
@@ -723,6 +723,8 @@ public sealed partial class DockWindow : Window
         _trayMenuOpen = true;
         try
         {
+            // 设置页可能在独立启动台进程中改了开机自启，打开托盘前直接读最新状态。
+            await RefreshTrayStartupStateAsync();
             NativeMethods.GetCursorPos(out var cursor);
 
             var menu = new PopupMenu();

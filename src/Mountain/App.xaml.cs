@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -8,14 +9,14 @@ using Windows.Graphics;
 namespace Mountain;
 
 /// <summary>
-/// 应用入口：常驻 Dock + 按需创建的启动台 + 托盘 + 全局热键。
-/// 启动台关闭即销毁，下次打开时重建并只恢复窗口大小/位置；登录自启时只显示 Dock。
+/// 应用入口：常驻 Dock 进程 + 按需启动的独立启动台子进程 + 托盘 + 全局热键。
+/// 启动台关闭时整个子进程退出，下次打开由新进程重建；登录自启时只显示 Dock。
 /// </summary>
 public partial class App : Application
 {
     private static App? _instance;
 
-    /// <summary>启动台窗口（按需创建；关闭即销毁，未打开时为 null）。</summary>
+    /// <summary>启动台子进程内的窗口；常驻 Dock 进程里始终为 null。</summary>
     public static Window? Window { get; private set; }
 
     /// <summary>Dock 窗口（常驻）。</summary>
@@ -50,6 +51,11 @@ public partial class App : Application
     private static int _watchdogBusy;
     private static int _catalogNotifyQueued;
     private static int _updateCheckRunning;
+    private static bool _isLauncherProcess;
+    private static int _ownerPid;
+    private static int _requestedExitCode;
+    private static LauncherBridge? _launcherBridge;
+    private static DataChangeWatcher? _dataWatcher;
 
     // 启动台窗口几何（大小 + 位置）持久化；搜索词/分组等数据状态不保存。
     private static DispatcherQueueTimer? _launcherSaveTimer;
@@ -58,6 +64,9 @@ public partial class App : Application
     // 恢复保存的窗口大小时的下限（物理像素），避免异常值把窗口压成不可用大小。
     private const int MinLauncherWidth = 640;
     private const int MinLauncherHeight = 480;
+
+    /// <summary>启动台子进程对应的常驻 Dock 进程 PID；常驻进程内为 null。</summary>
+    public static int? OwnerProcessId => _ownerPid > 0 ? _ownerPid : null;
 
     public App()
     {
@@ -84,17 +93,45 @@ public partial class App : Application
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        var startup = LauncherBridge.ParseStartupOptions(Environment.GetCommandLineArgs());
+        _isLauncherProcess = startup.IsLauncherProcess;
+        _ownerPid = startup.OwnerPid ?? 0;
 
         // 初始化后端服务（含旧数据迁移）
         Services = new AppServices();
-        Services.Store.Changed += () =>
-            DispatcherQueue?.TryEnqueue(() => StoreChanged?.Invoke());
+        Services.Store.Changed += OnLocalStoreChanged;
         // 主题切换：给各窗口根元素设 ElementTheme（运行期改 Application.RequestedTheme 会挂起）。
         // 先订阅再建窗，启动末尾再套用持久化主题，保证 Main/Dock 都拿到正确主题。
         Services.Theme.ThemeApplied += ApplyThemeToWindows;
 
-        // 启动时只显示 Dock；启动台不预创建，首次唤起时按需 new MainWindow（关闭即销毁，下次重建）。
-        // Dock 常驻
+        if (_isLauncherProcess)
+        {
+            StartLauncherProcess(startup);
+            return;
+        }
+
+        StartDockProcess();
+    }
+
+    private static void OnLocalStoreChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() => StoreChanged?.Invoke());
+    }
+
+    /// <summary>
+    /// 常驻进程：只创建 Dock、托盘、全局热键、目录监听和后台扫描，不创建启动台窗口。
+    /// 启动台窗口在独立的短命子进程中创建，关闭后整个子进程退出，原生内存全部交还系统。
+    /// </summary>
+    private static void StartDockProcess()
+    {
+        _launcherBridge = new LauncherBridge();
+        _launcherBridge.ProcessExited += OnLauncherProcessExited;
+        _dataWatcher = new DataChangeWatcher(
+            Services.Store.StorePath, Services.Store.CatalogPath,
+            OnExternalStoreFileChanged, OnExternalCatalogFileChanged);
+        _dataWatcher.Start();
+
+        // 常驻进程只显示 Dock，从不创建 MainWindow；启动台由短命子进程承载。
         Dock = new DockWindow();
         Dock.OpenLibraryRequested += ShowLibrary;
         Dock.ShowDock();
@@ -103,11 +140,11 @@ public partial class App : Application
         Services.Theme.Apply(ParseStoredTheme(Services.Store.LoadStore().Ui.Theme));
 
         // 全局热键 Alt+Shift+M
-        _hotkeyService = new HotkeyService();
-        _hotkeyService.HotkeyPressed += ToggleLibrary;
-        _hotkeyService.RegistrationFailed += msg =>
+        _instance!._hotkeyService = new HotkeyService();
+        _instance._hotkeyService.HotkeyPressed += ToggleLibrary;
+        _instance._hotkeyService.RegistrationFailed += msg =>
             System.Diagnostics.Debug.WriteLine($"[Hotkey] {msg}");
-        _hotkeyService.Start();
+        _instance._hotkeyService.Start();
 
         // 首次异步扫描应用目录（缓存为空时）；并监听开始菜单变化
         _ = ScanAndNotifyAsync();
@@ -128,6 +165,178 @@ public partial class App : Application
         ScheduleStartupUpdateCheck();
     }
 
+    /// <summary>
+    /// 启动台子进程：没有 Dock/托盘/热键/后台扫描，只创建启动台窗口并等待常驻进程的短命令。
+    /// 窗口关闭即退出整个进程，这是 WinUI 原生资源真正归还系统的边界。
+    /// </summary>
+    private static void StartLauncherProcess(LauncherStartupOptions startup)
+    {
+        _launcherBridge = new LauncherBridge();
+        _dataWatcher = new DataChangeWatcher(
+            Services.Store.StorePath, Services.Store.CatalogPath,
+            OnExternalStoreFileChanged, OnExternalCatalogFileChanged);
+
+        // 新建窗口不会收到之前的 ThemeApplied 广播，先补上当前持久化主题。
+        Services.Theme.Apply(ParseStoredTheme(Services.Store.LoadStore().Ui.Theme));
+
+        ShowLibraryLocal();
+        _dataWatcher.Start();
+        _launcherBridge.StartServer(command =>
+            DispatcherQueue?.TryEnqueue(() => HandleLauncherCommand(command)));
+
+        if (startup.InitialCommand != "show")
+        {
+            HandleLauncherCommand(startup.InitialCommand);
+        }
+
+        if (startup.OwnerPid is > 0)
+        {
+            WatchOwnerProcess(startup.OwnerPid.Value);
+        }
+    }
+
+    private static void WatchOwnerProcess(int pid)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var owner = Process.GetProcessById(pid);
+                await owner.WaitForExitAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // 常驻进程已退出或无法打开：下面关闭启动台
+            }
+
+            if (_exiting)
+            {
+                return;
+            }
+
+            DispatcherQueue?.TryEnqueue(() =>
+            {
+                if (!_exiting)
+                {
+                    ExitApp();
+                }
+            });
+        });
+    }
+
+    private static void OnExternalStoreFileChanged()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_exiting)
+            {
+                return;
+            }
+
+            try
+            {
+                var theme = ParseStoredTheme(Services.Store.LoadStore().Ui.Theme);
+                if (Services.Theme.Current != theme)
+                {
+                    Services.Theme.Apply(theme);
+                }
+            }
+            catch
+            {
+                // 极端情况下文件正在替换，忽略；下一次修改/启动会重读
+            }
+
+            try { StoreChanged?.Invoke(); } catch { /* 单个订阅方异常不影响其它 */ }
+        });
+    }
+
+    private static void OnExternalCatalogFileChanged()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_exiting)
+            {
+                return;
+            }
+
+            try { CatalogChanged?.Invoke(); } catch { /* 单个订阅方异常不影响其它 */ }
+        });
+    }
+
+    private static void OnLauncherProcessExited(int exitCode)
+    {
+        if (_isLauncherProcess || _exiting)
+        {
+            return;
+        }
+
+        if (exitCode == LauncherBridge.UpdateExitCode)
+        {
+            // 用户确认更新：启动台子进程退出后，常驻 Dock 也必须退出，安装程序才能替换全部文件。
+            DispatcherQueue?.TryEnqueue(ExitApp);
+        }
+    }
+
+    private static void HandleLauncherCommand(string command)
+    {
+        if (!_isLauncherProcess || _exiting)
+        {
+            return;
+        }
+
+        if (string.Equals(command, "show", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowLibraryLocal();
+        }
+        else if (string.Equals(command, "toggle", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_ownerPid > 0 && Window is not null && GetAppWindow(Window)?.IsVisible == true)
+            {
+                Window.Close();
+            }
+            else
+            {
+                ShowLibraryLocal();
+            }
+        }
+        else if (string.Equals(command, "close", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Window is not null)
+            {
+                Window.Close();
+            }
+            else
+            {
+                ExitApp();
+            }
+        }
+        else if (string.Equals(command, "update", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowLibraryLocal();
+            _ = CheckForUpdatesAsync(manual: true);
+        }
+        else if (command.StartsWith("settings", StringComparison.OrdinalIgnoreCase))
+        {
+            string? category = null;
+            var colon = command.IndexOf(':');
+            if (colon >= 0 && colon + 1 < command.Length)
+            {
+                category = command[(colon + 1)..];
+            }
+            ShowSettingsLocal(category);
+        }
+    }
+
     /// <summary>启动后的延迟版本检查（不阻塞 UI；失败/无网络静默忽略）。</summary>
     private static void ScheduleStartupUpdateCheck()
     {
@@ -142,7 +351,7 @@ public partial class App : Application
         timer.Start();
     }
 
-    private static async Task CheckForUpdatesAsync()
+    private static async Task CheckForUpdatesAsync(bool manual = false)
     {
         if (_exiting || Services is null)
         {
@@ -156,9 +365,16 @@ public partial class App : Application
 
         try
         {
-            var result = await Services.Updates.CheckAsync(manual: false);
+            var result = await Services.Updates.CheckAsync(manual);
             if (_exiting || result.Status != UpdateCheckStatus.UpdateAvailable || result.Info is not { } info)
             {
+                return;
+            }
+
+            if (!_isLauncherProcess)
+            {
+                // 更新提示必须显示在启动台自己的 XamlRoot 上：让短命启动台进程以 update 命令启动并弹窗。
+                _launcherBridge?.StartOrSend("update");
                 return;
             }
 
@@ -187,7 +403,7 @@ public partial class App : Application
         var openedLauncher = Window is null || GetAppWindow(Window)?.IsVisible != true;
         if (openedLauncher)
         {
-            ShowLibrary();
+            ShowLibraryLocal();
         }
 
         XamlRoot? root = null;
@@ -218,7 +434,7 @@ public partial class App : Application
         {
             if (openedLauncher && !_exiting && Window is not null)
             {
-                CloseLibrary();
+                Window.Close();
             }
         }
     }
@@ -362,28 +578,25 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 关闭启动台时保存窗口大小与位置，然后隐藏并复用同一个窗口。
-    ///
-    /// 不能在这里真销毁窗口再重建：Windows App SDK 2.7.2 的 WinUI 3 在关闭包含 Page /
-    /// 列表模板内容的窗口时，会把 XamlRoot、岛和整棵视觉树留在进程里（microsoft-ui-xaml#12833，
-    /// 另有标题栏资源 microsoft/WindowsAppSDK#7001），每次重建约多占 15–20 MB 且不回收。
-    /// 复用窗口可避开这个框架缺陷；窗口只在 App 退出时（_exiting）真正关闭。
+    /// 关闭启动台时保存窗口几何与待落盘设置。独立启动台进程允许窗口真正关闭并随即退出整个进程；
+    /// WinUI 3 在进程内销毁含 Page/模板的窗口会残留原生视觉树（microsoft-ui-xaml#12833），
+    /// 隐藏复用也会把整棵视觉树留在常驻进程里。退出短命进程由系统统一回收这些原生资源。
     /// </summary>
     private static void OnLauncherWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         _launcherSaveTimer?.Stop();
         SaveLauncherGeometry(sender);
-        // 隐藏复用窗口前，把设置页里尚未落盘的滑杆/Dock 预览等编辑写入 store（原 ContentDialog 的 finally 语义）。
+        // 关闭前把设置页里尚未落盘的滑杆/Dock 预览等编辑写入 store。
         (Window as MainWindow)?.NotifyHidden();
 
-        if (!_exiting)
+        if (!_exiting && !_isLauncherProcess)
         {
             args.Cancel = true;
             sender.Hide();
         }
     }
 
-    /// <summary>窗口销毁后清掉引用（仅 App 退出时走到这里）。</summary>
+    /// <summary>窗口销毁后清掉引用；启动台子进程随即退出，让系统收回全部原生内存。</summary>
     private static void OnLauncherWindowClosed(object sender, WindowEventArgs args)
     {
         _launcherSaveTimer?.Stop();
@@ -392,6 +605,14 @@ public partial class App : Application
             window.DetachFromAppEvents();
         }
         Window = null;
+
+        if (_isLauncherProcess)
+        {
+            _exiting = true;
+            _dataWatcher?.Dispose();
+            _launcherBridge?.Dispose();
+            Application.Current.Exit();
+        }
     }
 
     private static void ApplyThemeToWindows(ElementTheme theme)
@@ -427,10 +648,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>
-    /// 显示启动台。未打开（从未创建或已真关闭）时新建 MainWindow，并恢复上次保存的大小与位置。
-    /// 搜索词、选中分组、滚动位置等数据状态不保存、不恢复。
-    /// </summary>
+    /// <summary>显示启动台：常驻进程唤起短命启动台子进程（或给已运行的子进程发 show）。</summary>
     public static void ShowLibrary()
     {
         if (_exiting)
@@ -438,6 +656,17 @@ public partial class App : Application
             return;
         }
 
+        if (!_isLauncherProcess)
+        {
+            _launcherBridge?.StartOrSend("show");
+            return;
+        }
+
+        ShowLibraryLocal();
+    }
+
+    private static void ShowLibraryLocal()
+    {
         if (Window is null)
         {
             CreateLauncherWindow();
@@ -617,12 +846,32 @@ public partial class App : Application
 
     #endregion
 
-    /// <summary>关闭启动台（真关闭窗口；下次 ShowLibrary 重新创建）。</summary>
-    public static void CloseLibrary() => Window?.Close();
+    /// <summary>关闭启动台：常驻进程通知子进程退出；子进程内直接关闭窗口。</summary>
+    public static void CloseLibrary()
+    {
+        if (_isLauncherProcess)
+        {
+            Window?.Close();
+        }
+        else
+        {
+            _launcherBridge?.StartOrSend("close");
+        }
+    }
 
-    /// <summary>启动台窗口当前是否可见。</summary>
-    public static bool IsLibraryVisible =>
-        Window is not null && GetAppWindow(Window)?.IsVisible == true;
+    /// <summary>启动台当前是否在运行（常驻进程中以短命子进程是否存在为准）。</summary>
+    public static bool IsLibraryVisible
+    {
+        get
+        {
+            if (_isLauncherProcess)
+            {
+                return Window is not null && GetAppWindow(Window)?.IsVisible == true;
+            }
+
+            return _launcherBridge?.IsRunning == true;
+        }
+    }
 
     /// <summary>
     /// 启动一个应用（所有入口共用：启动台单击/双击/右键、Dock 磁贴）。
@@ -694,7 +943,21 @@ public partial class App : Application
             return;
         }
 
-        ShowLibrary();
+        if (!_isLauncherProcess)
+        {
+            var command = string.IsNullOrWhiteSpace(category)
+                ? "settings"
+                : "settings:" + category.Trim();
+            _launcherBridge?.StartOrSend(command);
+            return;
+        }
+
+        ShowSettingsLocal(category);
+    }
+
+    private static void ShowSettingsLocal(string? category)
+    {
+        ShowLibraryLocal();
         (Window as MainWindow)?.ShowSettings(category);
     }
 
@@ -703,13 +966,26 @@ public partial class App : Application
     {
         DispatcherQueue?.TryEnqueue(() =>
         {
+            if (!_isLauncherProcess)
+            {
+                if (_launcherBridge?.IsRunning == true)
+                {
+                    _launcherBridge.StartOrSend("toggle");
+                }
+                else
+                {
+                    _launcherBridge?.StartOrSend("show");
+                }
+                return;
+            }
+
             if (Window is not null && GetAppWindow(Window) is { IsVisible: true })
             {
-                CloseLibrary();
+                Window.Close();
             }
             else
             {
-                ShowLibrary();
+                ShowLibraryLocal();
             }
         });
     }
@@ -726,6 +1002,18 @@ public partial class App : Application
     {
         _exiting = true;
         SaveLauncherGeometryNow();
+        _dataWatcher?.Dispose();
+        _dataWatcher = null;
+
+        if (_isLauncherProcess)
+        {
+            _launcherBridge?.Dispose();
+        }
+        else
+        {
+            // 连同启动台子进程一起收掉，避免安装/退出后留下孤儿窗口进程。
+            _launcherBridge?.SendOrClose();
+        }
 
         // 停止看门狗与 watcher，退出过程中不再触发扫描/刷新。
         try
@@ -747,6 +1035,23 @@ public partial class App : Application
         }
 
         _instance?._hotkeyService?.Dispose();
-        Application.Current.Exit();
+        if (_requestedExitCode != 0)
+        {
+            Environment.Exit(_requestedExitCode);
+        }
+        else
+        {
+            Application.Current.Exit();
+        }
+    }
+
+    /// <summary>
+    /// 用户确认更新后退出：启动台子进程用特殊退出码通知常驻 Dock 一起退出，
+    /// 安装脚本同时等待两个 PID，避免仍被占用的文件导致静默安装失败。
+    /// </summary>
+    public static void ExitForUpdate()
+    {
+        _requestedExitCode = LauncherBridge.UpdateExitCode;
+        ExitApp();
     }
 }

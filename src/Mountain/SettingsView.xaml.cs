@@ -320,13 +320,20 @@ public sealed partial class SettingsView : UserControl
             ? "双击启动应用 · 单击只选中"
             : "单击启动应用";
 
-        var dockVm = App.Dock?.ViewModel;
-        if (dockVm is not null)
-        {
-            var backdropLabel = dockVm.IsTransparent ? "纯透明" : dockVm.IsSolid ? "纯色" : "通透玻璃";
-            DockSummaryText.Text =
-                $"{dockVm.IconSize} px 图标 · {dockVm.ItemSpacing} px 间距 · {backdropLabel}";
-        }
+        // 设置页在独立启动台进程里运行，此时没有本地 DockViewModel；按同一份 store 计算摘要，
+        // 真正的 Dock 由常驻进程监听 store.json 变化后刷新。
+        var iconSize = App.Dock?.ViewModel?.IconSize
+                       ?? (ui is not null && ui.DockIconSize > 0 ? ui.DockIconSize : 44);
+        var spacing = App.Dock?.ViewModel?.ItemSpacing
+                      ?? (ui is not null && ui.DockSpacing >= 0 ? ui.DockSpacing : 10);
+        var backdrop = (App.Dock?.ViewModel?.DockBackdropMode ?? ui?.DockBackdrop ?? DockViewModel.BackdropAcrylic)
+            .Trim().ToLowerInvariant();
+        var backdropLabel = backdrop == DockViewModel.BackdropTransparent.ToLowerInvariant()
+            ? "纯透明"
+            : backdrop == DockViewModel.BackdropSolid.ToLowerInvariant()
+                ? "纯色"
+                : "通透玻璃";
+        DockSummaryText.Text = $"{iconSize} px 图标 · {spacing} px 间距 · {backdropLabel}";
 
         ManageSummaryText.Text = _removedCount > 0
             ? $"共 {_appCount} 个应用 · 已移除 {_removedCount} 个"
@@ -604,9 +611,8 @@ public sealed partial class SettingsView : UserControl
             IconSizeValueText.Text = $"{value} px";
         }
 
-        if (!_initializingSliders && App.Dock?.ViewModel is { } dockVm && dockVm.IconSize != value)
+        if (!_initializingSliders)
         {
-            dockVm.IconSize = value;
             SchedulePendingEditSave();
         }
     }
@@ -619,9 +625,8 @@ public sealed partial class SettingsView : UserControl
             SpacingValueText.Text = $"{value} px";
         }
 
-        if (!_initializingSliders && App.Dock?.ViewModel is { } dockVm && dockVm.ItemSpacing != value)
+        if (!_initializingSliders)
         {
-            dockVm.ItemSpacing = value;
             SchedulePendingEditSave();
         }
     }
@@ -633,13 +638,7 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // 先实时切换 Dock 预览；具体落盘由 PersistPendingEdits 统一完成。
-        if (App.Dock?.ViewModel is { } dockVm)
-        {
-            dockVm.DockBackdropMode = GetSelectedBackdropMode();
-        }
-
-        // 立即持久化，避免后台目录刷新触发 StoreChanged 时把尚未保存的预览退回旧值。
+        // 立即落盘；常驻 Dock 进程监听 store.json 后切换背景预览。
         PersistPendingEdits();
     }
 
@@ -663,11 +662,6 @@ public sealed partial class SettingsView : UserControl
         if (_initializingDockOptions || DockClockToggle is null)
         {
             return;
-        }
-
-        if (App.Dock?.ViewModel is { } dockVm)
-        {
-            dockVm.DockShowClock = DockClockToggle.IsOn;
         }
 
         PersistPendingEdits();

@@ -18,14 +18,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>分组定义。</summary>
     public ObservableCollection<AppGroup> Groups { get; } = new();
 
-    /// <summary>当前分组显示的应用（搜索/分组过滤后的结果）。整体替换，避免逐条 Add 触发 N 次 UI 刷新。</summary>
-    private ObservableCollection<AppEntry> _visibleEntries = new();
-
-    public ObservableCollection<AppEntry> VisibleEntries
-    {
-        get => _visibleEntries;
-        private set => SetProperty(ref _visibleEntries, value);
-    }
+    /// <summary>当前分组显示的应用（搜索/分组过滤后的结果）。保持同一集合实例并原地增删。</summary>
+    public ObservableCollection<AppEntry> VisibleEntries { get; } = new();
 
     /// <summary>顶部标题：当前分组名；搜索时显示“xx 的搜索结果”。</summary>
     [ObservableProperty]
@@ -373,21 +367,58 @@ public partial class MainViewModel : ObservableObject
                 (e.Path?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        // 整体替换集合：一次性通知 UI，避免 Clear + 逐条 Add 造成多次布局重排/卡顿
-        var visible = new ObservableCollection<AppEntry>(source);
-        VisibleEntries = visible;
+        // 原地同步集合：整体替换集合实例会让 GridView 丢弃整批已实现的项容器并触发全量重建；
+        // 搜索时逐字重建既拖慢输入，也会放大 WinUI 原生资源的滞留。
+        var target = source.ToList();
+        SyncVisibleEntries(target);
+        var visibleCount = target.Count;
 
         // 顶部标题区：标题跟随分组/搜索词，副标题显示当前数量
         var groupLabel = NavItems.FirstOrDefault(n => n.Id == SelectedNavId)?.Label ?? "全部应用";
         if (query.Length > 0)
         {
             HeaderTitle = $"“{query}”的搜索结果";
-            HeaderSubtitle = $"找到 {visible.Count} 个应用";
+            HeaderSubtitle = $"找到 {visibleCount} 个应用";
         }
         else
         {
             HeaderTitle = groupLabel;
-            HeaderSubtitle = $"共 {visible.Count} 个应用";
+            HeaderSubtitle = $"共 {visibleCount} 个应用";
+        }
+    }
+
+    private void SyncVisibleEntries(List<AppEntry> target)
+    {
+        var desired = new HashSet<AppEntry>(target);
+        for (var i = VisibleEntries.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(VisibleEntries[i]))
+            {
+                VisibleEntries.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < target.Count; i++)
+        {
+            if (i < VisibleEntries.Count && ReferenceEquals(VisibleEntries[i], target[i]))
+            {
+                continue;
+            }
+
+            var existing = VisibleEntries.IndexOf(target[i]);
+            if (existing >= 0)
+            {
+                VisibleEntries.Move(existing, i);
+            }
+            else
+            {
+                VisibleEntries.Insert(i, target[i]);
+            }
+        }
+
+        while (VisibleEntries.Count > target.Count)
+        {
+            VisibleEntries.RemoveAt(VisibleEntries.Count - 1);
         }
     }
 

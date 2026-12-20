@@ -154,7 +154,7 @@ internal static class UpdateDialog
 
         try
         {
-            UpdateService.LaunchInstallerAfterExit(installerPath, Environment.ProcessId);
+            UpdateService.LaunchInstallerAfterExit(installerPath, Environment.ProcessId, App.OwnerProcessId);
         }
         catch (Exception ex)
         {
@@ -164,7 +164,7 @@ internal static class UpdateDialog
 
         // 退出当前进程（排到当前调用栈返回之后，避免在弹窗异步回调里直接 Application.Exit 的竞态）。
         // 助手进程会等本进程完全退出后再静默覆盖安装，并由 /RELAUNCH=1 自动启动新版本。
-        Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.TryEnqueue(() => App.ExitApp());
+        Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.TryEnqueue(App.ExitForUpdate);
     }
 
     private static async Task ShowErrorAsync(XamlRoot xamlRoot, string message)

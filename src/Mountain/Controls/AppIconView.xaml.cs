@@ -45,9 +45,50 @@ public sealed partial class AppIconView : UserControl
     {
         InitializeComponent();
         ApplyDockStyle();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     private AppEntry? _subscribedEntry;
+    private string? _renderedIconPath;
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Resubscribe();
+        // 卸载期间条目属性可能已异步更新（例如图标刚提取完成），重新进入界面时刷新一次。
+        Update();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => Unsubscribe();
+
+    /// <summary>
+    /// 条目是长期存活的数据对象，控件只是列表里可被回收的视图。
+    /// 只在控件位于活动视觉树时订阅，卸载即退订，避免条目通过事件把旧控件留在内存里。
+    /// </summary>
+    private void Resubscribe()
+    {
+        var entry = Entry;
+        if (ReferenceEquals(_subscribedEntry, entry))
+        {
+            return;
+        }
+
+        Unsubscribe();
+        _subscribedEntry = entry;
+        if (entry is not null)
+        {
+            entry.PropertyChanged += OnEntryPropertyChanged;
+        }
+    }
+
+    private void Unsubscribe()
+    {
+        if (_subscribedEntry is not null)
+        {
+            _subscribedEntry.PropertyChanged -= OnEntryPropertyChanged;
+            _subscribedEntry = null;
+        }
+    }
 
     private void ApplyDockStyle()
     {
@@ -77,15 +118,13 @@ public sealed partial class AppIconView : UserControl
 
         // 图标是异步生成后回填到 Entry.IconPath 的；只读一次会让先显示的字形回退永远不换成真图标。
         // 订阅条目属性变化，IconPath / 有效性回填后立即刷新显示。
-        if (view._subscribedEntry is not null)
+        if (view.IsLoaded)
         {
-            view._subscribedEntry.PropertyChanged -= view.OnEntryPropertyChanged;
+            view.Resubscribe();
         }
-
-        view._subscribedEntry = view.Entry;
-        if (view._subscribedEntry is not null)
+        else
         {
-            view._subscribedEntry.PropertyChanged += view.OnEntryPropertyChanged;
+            view.Unsubscribe();
         }
 
         view.Update();
@@ -109,15 +148,29 @@ public sealed partial class AppIconView : UserControl
             return;
         }
 
-        // 真实图标
-        if (!string.IsNullOrEmpty(entry.IconPath) && File.Exists(entry.IconPath))
+        // 真实图标：同一个控件会因列表回收/重新进入界面而多次 Update，
+        // 路径未变时复用已有 BitmapImage，避免重复解码并累积原生位图资源。
+        var iconPath = !string.IsNullOrEmpty(entry.IconPath) && File.Exists(entry.IconPath)
+            ? entry.IconPath
+            : null;
+        if (iconPath is not null)
         {
-            RealIcon.Source = new BitmapImage(new Uri(entry.IconPath));
+            if (!string.Equals(_renderedIconPath, iconPath, StringComparison.OrdinalIgnoreCase) ||
+                RealIcon.Source is null)
+            {
+                RealIcon.Source = new BitmapImage(new Uri(iconPath));
+                _renderedIconPath = iconPath;
+            }
             RealIcon.Visibility = Visibility.Visible;
             Fallback.Visibility = Visibility.Collapsed;
         }
         else
         {
+            if (_renderedIconPath is not null || RealIcon.Source is not null)
+            {
+                RealIcon.Source = null;
+                _renderedIconPath = null;
+            }
             RealIcon.Visibility = Visibility.Collapsed;
             Fallback.Visibility = Visibility.Visible;
             GlyphIcon.Glyph = string.IsNullOrEmpty(entry.IconGlyph) ? "\uE7F0" : entry.IconGlyph;

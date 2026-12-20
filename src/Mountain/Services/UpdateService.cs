@@ -72,12 +72,12 @@ public sealed class UpdateService
     public string CurrentVersion =>
         FormatDisplayVersion(typeof(UpdateService).Assembly.GetName().Version);
 
-    /// <summary>向用户显示时省略无意义的末尾 .0；例如 2.1.0.0 显示为 2.1.0。</summary>
+    /// <summary>向用户显示时省略无意义的末尾 .0；例如 2.1.1.0 显示为 2.1.1。</summary>
     private static string FormatDisplayVersion(Version? version)
     {
         if (version is null)
         {
-            return "2.1.0";
+            return "2.1.1";
         }
 
         if (version.Revision > 0)
@@ -311,15 +311,19 @@ public sealed class UpdateService
         new(version.Trim().Where(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_').ToArray());
 
     /// <summary>
-    /// 启动一个隐藏的 PowerShell 助手：等当前 Mountain 进程完全退出后，再静默运行 Inno Setup 安装器
-    /// （/RELAUNCH=1 让安装器装完后重新启动新版本）。
+    /// 启动一个隐藏的 PowerShell 助手：等启动台子进程与常驻 Dock 进程都完全退出后，
+    /// 再静默运行 Inno Setup 安装器（/RELAUNCH=1 让安装器装完后重新启动新版本）。
     /// 不直接在进程内启动安装器，避免 Inno 的 Restart Manager 与自身 Exit 同时关闭窗口造成 XAML 竞态崩溃。
     /// </summary>
-    public static void LaunchInstallerAfterExit(string installerPath, int currentProcessId)
+    public static void LaunchInstallerAfterExit(
+        string installerPath, int currentProcessId, int? ownerProcessId = null)
     {
         var escapedPath = installerPath.Replace("'", "''");
+        var waitIds = ownerProcessId is > 0 && ownerProcessId.Value != currentProcessId
+            ? $"{currentProcessId},{ownerProcessId.Value}"
+            : currentProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var script =
-            $"Wait-Process -Id {currentProcessId} -Timeout 90 -ErrorAction SilentlyContinue; " +
+            $"Wait-Process -Id {waitIds} -Timeout 90 -ErrorAction SilentlyContinue; " +
             $"Start-Process -FilePath '{escapedPath}' " +
             "-ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RELAUNCH=1' -Wait";
         var psi = new ProcessStartInfo("powershell.exe")
