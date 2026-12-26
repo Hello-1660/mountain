@@ -595,6 +595,34 @@
                         </Border>
 
                         <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="36" Height="36" CornerRadius="9"
+                                        Background="{ThemeResource ControlFillColorDefaultBrush}">
+                                    <FontIcon Glyph="&#xE8BB;" FontSize="16" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="启动应用后关闭启动台" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="从启动台成功启动应用后自动关闭启动台窗口；从 Dock 启动应用不受影响。"
+                                               FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="2"
+                                              x:Name="CloseLauncherAfterLaunchToggle"
+                                              OnContent="开"
+                                              OffContent="关"
+                                              Toggled="CloseLauncherAfterLaunchToggle_Toggled"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="启动应用后关闭启动台" />
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel Spacing="8">
                                 <Grid ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -892,12 +920,15 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <!-- 用 512px 的 PNG 而不是 ICO：ICO 在多帧解码时容易被取到小尺寸帧而发糊。 -->
-                                <Image Width="52" Height="52" VerticalAlignment="Center"
-                                       Source="Assets/MountainLogo.png"
-                                       Stretch="Uniform" />
+                                <!-- 图标裁成圆角矩形（Windows 11 应用图标观感），避免生硬的白色方块直角。 -->
+                                <Border Width="52" Height="52" VerticalAlignment="Center"
+                                        CornerRadius="10" Background="White">
+                                    <Image Source="Assets/MountainLogo.png"
+                                           Stretch="Uniform" />
+                                </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="Mountain" FontSize="18" FontWeight="SemiBold" />
-                                    <TextBlock x:Name="AppVersionText" Text="版本 2.1.1"
+                                    <TextBlock x:Name="AppVersionText" Text="版本 2.2.0"
                                                FontSize="12"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <TextBlock Text="作者 River Side"
@@ -945,7 +976,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="UpdateCheckStatusText"
                                                Grid.Column="0"
-                                                Text="当前版本 v2.1.1"
+                                                Text="当前版本 v2.2.0"
                                                FontSize="12"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                VerticalAlignment="Center"

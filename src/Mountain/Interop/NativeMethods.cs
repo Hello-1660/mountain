@@ -299,6 +299,27 @@ internal static class NativeMethods
 
     #endregion
 
+    #region 文件资源管理器定位
+
+    /// <summary>把 shell 名称（文件路径、shell:AppsFolder\AUMID 等）解析为绝对 PIDL。成功返回 S_OK(0)。</summary>
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHParseDisplayName(
+        string pszName, nint pbc, out nint ppidl, uint sfgaoIn, out uint psfgaoOut);
+
+    /// <summary>释放 PIDL（ILFree）。</summary>
+    [DllImport("shell32.dll")]
+    public static extern void ILFree(nint pidl);
+
+    /// <summary>
+    /// 打开资源管理器并选中指定项：cidl=0 时 pidlFolder 即要选中的项，资源管理器会打开其父文件夹并选中它。
+    /// 成功返回 S_OK(0)。
+    /// </summary>
+    [DllImport("shell32.dll")]
+    public static extern int SHOpenFolderAndSelectItems(
+        nint pidlFolder, uint cidl, nint apidl, uint dwFlags);
+
+    #endregion
+
     #region 图标提取
 
     public const uint SHGFI_ICON = 0x000000100;

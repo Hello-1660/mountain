@@ -5,22 +5,22 @@
     "icp": "赣ICP备2025072789号-3"
   },
   "current": {
-    "version": "2.1.1",
-    "displayVersion": "v2.1.1",
+    "version": "2.2.0",
+    "displayVersion": "v2.2.0",
     "series": "WinUI 3",
     "channel": "winui",
     "prerelease": false,
-    "date": "2026-12-20",
-    "size": 67268172,
+    "date": "2026-12-26",
+    "size": 67272690,
     "sizeText": "64.2 MB",
-    "fileName": "Mountain-Setup-2.1.1-x64.exe",
-    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.1.1-x64.exe",
-    "sha256": "8F1FBEDB83C332C0EBC8C7AA322B1F601036033F00BD3260FC9D1DD9AE1D7116",
-    "summary": "版本 2.1.1：修复启动台搜索时内存持续增长，启动台改为独立进程并在关闭后完整回收内存。",
+    "fileName": "Mountain-Setup-2.2.0-x64.exe",
+    "url": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.2.0-x64.exe",
+    "sha256": "6E92E270EEE560F201C920C990C714EFD910D3BD72B12A7D4EA03C7F80C134E6",
+    "summary": "版本 2.2.0：应用右键菜单新增「从文件夹中打开」，可设置启动应用后关闭启动台，关于页的 Mountain 图标改为圆角矩形。",
     "notes": [
-      "修复启动台搜索时内存持续增长的问题",
-      "启动台改为独立进程，关闭后完整回收内存，不再占用常驻 Dock 内存",
-      "保持设置、主题与 Dock 外观实时联动，并兼容自动更新流程"
+      "启动台应用右键菜单新增「从文件夹中打开」，可在资源管理器中快速定位应用",
+      "设置 → 启动方式新增「启动应用后关闭启动台」，启动成功后可按需自动关闭启动台",
+      "「关于与更新」页的 Mountain 图标改为圆角矩形，视觉更统一"
     ]
   },
   "archive": [

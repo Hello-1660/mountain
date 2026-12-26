@@ -72,12 +72,12 @@ public sealed class UpdateService
     public string CurrentVersion =>
         FormatDisplayVersion(typeof(UpdateService).Assembly.GetName().Version);
 
-    /// <summary>向用户显示时省略无意义的末尾 .0；例如 2.1.1.0 显示为 2.1.1。</summary>
+    /// <summary>向用户显示时省略无意义的末尾 .0；例如 2.2.0.0 显示为 2.2.0。</summary>
     private static string FormatDisplayVersion(Version? version)
     {
         if (version is null)
         {
-            return "2.1.1";
+            return "2.2.0";
         }
 
         if (version.Revision > 0)

@@ -47,6 +47,7 @@ public sealed partial class SettingsView : UserControl
     private string? _restoringId;
     private bool _initializingSliders = true;
     private bool _initializingDockOptions = true;
+    private bool _initializingLaunchOptions = true;
     private bool _initializingUpdateOptions = true;
     private bool _startupSyncing;
     private bool _startupLoaded;
@@ -110,6 +111,9 @@ public sealed partial class SettingsView : UserControl
         DockTransparentRadio.IsChecked = backdrop == "transparent";
         DockClockToggle.IsOn = ui?.DockShowClock ?? true;
         _initializingDockOptions = false;
+
+        CloseLauncherAfterLaunchToggle.IsOn = ui?.CloseLauncherAfterLaunch == true;
+        _initializingLaunchOptions = false;
 
         UpdateNotificationsToggle.IsOn = ui?.UpdateNotifications ?? true;
         _initializingUpdateOptions = false;
@@ -354,7 +358,9 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        var mode = App.Services?.Store.LoadStore().Ui.LaunchOnDoubleClick == true ? "双击启动" : "单击启动";
+        var ui = App.Services?.Store.LoadStore().Ui;
+        var mode = ui?.LaunchOnDoubleClick == true ? "双击启动" : "单击启动";
+        var closeSuffix = ui?.CloseLauncherAfterLaunch == true ? " · 启动后关闭启动台" : "";
         var startup = !_startupLoaded
             ? "正在读取开机自启状态…"
             : _startupController is null
@@ -367,7 +373,7 @@ public sealed partial class SettingsView : UserControl
                     _ => "开机自启已关闭"
                 };
 
-        LaunchSummaryText.Text = $"{mode} · {startup}";
+        LaunchSummaryText.Text = $"{mode}{closeSuffix} · {startup}";
     }
 
     // ===== 设置首页搜索（“查找设置”） =====
@@ -469,6 +475,7 @@ public sealed partial class SettingsView : UserControl
             var iconSize = Math.Clamp((int)Math.Round(IconSizeSlider.Value), 28, 64);
             var spacing = Math.Clamp((int)Math.Round(SpacingSlider.Value), 0, 24);
             var doubleClick = DoubleClickRadio.IsChecked == true;
+            var closeLauncherAfterLaunch = CloseLauncherAfterLaunchToggle?.IsOn == true;
             var backdrop = GetSelectedBackdropMode();
             var showClock = DockClockToggle?.IsOn ?? true;
             var updateNotifications = UpdateNotificationsToggle?.IsOn ?? true;
@@ -480,6 +487,12 @@ public sealed partial class SettingsView : UserControl
             if (store.Ui.LaunchOnDoubleClick != doubleClick)
             {
                 store.Ui.LaunchOnDoubleClick = doubleClick;
+                changed = true;
+            }
+
+            if (store.Ui.CloseLauncherAfterLaunch != closeLauncherAfterLaunch)
+            {
+                store.Ui.CloseLauncherAfterLaunch = closeLauncherAfterLaunch;
                 changed = true;
             }
 
@@ -726,6 +739,17 @@ public sealed partial class SettingsView : UserControl
             _startupLoading = false;
             UpdateStartupSummary();
         }
+    }
+
+    private void CloseLauncherAfterLaunchToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializingLaunchOptions)
+        {
+            return;
+        }
+
+        // 立即落盘；启动台下次启动应用时按 store 里的最新值决定是否关闭窗口。
+        PersistPendingEdits();
     }
 
     private async void StartupToggle_Toggled(object sender, RoutedEventArgs e)

@@ -415,6 +415,18 @@ public sealed partial class MainPage : Page
             CommandParameter = entry
         });
 
+        // 从文件夹中打开：定位并选中应用的真实目标（商店应用定位到 appsFolder 中的条目）。
+        if (entry.Kind != AppEntryKind.Url)
+        {
+            var openLocationItem = new MenuFlyoutItem
+            {
+                Text = "从文件夹中打开",
+                Icon = new FontIcon { Glyph = "\uE838" }
+            };
+            openLocationItem.Click += (_, _) => OpenInFileExplorer(entry);
+            menu.Items.Add(openLocationItem);
+        }
+
         menu.Items.Add(new MenuFlyoutItem
         {
             Text = "设置别名…",
@@ -468,6 +480,18 @@ public sealed partial class MainPage : Page
         });
 
         return menu;
+    }
+
+    private void OpenInFileExplorer(AppEntry entry)
+    {
+        if (App.Services?.Launch.OpenInFileExplorer(entry) == true)
+        {
+            return;
+        }
+
+        ShowLaunchInfo(InfoBarSeverity.Error, "无法打开文件位置",
+            $"未找到“{entry.DisplayName}”在文件资源管理器中的位置，应用可能已被移动或卸载。",
+            autoHideMs: 5000);
     }
 
     private async void OnEditAliasRequested(AppEntry entry)

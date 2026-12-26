@@ -90,6 +90,10 @@ public class UiSettingsDto
     [JsonPropertyName("launchOnDoubleClick")]
     public bool LaunchOnDoubleClick { get; set; }
 
+    /// <summary>从启动台启动应用成功后是否自动关闭启动台（默认关闭后保持打开；不影响 Dock 启动）。</summary>
+    [JsonPropertyName("closeLauncherAfterLaunch")]
+    public bool CloseLauncherAfterLaunch { get; set; }
+
     /// <summary>Dock 上次停靠位置（物理像素；-1 表示未手动移动，使用默认底部居中）。</summary>
     [JsonPropertyName("dockX")]
     public int DockX { get; set; } = -1;

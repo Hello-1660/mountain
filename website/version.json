@@ -1,7 +1,7 @@
 {
-  "version": "2.1.1",
-  "downloadUrl": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.1.1-x64.exe",
-  "sha256": "8F1FBEDB83C332C0EBC8C7AA322B1F601036033F00BD3260FC9D1DD9AE1D7116",
-  "notes": "版本 2.1.1\n• 修复启动台搜索时内存持续增长的问题\n• 启动台改为独立进程，关闭后完整回收内存，不再占用常驻 Dock 内存\n• 保持设置、主题与 Dock 外观实时联动，并兼容自动更新流程",
-  "publishedAt": "2026-12-20"
+  "version": "2.2.0",
+  "downloadUrl": "https://mountain.dxinfeng.top/downloads/Mountain-Setup-2.2.0-x64.exe",
+  "sha256": "6E92E270EEE560F201C920C990C714EFD910D3BD72B12A7D4EA03C7F80C134E6",
+  "notes": "版本 2.2.0\n• 启动台应用右键菜单新增「从文件夹中打开」，可在资源管理器中快速定位应用\n• 设置 → 启动方式新增「启动应用后关闭启动台」，启动成功后可按需自动关闭启动台\n• 「关于与更新」页的 Mountain 图标改为圆角矩形，视觉更统一",
+  "publishedAt": "2026-12-26"
 }

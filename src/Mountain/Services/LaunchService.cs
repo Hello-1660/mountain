@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Mountain.Interop;
 using Mountain.Models;
@@ -38,6 +39,134 @@ public sealed class LaunchService
         }
 
         return ok;
+    }
+
+    /// <summary>
+    /// 在文件资源管理器中打开应用位置并选中目标（启动台右键菜单）：
+    /// - 传统程序优先选中真实目标 exe（AppEntry.Id 对 Win32 即规范化后的目标路径），
+    ///   exe 已不存在时退回 .lnk / 脚本等入口文件；文件夹本身则定位到该文件夹。
+    /// - 商店应用在“应用程序”虚拟文件夹（shell:AppsFolder）中定位到对应 AUMID，
+    ///   定位失败时退回它若有的 .lnk 快捷方式。
+    /// - 网址没有文件位置，返回 false。
+    /// </summary>
+    public bool OpenInFileExplorer(AppEntry entry)
+    {
+        try
+        {
+            if (entry.Kind == AppEntryKind.Packaged)
+            {
+                return OpenPackagedInFileExplorer(entry);
+            }
+
+            if (entry.Kind == AppEntryKind.Url)
+            {
+                return false;
+            }
+
+            // 先找存在的真实目标（exe），再退回入口文件（.lnk / 脚本 / 文件夹）
+            foreach (var candidate in new[] { entry.Id, entry.Path })
+            {
+                var path = NormalizePath(candidate);
+                if (path is not null && File.Exists(path) && RevealInFileExplorer(path))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var candidate in new[] { entry.Id, entry.Path })
+            {
+                var path = NormalizePath(candidate);
+                if (path is not null && Directory.Exists(path) && RevealInFileExplorer(path))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool OpenPackagedInFileExplorer(AppEntry entry)
+    {
+        var aumid = !string.IsNullOrWhiteSpace(entry.Aumid)
+            ? entry.Aumid
+            : CatalogIdentity.IsAumid(entry.Id) ? entry.Id : null;
+
+        // 商店应用没有可执行的本地路径：在资源管理器的“应用程序”虚拟文件夹中选中它。
+        if (!string.IsNullOrWhiteSpace(aumid) &&
+            RevealInFileExplorer($"shell:AppsFolder\\{aumid}"))
+        {
+            return true;
+        }
+
+        // 退回：若有快捷方式（AUMID .lnk），定位到快捷方式文件
+        var shortcut = NormalizePath(entry.Path);
+        if (shortcut is not null && File.Exists(shortcut) && RevealInFileExplorer(shortcut))
+        {
+            return true;
+        }
+
+        // 最后退回打开“应用程序”文件夹
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder")
+            {
+                UseShellExecute = true
+            });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? NormalizePath(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        try
+        {
+            var path = Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));
+            return string.IsNullOrWhiteSpace(path) ? null : path;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>调用 Shell API 打开资源管理器并选中给定 shell 项（文件、文件夹或 shell: 命名空间项）。</summary>
+    private static bool RevealInFileExplorer(string shellName)
+    {
+        try
+        {
+            var hr = NativeMethods.SHParseDisplayName(shellName, nint.Zero, out var pidl, 0, out _);
+            if (hr != 0 || pidl == nint.Zero)
+            {
+                return false;
+            }
+
+            try
+            {
+                return NativeMethods.SHOpenFolderAndSelectItems(pidl, 0, nint.Zero, 0) == 0;
+            }
+            finally
+            {
+                NativeMethods.ILFree(pidl);
+            }
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool LaunchPackaged(AppEntry entry)

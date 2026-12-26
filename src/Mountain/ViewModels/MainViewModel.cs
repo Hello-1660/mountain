@@ -467,7 +467,13 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        await App.LaunchAppAsync(entry);
+        var ok = await App.LaunchAppAsync(entry);
+
+        // 设置「启动应用后关闭启动台」：仅从启动台启动成功时关闭；Dock 启动不经过这里。
+        if (ok && App.Services?.Store.LoadStore().Ui.CloseLauncherAfterLaunch == true)
+        {
+            App.CloseLibrary();
+        }
     }
 
     #endregion
